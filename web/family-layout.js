@@ -87,19 +87,23 @@ window.GenealogyFamilyLayout = (() => {
     }
     // Ancestor regions and mother/father roles are hard precedence constraints.
     // A prefix is not a competing branch: descendants can share an ancestor axis.
-    let rows = {};
-    for (const [rank, row] of Object.entries(policy.rowOrder)) {
-      const groups = blocks(row), sorted = [];
-      const predecessors = new Map(groups.map(group => [group, groups.filter(other => other !== group && mustPrecede(other, group))]));
-      const mean = group => group.reduce((sum, id) => sum + coordinates[index.get(id)], 0) / group.length;
-      while (sorted.length < groups.length) {
-        const ready = groups.filter(group => !sorted.includes(group) && predecessors.get(group).every(other => sorted.includes(other)));
-        if (!ready.length) throw Error('Nie można zachować kolejności rodzin. Sprawdź powiązania.');
-        ready.sort((a, b) => mean(a) - mean(b) || row.indexOf(a[0]) - row.indexOf(b[0]));
-        sorted.push(ready[0]);
+    function orderedRows(positions) {
+      const rows = {};
+      for (const [rank, row] of Object.entries(policy.rowOrder)) {
+        const groups = blocks(row), sorted = [];
+        const predecessors = new Map(groups.map(group => [group, groups.filter(other => other !== group && mustPrecede(other, group))]));
+        const mean = group => group.reduce((sum, id) => sum + positions[index.get(id)], 0) / group.length;
+        while (sorted.length < groups.length) {
+          const ready = groups.filter(group => !sorted.includes(group) && predecessors.get(group).every(other => sorted.includes(other)));
+          if (!ready.length) throw Error('Nie można zachować kolejności rodzin. Sprawdź powiązania.');
+          ready.sort((a, b) => mean(a) - mean(b) || row.indexOf(a[0]) - row.indexOf(b[0]));
+          sorted.push(ready[0]);
+        }
+        rows[rank] = sorted.flat();
       }
-      rows[rank] = sorted.flat();
+      return rows;
     }
+    let rows = orderedRows(coordinates);
     // Work in the null space of the exact singleton/adjacency equations.
     // A positive quadratic metric keeps family centres together while allowing
     // local deviations required by remarriage and independent branch areas.
@@ -160,54 +164,62 @@ window.GenealogyFamilyLayout = (() => {
       return {start:expand(solve(rhs)).map((x,i)=>x+origin[i]), response:normal=>expand(solve(tangent.map(axis=>dot(axis,normal))))};
     }
     let maxViolation = Infinity;
-    const seen = new Set([JSON.stringify(rows)]);
-    // Bounded retries can exchange unconstrained neighboring family blocks.
-    // Confirmed couples, branch order and parental roles never change sides.
-    for (let attempt = 0; attempt < 100; attempt++) {
-      const clauses = [];
-      for (const row of Object.values(rows)) for (let j = 1; j < row.length; j++) {
-        const a = index.get(row[j - 1]), b = index.get(row[j]), difference = vector();
-        difference[b] = 1; difference[a] = -1;
-        const normal = project(difference);
-        clauses.push({a, b, normal, norm: dot(normal, normal), lambda: 0});
-      }
-      for (const {person, branch, family} of outerBranches) for (const relative of family) if (!branch.has(relative)) {
-        const a = index.get(relative), b = index.get(person), difference = vector(); difference[b] = 1; difference[a] = -1;
-        const normal = project(difference);
-        clauses.push({a, b, normal, norm:dot(normal, normal), lambda:0, fixed:true});
-      }
-      for (let i = 0; i < count; i++) coordinates[i] = origin[i];
-      for (let iteration = 0; iteration < 5000; iteration++) {
-        let step = 0;
-        for (const clause of clauses) {
-          if (clause.norm < 1e-12) continue;
-          const {a, b, normal, norm} = clause;
-          const next = Math.max(0, clause.lambda + (width + gap - coordinates[b] + coordinates[a]) / norm);
-          const delta = next - clause.lambda;
-          clause.lambda = next;
-          step = Math.max(step, Math.abs(delta));
-          if (delta) for (let i = 0; i < count; i++) coordinates[i] += delta * normal[i];
+    const projectedRows = rows, packedRows = orderedRows(ids.map(id => layout.nodes[id].x));
+    // First try both deterministic seeds before exchanging blocks. Projection of
+    // exact child axes can interleave whole families into an infeasible row order;
+    // the original packed areas retain another valid ordering to start from.
+    // Keep bounded exchange searches as fallback for either seed. All seeds obey
+    // the same precedence and couple constraints; no genealogical facts change.
+    for (const [seed, attempts] of [[projectedRows, 1], [packedRows, 100], [projectedRows, 100]]) {
+      rows = seed;
+      const seen = new Set([JSON.stringify(rows)]);
+      for (let attempt = 0; attempt < attempts; attempt++) {
+        const clauses = [];
+        for (const row of Object.values(rows)) for (let j = 1; j < row.length; j++) {
+          const a = index.get(row[j - 1]), b = index.get(row[j]), difference = vector();
+          difference[b] = 1; difference[a] = -1;
+          const normal = project(difference);
+          clauses.push({a, b, normal, norm: dot(normal, normal), lambda: 0});
         }
-        maxViolation = Math.max(0, ...clauses.map(({a, b}) => width + gap - coordinates[b] + coordinates[a]));
-        if (maxViolation < 1e-7 && step < 1e-7) break;
+        for (const {person, branch, family} of outerBranches) for (const relative of family) if (!branch.has(relative)) {
+          const a = index.get(relative), b = index.get(person), difference = vector(); difference[b] = 1; difference[a] = -1;
+          const normal = project(difference);
+          clauses.push({a, b, normal, norm:dot(normal, normal), lambda:0, fixed:true});
+        }
+        for (let i = 0; i < count; i++) coordinates[i] = origin[i];
+        for (let iteration = 0; iteration < 5000; iteration++) {
+          let step = 0;
+          for (const clause of clauses) {
+            if (clause.norm < 1e-12) continue;
+            const {a, b, normal, norm} = clause;
+            const next = Math.max(0, clause.lambda + (width + gap - coordinates[b] + coordinates[a]) / norm);
+            const delta = next - clause.lambda;
+            clause.lambda = next;
+            step = Math.max(step, Math.abs(delta));
+            if (delta) for (let i = 0; i < count; i++) coordinates[i] += delta * normal[i];
+          }
+          maxViolation = Math.max(0, ...clauses.map(({a, b}) => width + gap - coordinates[b] + coordinates[a]));
+          if (maxViolation < 1e-7 && step < 1e-7) break;
+        }
+        if (maxViolation < 1e-5) break;
+        const movable = clauses.filter(({a, b, fixed}) => {
+          const left = units.get(ids[a]), right = units.get(ids[b]);
+          return !fixed && !left.some(id => right.includes(id)) && !mustPrecede(left, right);
+        }).sort((a, b) => b.lambda - a.lambda);
+        let exchanged = false;
+        for (const clause of movable) {
+          const rank = layout.ranks[ids[clause.a]], row = rows[rank];
+          const left = blocks(row).find(group => group.includes(ids[clause.a]));
+          const right = blocks(row).find(group => group.includes(ids[clause.b]));
+          const next = row.slice(), start = row.indexOf(left[0]);
+          next.splice(start, left.length + right.length, ...right, ...left);
+          const candidate = {...rows, [rank]: next}, signature = JSON.stringify(candidate);
+          if (seen.has(signature)) continue;
+          seen.add(signature); rows = candidate; exchanged = true; break;
+        }
+        if (!exchanged) break;
       }
       if (maxViolation < 1e-5) break;
-      const movable = clauses.filter(({a, b, fixed}) => {
-        const left = units.get(ids[a]), right = units.get(ids[b]);
-        return !fixed && !left.some(id => right.includes(id)) && !mustPrecede(left, right);
-      }).sort((a, b) => b.lambda - a.lambda);
-      let exchanged = false;
-      for (const clause of movable) {
-        const rank = layout.ranks[ids[clause.a]], row = rows[rank];
-        const left = blocks(row).find(group => group.includes(ids[clause.a]));
-        const right = blocks(row).find(group => group.includes(ids[clause.b]));
-        const next = row.slice(), start = row.indexOf(left[0]);
-        next.splice(start, left.length + right.length, ...right, ...left);
-        const candidate = {...rows, [rank]: next}, signature = JSON.stringify(candidate);
-        if (seen.has(signature)) continue;
-        seen.add(signature); rows = candidate; exchanged = true; break;
-      }
-      if (!exchanged) break;
     }
     if (maxViolation > 1e-5) throw Error('Nie można wyrównać rodzin bez nakładania kart. Sprawdź powiązania.');
     const metric=familyMetric(), refined=metric.start.slice(), constraints=[];

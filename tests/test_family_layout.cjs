@@ -20,7 +20,7 @@ function check(data){
   assert(joint.paths.length,'Parenthood remains routed');
   for(const path of joint.paths)for(const point of path)assert(Math.abs(point[0]-axis)<1e-5,'Singleton child leg is vertical');
  }
- for(const node of Object.values(n))assert(Number.isFinite(node.x)&&node.x>=64&&node.x+node.w<=layout.width-64+1e-5);
+ for(const node of Object.values(n))assert(Number.isFinite(node.x)&&node.x>=64-1e-5&&node.x+node.w<=layout.width-64+1e-5);
  return layout;
 }
 const data={rootPersonId:'root',people:[person('root','mother','father'),person('mother','mm','mf',['sister']),person('father','fm','ff'),person('mm','mmm','mmf'),person('mf'),person('fm'),person('ff'),person('mmm'),person('mmf'),person('sister','mm','mf',['mother']),person('uncle'),person('cousin','sister','uncle')],relationships:[relationship('parents','mother','father','trwa'),relationship('lateral','sister','uncle','trwa')]};
@@ -65,3 +65,77 @@ const children=broad.people.filter(p=>p.Mommy==='ancestor').map(p=>layout.nodes[
 assert(Math.abs(layout.nodes.ancestor.x-(Math.min(...children)+Math.max(...children))/2)<2,'Broad family parent moves above the children, including the remote descendant chain');
 assert.equal(JSON.stringify(create(broad)),JSON.stringify(layout),'New geometry remains deterministic');
 console.log('Independent child areas, movable broad-family parent, root independence and descendant-chain clearance verified.');
+
+// Independently generated synthetic uneven families, then reduced from seed261.
+// This exercises the packed starting order. The exact original failure is checked
+// locally on private data; the previous solver can solve this synthetic tree too.
+const fallbackBranches={rootPersonId:"q0",people:[
+ person("q0","q1","q2"),
+ person("q1","q4",null),
+ person("q2",null,null),
+ person("q3","q4",null),
+ person("q4","q5","q6"),
+ person("q5","q7",null),
+ person("q6","q44","q45"),
+ person("q7","q8",null),
+ person("q8","q9",null),
+ person("q9",null,null),
+ person("q10","q9",null),
+ person("q11","q10",null),
+ person("q12","q10",null),
+ person("q13","q11",null),
+ person("q14","q11",null),
+ person("q15","q13",null),
+ person("q16","q13",null),
+ person("q17","q15",null),
+ person("q18",null,null),
+ person("q19","q17","q18"),
+ person("q20","q17","q18"),
+ person("q21","q9",null),
+ person("q22",null,null),
+ person("q23","q21","q22"),
+ person("q24","q21","q22"),
+ person("q25","q23",null),
+ person("q26","q8",null),
+ person("q27","q26",null),
+ person("q28","q27",null),
+ person("q29","q27",null),
+ person("q30","q28",null),
+ person("q31","q28",null),
+ person("q32","q7",null),
+ person("q33","q32",null),
+ person("q34","q32",null),
+ person("q35",null,null),
+ person("q36","q33","q35"),
+ person("q37","q33","q35"),
+ person("q38","q7",null),
+ person("q39","q38",null),
+ person("q40","q38",null),
+ person("q41","q39",null),
+ person("q42","q39",null),
+ person("q43","q41",null),
+ person("q44","q46",null),
+ person("q45",null,null),
+ person("q46","q47",null),
+ person("q47",null,null),
+ person("q48","q47",null),
+ person("q49","q48",null),
+ person("q50","q48",null),
+ person("q51","q49",null),
+ person("q52","q47",null),
+ person("q53","q52",null),
+ person("q81",null,null),
+ person("q84","q85",null),
+ person("q85",null,null),
+ person("q87","q85",null),
+ person("q88","q87",null),
+ person("q89","q84",null),
+],relationships:[
+ relationship("r0","q1","q2","rozwiedzeni"),
+ relationship("r1","q3","q2",null),
+ relationship("r2","q1","q81",null),
+ relationship("r3","q2","q84",null),
+]};
+layout=check(fallbackBranches);
+assert.equal(JSON.stringify(create(fallbackBranches)),JSON.stringify(layout),'Packed family-area fallback remains deterministic');
+console.log('Packed family-area starting order: child axes, family gaps, parent order, unchanged data and deterministic reset verified.');

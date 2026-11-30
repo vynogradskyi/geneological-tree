@@ -101,6 +101,52 @@ class FamilyStoreTest(unittest.TestCase):
             with self.subTest(path=bad), self.assertRaises(ValueError):
                 family_store.photo_file(self.root, bad)
 
+    def test_extended_branch_keeps_ids_unknown_status_and_four_language_facts(self):
+        """STORY-019-02/03: explicit IDs, no invented facts, repeatable save."""
+        self.data['people'][1]['firstName'] = 'Anna'
+        family_store.save_information(self.root, self.data, self.translations)
+        original = copy.deepcopy(self.data)
+        changed = copy.deepcopy(self.data)
+        child = changed['people'][0]
+        child.update(birthYear=1951, birthDate='1951', Mommy='person_0003', siblings=['person_0004'])
+        changed['people'].extend([
+            person('person_0003', firstName='Ewa', birthYear=1920, birthDate='1920'),
+            person('person_0004', firstName='Anna', birthYear=1953, birthDate='1953',
+                   Mommy='person_0003', siblings=['person_0001'])])
+        translations = family_store.load_translations(self.root, self.data)
+        schema = family_store.read_json(family_store.schema_path(self.root))
+        for document in family_store.information_documents(changed, translations).values():
+            validate_document(document, schema)
+        family_store.save_information(self.root, changed, translations)
+        self.assertEqual(changed['people'][1], original['people'][1], 'The other Anna keeps her existing record')
+        for lang in family_store.LANGUAGES:
+            document = self.document(lang)
+            self.assertEqual([p['id'] for p in document['people']], [f'person_{i:04}' for i in range(1, 5)])
+            self.assertEqual(document['people'][0]['birthDate'], '1951')
+            self.assertIsNone(document['people'][0]['isLiving'])
+            self.assertIsNone(document['people'][0]['Daddy'])
+            self.assertIsNone(document['people'][0]['photo'])
+            for before, after in zip(changed['people'], document['people']):
+                for field in before.keys() - set(FIELDS):
+                    self.assertEqual(before[field], after[field])
+        before = {lang: family_store.information_path(self.root, lang).read_bytes() for lang in family_store.LANGUAGES}
+        family_store.save_information(self.root, family_store.load_data(self.root), family_store.load_translations(self.root))
+        self.assertEqual(before, {lang: family_store.information_path(self.root, lang).read_bytes()
+                                  for lang in family_store.LANGUAGES}, 'Second save produces no changes or duplicates')
+
+    def test_extended_branch_rejects_cycles_and_one_way_siblings(self):
+        """STORY-019-03: schema consistency must reject an invalid extended family."""
+        schema = family_store.read_json(family_store.schema_path(self.root))
+        cycle = copy.deepcopy(self.data)
+        cycle['people'][0]['Mommy'] = 'person_0002'
+        cycle['people'][1]['Daddy'] = 'person_0001'
+        with self.assertRaisesRegex(ValueError, 'cykl'):
+            validate_document(cycle, schema)
+        siblings = copy.deepcopy(self.data)
+        siblings['people'][0]['siblings'] = ['person_0002']
+        with self.assertRaisesRegex(ValueError, 'rodzeństwa'):
+            validate_document(siblings, schema)
+
     def test_confirmed_photo_keeps_existing_person_and_four_language_round_trip(self):
         """TC-STORY-020-02: one existing ID gets a photo; unknown facts stay unknown."""
         self.data['people'][0]['Mommy'] = 'person_0003'
