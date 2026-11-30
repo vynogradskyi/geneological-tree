@@ -19,6 +19,7 @@
 | `agents/designer.md` | Визуальная система, `sdlc/design-rules.md` |
 | `skills/create-backlog-item/SKILL.md` | Процесс постановки задачи в беклог |
 | `skills/implement-backlog-task/SKILL.md` | Процесс реализации задачи из беклога |
+| `skills/continue-work/SKILL.md` | «Продолжай»: доделать прерванные задания по `kt/*.progress.md` |
 
 Файл роли — инструкция для агента: в Claude Code это субагент, в ChatGPT/Codex — роль, которую ассистент выполняет сам, прочитав файл. Строки `tools:` в заголовке файлов используются только Claude Code.
 
@@ -34,6 +35,10 @@
 
 - **Claude Code:** `/create-backlog-item …`, `/implement-backlog-task STORY-NNN` или обычной фразой («заведи баг…», «реализуй STORY-018»).
 - **ChatGPT / Codex:** попросите «следуй `ai/skills/implement-backlog-task/SKILL.md` для STORY-NNN» (или `create-backlog-item`). Роли выполняются по файлам из `ai/agents/`.
+
+## Передача работы между чатами
+
+Любой чат, выполняющий задание, ведёт `kt/<ID>.progress.md` (правила и шаблон — `kt/README.md`). Если чат оборвался, в другом ассистенте достаточно написать «продолжай».
 
 ## Общие правила проекта
 
