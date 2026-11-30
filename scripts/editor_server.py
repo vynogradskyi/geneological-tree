@@ -76,7 +76,8 @@ class EditorHandler(SimpleHTTPRequestHandler):
         path = posixpath.normpath(unquote(urlparse(self.path).path))
         if path == '/api/state':
             with self.server.edit_lock:
-                return self.json_response(200, {'state': self.current_payload(), 'token': self.server.edit_token})
+                return self.json_response(200, {'state': self.current_payload(), 'token': self.server.edit_token,
+                                                'editLocked': family_store.local_writes_lock(self.root)})
         if path.lstrip('/') in JSON_FILES:
             # The same snapshot files the site serves, generated from memory: Data/ is the only store.
             with self.server.edit_lock:
@@ -97,6 +98,17 @@ class EditorHandler(SimpleHTTPRequestHandler):
             return self.json_response(404, {'error': 'Nie znaleziono.'})
         if not self.allowed_origin() or not hmac.compare_digest(self.headers.get('X-Editor-Token', ''), self.server.edit_token):
             return self.json_response(403, {'error': 'Odśwież stronę, aby ponownie połączyć edytor.'})
+        lock = family_store.local_writes_lock(self.root)
+        if lock:  # before parsing the request or reading any file: nothing in Data/ may change (STORY-011)
+            try:  # drain the body so the browser receives the 423 instead of a connection reset
+                length = int(self.headers.get('Content-Length', '0'))
+            except ValueError:
+                length = -1
+            if 0 < length <= MAX_BODY:
+                self.rfile.read(length)
+            elif length:
+                self.close_connection = True
+            return self.json_response(423, {'error': lock['message'], 'editLocked': lock})
         try:
             length = int(self.headers.get('Content-Length', '0'))
             if not 0 < length <= MAX_BODY:
@@ -105,6 +117,8 @@ class EditorHandler(SimpleHTTPRequestHandler):
             with self.server.edit_lock:
                 payload = self.save_person(request)
             return self.json_response(200, {'state': payload})
+        except family_store.LocalWritesLocked as error:
+            return self.json_response(423, {'error': str(error), 'editLocked': family_store.local_writes_lock(self.root)})
         except Conflict as error:
             return self.json_response(409, {'error': str(error)})
         except (ValueError, KeyError, TypeError) as error:
@@ -113,6 +127,7 @@ class EditorHandler(SimpleHTTPRequestHandler):
             return self.json_response(500, {'error': 'Nie udało się zapisać zmian. Oryginalne dane zachowano; spróbuj ponownie.'})
 
     def save_person(self, request):
+        family_store.assert_local_writes_allowed(self.root)
         data = family_store.load_data(self.root)
         translations = family_store.load_translations(self.root, data)
         review = family_store.load_review(self.root)
@@ -247,7 +262,11 @@ def main():
     write_payload(args.root, server.payload, snapshots=False)
     url = f'http://127.0.0.1:{server.server_port}/'
     print(f'Edytor drzewa: {url}', flush=True)
-    print('Zmiany zapisują się w Data/Information, zdjęcia w Data/Photos. Zatrzymanie: Ctrl+C.', flush=True)
+    lock = family_store.local_writes_lock(args.root)
+    if lock:
+        print('UWAGA: ' + lock['message'] + ' Edytor działa tylko do odczytu (scripts/source_of_truth.py --status).', flush=True)
+    else:
+        print('Zmiany zapisują się w Data/Information, zdjęcia w Data/Photos. Zatrzymanie: Ctrl+C.', flush=True)
     if not args.no_browser:
         webbrowser.open(url)
     try:

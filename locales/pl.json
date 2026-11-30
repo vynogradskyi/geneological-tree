@@ -193,5 +193,6 @@
   "{value}. Podświetl linię rodzinną": "{value}. Podświetl linię rodzinną",
   "Podświetlono linię osoby {value}. Naciśnij ciemną kartę, aby otworzyć szczegóły.": "Podświetlono linię osoby {value}. Naciśnij ciemną kartę, aby otworzyć szczegóły.",
   "Jasna karta: podświetl linię · Ciemna karta: szczegóły · Tło: przesuń drzewo": "Jasna karta: podświetl linię · Ciemna karta: szczegóły · Tło: przesuń drzewo",
-  "Edytor projektu · zmiany zapisują się w Data/Information, zdjęcia w Data/Photos": "Edytor projektu · zmiany zapisują się w Data/Information, zdjęcia w Data/Photos"
+  "Edytor projektu · zmiany zapisują się w Data/Information, zdjęcia w Data/Photos": "Edytor projektu · zmiany zapisują się w Data/Information, zdjęcia w Data/Photos",
+  "Edycja zablokowana: źródłem danych jest teraz Firestore. Zapis zmian zostanie przywrócony przez API (STORY-024); pliki w Data/ nie zostały zmienione.": "Edycja zablokowana: źródłem danych jest teraz Firestore. Zapis zmian zostanie przywrócony przez API (STORY-024); pliki w Data/ nie zostały zmienione."
 }

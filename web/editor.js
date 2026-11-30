@@ -27,11 +27,13 @@ window.GenealogyEditor = (() => {
     const editButton=document.getElementById('edit-person'),content=document.getElementById('person-details'),dialog=document.getElementById('person-dialog');
     const storage=api.storage,mode=document.getElementById('save-mode');
     function refresh(){
-      mode.textContent=(api.state().isExample?'Przykład demonstracyjny · ':'')+'Edytor projektu · zmiany zapisują się w Data/Information, zdjęcia w Data/Photos';
-      editButton.hidden=editing;I.dom();
+      const locked=storage.editLocked;
+      mode.textContent=locked?locked.message:(api.state().isExample?'Przykład demonstracyjny · ':'')+'Edytor projektu · zmiany zapisują się w Data/Information, zdjęcia w Data/Photos';
+      mode.classList.toggle('edit-locked',!!locked);editButton.hidden=editing||!!locked;I.dom();
     }
     function stop(){if(editing){dialog.classList.toggle('sheet-expanded',wasExpanded);const expand=document.getElementById('toggle-person-size');expand.disabled=false;expand.setAttribute('aria-expanded',String(wasExpanded));expand.textContent=t(wasExpanded?'Zwiń':'Rozwiń');}editing=false;dirty=false;refresh();}
     refresh();
+    if(storage.editLocked)api.message(t(storage.editLocked.message));
     api.onView(stop);
     dialog.addEventListener('cancel',e=>{if(editing&&dirty){e.preventDefault();api.message('Masz niezapisane zmiany. Użyj „Zapisz” albo „Anuluj”.');}});
     dialog.addEventListener('click',e=>{if(!editing||!dirty||e.target!==dialog)return;const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom){e.stopImmediatePropagation();api.message('Masz niezapisane zmiany. Użyj „Zapisz” albo „Anuluj”.');}},{capture:true});
@@ -85,7 +87,7 @@ window.GenealogyEditor = (() => {
         if(language!=='pl'){const values=Object.fromEntries(I.fields.filter(key=>JSON.stringify(changed[key]??null)!==JSON.stringify(p[key]??null)).map(key=>[key,structuredClone(changed[key]??null)]));if(Object.keys(values).length)translation={language,source:Object.fromEntries(I.fields.map(key=>[key,basePerson[key]??null])),values};for(const key of I.fields){if(Object.hasOwn(basePerson,key))changed[key]=structuredClone(basePerson[key]);else delete changed[key];}}
         validate(changed,data,marriages);save.disabled=true;save.textContent=t('Zapisywanie…');
         const next=await storage.save({person:changed,basePerson,baseMarriages,marriages,photo:upload,removePhoto,translation,baseTranslation});stop();api.apply(next,p.id);api.message('Zapisano dane i zdjęcie w folderze projektu.');
-      }catch(e){showError(e.message);}finally{save.disabled=false;save.textContent=t('Zapisz');}};
+      }catch(e){showError(e.message);}finally{save.textContent=t('Zapisz');save.disabled=!!storage.editLocked;if(storage.editLocked){mode.textContent=storage.editLocked.message;mode.classList.add('edit-locked');I.dom(mode);}}};
       if(language!=='pl'){const help=document.createElement('p');help.className='issue';help.textContent=t('Edytujesz tłumaczenie. Daty, zdjęcia i powiązania są wspólne dla wszystkich języków.');form.prepend(help);}
       const storageNote=document.createElement('p');storageNote.className='edit-storage-note';storageNote.textContent=t('Zmiany i zdjęcia zapiszą się w folderze projektu.');form.querySelector('.edit-help').after(storageNote);
       I.dom(content);dialog.scrollTop=0;form.querySelector('input:not([readonly])')?.focus({preventScroll:true});

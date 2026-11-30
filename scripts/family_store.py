@@ -202,6 +202,40 @@ def atomic_write(files):
             temp.unlink(missing_ok=True)
 
 
+class LocalWritesLocked(RuntimeError):
+    """Data/ is no longer the source of truth (STORY-011): Firestore is, until writes go through the API (STORY-024)."""
+
+
+LOCK_MESSAGE = ('Edycja zablokowana: źródłem danych jest teraz Firestore. Zapis zmian zostanie przywrócony '
+                'przez API (STORY-024); pliki w Data/ nie zostały zmienione.')
+
+
+def source_of_truth_path(root):
+    return Path(root) / PROJECT / 'source-of-truth.json'
+
+
+def local_writes_lock(root):
+    """None while Data/ is the source of truth, otherwise {'message', ...flag fields}. A damaged flag also locks."""
+    path = source_of_truth_path(root)
+    if not path.exists():
+        return None
+    try:
+        flag = read_json(path)
+    except (OSError, ValueError):
+        return {'message': LOCK_MESSAGE, 'source': 'unknown'}
+    if isinstance(flag, dict) and flag.get('source') == 'local':
+        return None
+    flag = flag if isinstance(flag, dict) else {}
+    return {'message': LOCK_MESSAGE, **{k: flag.get(k) for k in ('source', 'project', 'path', 'switchedAt')}}
+
+
+def assert_local_writes_allowed(root):
+    lock = local_writes_lock(root)
+    if lock:
+        raise LocalWritesLocked(lock['message'])
+
+
 def save_information(root, data, translations):
+    assert_local_writes_allowed(root)
     atomic_write({information_path(root, lang): dumps(document)
                   for lang, document in information_documents(data, translations).items()})

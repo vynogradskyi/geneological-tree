@@ -4,7 +4,10 @@ import json
 import re
 
 
-def validate_document(data, schema):
+def validate_schema(data, schema, rule=None, path='dane'):
+    """JSON Schema subset used by the project schemas: $ref, anyOf, type, const, enum, required, properties,
+    additionalProperties (false or a schema for map values), items, min/maxItems, uniqueItems, minLength,
+    pattern, minimum/maximum."""
     def check(value, rule, path):
         if '$ref' in rule:
             target = schema
@@ -32,10 +35,14 @@ def validate_document(data, schema):
             if not set(rule.get('required', [])) <= value.keys():
                 raise ValueError(f'{path}: brakuje wymaganych pól.')
             props = rule.get('properties', {})
-            if rule.get('additionalProperties') is False and not value.keys() <= props.keys():
+            extra = rule.get('additionalProperties')
+            if extra is False and not value.keys() <= props.keys():
                 raise ValueError(f'{path}: nierozpoznane pole.')
             for key in value.keys() & props.keys():
                 check(value[key], props[key], f'{path}.{key}')
+            if isinstance(extra, dict):
+                for key in value.keys() - props.keys():
+                    check(value[key], extra, f'{path}.{key}')
         if isinstance(value, list):
             if len(value) < rule.get('minItems', 0) or len(value) > rule.get('maxItems', len(value)):
                 raise ValueError(f'{path}: nieprawidłowa liczba elementów.')
@@ -49,7 +56,11 @@ def validate_document(data, schema):
                 raise ValueError(f'{path}: nieprawidłowy format.')
         if type(value) is int and not rule.get('minimum', value) <= value <= rule.get('maximum', value):
             raise ValueError(f'{path}: liczba poza zakresem.')
-    check(data, schema, 'dane')
+    check(data, schema if rule is None else rule, path)
+
+
+def validate_document(data, schema):
+    validate_schema(data, schema)
     people = {p['id']: p for p in data['people']}
     if len(people) != len(data['people']):
         raise ValueError('Identyfikatory osób muszą być unikalne.')

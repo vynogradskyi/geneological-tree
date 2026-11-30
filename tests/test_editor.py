@@ -180,4 +180,39 @@ class EditorPersistenceTest(unittest.TestCase):
         self.assertEqual(russian['translation']['people'][original['id']]['notes'],original['notes'])
         with self.assertRaises(Conflict):self.handler.save_person(req)
 
+    def test_source_of_truth_flag_locks_saving(self):  # TC-STORY-011-06
+        import threading,urllib.request,urllib.error
+        from functools import partial
+        from http.server import ThreadingHTTPServer
+        from build_html import build_payload
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)/'project';shutil.copytree(self.root,root)
+            shutil.rmtree(root/family_store.BACKUPS,ignore_errors=True)
+            flag={'source':'firestore','project':'demo-platform','path':'apps/familyTree/trees/main','switchedAt':'2026-11-30T00:00:00+00:00','report':'verify.json'}
+            family_store.source_of_truth_path(root).write_text(json.dumps(flag))
+            before={p.relative_to(root).as_posix():p.read_bytes() for p in (root/'Data').rglob('*') if p.is_file()}
+            server=ThreadingHTTPServer(('127.0.0.1',0),partial(EditorHandler,directory=str(root)))
+            server.edit_lock=threading.Lock();server.edit_token='synthetic-token';server.payload=build_payload(root)
+            thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+            try:
+                base=f'http://127.0.0.1:{server.server_port}'
+                state=json.loads(urllib.request.urlopen(base+'/api/state').read())
+                self.assertEqual(state['editLocked']['message'],family_store.LOCK_MESSAGE)
+                self.assertEqual(state['editLocked']['project'],'demo-platform')
+                body=json.dumps(self.request()).encode()
+                request=urllib.request.Request(base+'/api/person',data=body,method='POST',
+                    headers={'Content-Type':'application/json','X-Editor-Token':'synthetic-token'})
+                with self.assertRaises(urllib.error.HTTPError) as error:urllib.request.urlopen(request)
+                self.assertEqual(error.exception.code,423)
+                self.assertEqual(json.loads(error.exception.read())['error'],family_store.LOCK_MESSAGE)
+            finally:
+                server.shutdown();server.server_close()
+            handler=object.__new__(EditorHandler);handler.root=root;handler.server=SimpleNamespace(payload=None)
+            with self.assertRaises(family_store.LocalWritesLocked):handler.save_person(self.request())
+            after={p.relative_to(root).as_posix():p.read_bytes() for p in (root/'Data').rglob('*') if p.is_file()}
+            self.assertEqual(after,before,'Data/ is unchanged byte for byte')
+            self.assertFalse((root/family_store.BACKUPS).exists(),'No backup is created for a refused save')
+            family_store.source_of_truth_path(root).unlink()
+            self.assertIsNone(family_store.local_writes_lock(root))
+
 if __name__=='__main__':unittest.main()

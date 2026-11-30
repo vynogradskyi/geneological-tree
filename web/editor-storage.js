@@ -6,10 +6,12 @@ window.GenealogyStorage = (() => {
     try{
       const response=await fetch('api/state',{signal:AbortSignal.timeout(2500),cache:'no-store'});
       if(!response.ok)return readonly(seed);
-      const {state,token}=await response.json();
-      return {mode:'project',state,async save(request){
+      const {state,token,editLocked}=await response.json();
+      // editLocked: Firestore is the source of truth (STORY-011); the server refuses saves with 423 until STORY-024.
+      return {mode:'project',state,editLocked:editLocked||null,async save(request){
         const response=await fetch('api/person',{method:'POST',headers:{'Content-Type':'application/json','X-Editor-Token':token},body:JSON.stringify(request)});
         const result=await response.json();
+        if(response.status===423)this.editLocked=result.editLocked||{message:result.error};
         if(!response.ok)throw Error(result.error||'Nie udało się zapisać.');
         this.state=result.state;return this.state;
       }};

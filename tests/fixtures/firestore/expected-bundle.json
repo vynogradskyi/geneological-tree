@@ -1,0 +1,1151 @@
+{
+ "documents": {
+  "apps/familyTree/trees/main": {
+   "languages": [
+    "pl",
+    "ru",
+    "en",
+    "uk"
+   ],
+   "people": {
+    "person_0001": {
+     "Daddy": "person_0002",
+     "Mommy": "person_0003",
+     "hasPortrait": true,
+     "siblings": []
+    },
+    "person_0002": {
+     "Daddy": "person_0008",
+     "Mommy": "person_0007",
+     "hasPortrait": false,
+     "siblings": []
+    },
+    "person_0003": {
+     "Daddy": "person_0006",
+     "Mommy": "person_0005",
+     "hasPortrait": false,
+     "siblings": [
+      "person_0009"
+     ]
+    },
+    "person_0004": {
+     "Daddy": "person_0002",
+     "Mommy": "person_0003",
+     "hasPortrait": false,
+     "siblings": []
+    },
+    "person_0005": {
+     "Daddy": null,
+     "Mommy": null,
+     "hasPortrait": false,
+     "siblings": []
+    },
+    "person_0006": {
+     "Daddy": null,
+     "Mommy": null,
+     "hasPortrait": false,
+     "siblings": []
+    },
+    "person_0007": {
+     "Daddy": null,
+     "Mommy": null,
+     "hasPortrait": false,
+     "siblings": []
+    },
+    "person_0008": {
+     "Daddy": null,
+     "Mommy": null,
+     "hasPortrait": false,
+     "siblings": []
+    },
+    "person_0009": {
+     "Daddy": "person_0006",
+     "Mommy": "person_0005",
+     "hasPortrait": false,
+     "siblings": [
+      "person_0003"
+     ]
+    },
+    "person_0010": {
+     "Daddy": "person_0011",
+     "Mommy": "person_0009",
+     "hasPortrait": false,
+     "siblings": []
+    },
+    "person_0011": {
+     "Daddy": null,
+     "Mommy": null,
+     "hasPortrait": false,
+     "siblings": []
+    },
+    "person_0012": {
+     "Daddy": null,
+     "Mommy": null,
+     "hasPortrait": false,
+     "siblings": []
+    }
+   },
+   "personOrder": [
+    "person_0001",
+    "person_0002",
+    "person_0003",
+    "person_0004",
+    "person_0005",
+    "person_0006",
+    "person_0007",
+    "person_0008",
+    "person_0009",
+    "person_0010",
+    "person_0011",
+    "person_0012"
+   ],
+   "relationships": [
+    {
+     "endYear": null,
+     "id": "relation_0001",
+     "personIds": [
+      "person_0003",
+      "person_0002"
+     ],
+     "previousRelationshipId": null,
+     "startYear": null,
+     "status": "trwa",
+     "type": "małżeństwo"
+    },
+    {
+     "endYear": null,
+     "id": "relation_0002",
+     "personIds": [
+      "person_0009",
+      "person_0011"
+     ],
+     "previousRelationshipId": null,
+     "startYear": null,
+     "status": "trwa",
+     "type": "małżeństwo"
+    },
+    {
+     "endYear": null,
+     "id": "relation_0003",
+     "personIds": [
+      "person_0003",
+      "person_0012"
+     ],
+     "previousRelationshipId": null,
+     "startYear": null,
+     "status": "rozwiedzeni",
+     "type": "małżeństwo"
+    },
+    {
+     "endYear": null,
+     "id": "relation_0004",
+     "personIds": [
+      "person_0005",
+      "person_0006"
+     ],
+     "previousRelationshipId": null,
+     "startYear": null,
+     "status": "trwa",
+     "type": "małżeństwo"
+    },
+    {
+     "endYear": null,
+     "id": "relation_0005",
+     "personIds": [
+      "person_0007",
+      "person_0008"
+     ],
+     "previousRelationshipId": null,
+     "startYear": null,
+     "status": "zakończone",
+     "type": "małżeństwo"
+    }
+   ],
+   "rootPersonId": "person_0001",
+   "schema": "familyTree/tree@1",
+   "sha256": "844f17b60078c415f14ce89d0db584f877c647aa6b8157917c59b014e3779360",
+   "sourceVersion": "1.2",
+   "treeId": "main"
+  },
+  "apps/familyTree/trees/main/cards/en": {
+   "base": "pl",
+   "language": "en",
+   "people": {
+    "person_0001": {
+     "source": {
+      "firstName": "Zofia"
+     },
+     "values": {
+      "firstName": "Sophie"
+     }
+    }
+   },
+   "schema": "familyTree/cards@1",
+   "sha256": "795e323fcc344e2af8097793cc269f4c5cdb2b70044dc1742e2820d51557fe94",
+   "treeId": "main"
+  },
+  "apps/familyTree/trees/main/cards/pl": {
+   "language": "pl",
+   "people": {
+    "person_0001": {
+     "birthDate": "2010-05-14",
+     "birthPlace": {
+      "city": "Gdańsk",
+      "country": "Polska",
+      "region": null
+     },
+     "birthYear": 2010,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Zofia",
+     "formerLastNames": [],
+     "isLiving": true,
+     "lastName": "Testowa",
+     "maidenName": null,
+     "photo": "photos/person_0001.png"
+    },
+    "person_0002": {
+     "birthDate": "1980",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 1980,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Jan",
+     "formerLastNames": [],
+     "isLiving": true,
+     "lastName": "Testowy",
+     "maidenName": null,
+     "occupation": "Inżynier testów",
+     "photo": null
+    },
+    "person_0003": {
+     "birthDate": "1982-03-01",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 1982,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Anna",
+     "formerLastNames": [],
+     "isLiving": null,
+     "lastName": "Testowa",
+     "maidenName": "Łódzka",
+     "photo": null
+    },
+    "person_0004": {
+     "birthDate": "2013",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 2013,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Piotr",
+     "formerLastNames": [],
+     "isLiving": true,
+     "lastName": "Testowy",
+     "maidenName": null,
+     "photo": null
+    },
+    "person_0005": {
+     "birthDate": "1950",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 1950,
+     "deathDate": "2015-11-02",
+     "deathYear": 2015,
+     "firstName": "Maria",
+     "formerLastNames": [],
+     "isLiving": false,
+     "lastName": "Łódzka",
+     "maidenName": null,
+     "photo": null
+    },
+    "person_0006": {
+     "birthDate": null,
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": null,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Stanisław",
+     "formerLastNames": [],
+     "isLiving": null,
+     "lastName": "Łódzki",
+     "maidenName": null,
+     "photo": null
+    },
+    "person_0007": {
+     "birthDate": "1955",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 1955,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Ewa",
+     "formerLastNames": [],
+     "isLiving": true,
+     "lastName": "Testowa",
+     "maidenName": null,
+     "photo": null
+    },
+    "person_0008": {
+     "birthDate": "1952",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 1952,
+     "deathDate": "2001",
+     "deathYear": 2001,
+     "firstName": "Adam",
+     "formerLastNames": [],
+     "isLiving": false,
+     "lastName": "Testowy",
+     "maidenName": null,
+     "photo": null
+    },
+    "person_0009": {
+     "birthDate": "1978",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 1978,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Krystyna",
+     "formerLastNames": [],
+     "isLiving": true,
+     "lastName": "Obca",
+     "maidenName": "Łódzka",
+     "photo": null
+    },
+    "person_0010": {
+     "birthDate": "2005",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 2005,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Tomasz",
+     "formerLastNames": [],
+     "isLiving": true,
+     "lastName": "Obcy",
+     "maidenName": null,
+     "photo": null
+    },
+    "person_0011": {
+     "birthDate": "1976",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 1976,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Michał",
+     "formerLastNames": [],
+     "isLiving": true,
+     "lastName": "Obcy",
+     "maidenName": null,
+     "photo": null
+    },
+    "person_0012": {
+     "birthDate": null,
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": null,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": null,
+     "formerLastNames": [],
+     "isLiving": null,
+     "lastName": "Dawny",
+     "maidenName": null,
+     "photo": null
+    }
+   },
+   "schema": "familyTree/cards@1",
+   "sha256": "bb5e34e3edaf96a9ffa5ad223591b9632eef03c99cd1f0de9d81f1bd2e308679",
+   "treeId": "main"
+  },
+  "apps/familyTree/trees/main/cards/ru": {
+   "base": "pl",
+   "language": "ru",
+   "people": {
+    "person_0001": {
+     "source": {
+      "firstName": "Zofia"
+     },
+     "values": {
+      "firstName": "Софья"
+     }
+    },
+    "person_0003": {
+     "source": {
+      "maidenName": "Łódzka"
+     },
+     "values": {
+      "maidenName": "Лодзкая"
+     }
+    }
+   },
+   "schema": "familyTree/cards@1",
+   "sha256": "3f640cd58f6bd6705245e99731c267f4f19600b572fa2e48b0ec371ed83a2e87",
+   "treeId": "main"
+  },
+  "apps/familyTree/trees/main/cards/uk": {
+   "base": "pl",
+   "language": "uk",
+   "people": {
+    "person_0001": {
+     "source": {
+      "firstName": "Zofia"
+     },
+     "values": {
+      "firstName": "Софія"
+     }
+    }
+   },
+   "schema": "familyTree/cards@1",
+   "sha256": "500c36b2c390c528cdae68838f0421ced7120bbe78248b2c745961b071374413",
+   "treeId": "main"
+  },
+  "apps/familyTree/trees/main/details/_tree_en": {
+   "base": "pl",
+   "issues": {},
+   "language": "en",
+   "personId": null,
+   "schema": "familyTree/details@1",
+   "sha256": "f7901292672811d24864c169d03ed30e0567060106beb20d6f48ffe9f0b7a35d",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  },
+  "apps/familyTree/trees/main/details/_tree_pl": {
+   "fields": {},
+   "issues": [],
+   "language": "pl",
+   "personId": null,
+   "schema": "familyTree/details@1",
+   "sha256": "036ec43a0600d06d1eec791f2ee957bbfbf2b1ac7471008d401a35b786e2f83f",
+   "treeId": "main"
+  },
+  "apps/familyTree/trees/main/details/_tree_ru": {
+   "base": "pl",
+   "issues": {},
+   "language": "ru",
+   "personId": null,
+   "schema": "familyTree/details@1",
+   "sha256": "61d755299fdeede7850095a0c5dcdfa2ace2f1bd23f16a7e543cab562c21dcc0",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  },
+  "apps/familyTree/trees/main/details/_tree_uk": {
+   "base": "pl",
+   "issues": {},
+   "language": "uk",
+   "personId": null,
+   "schema": "familyTree/details@1",
+   "sha256": "5eb30988d2489dea350e5e9f5e459699bdd0824f821720e3747c4c67fe989ed8",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  },
+  "apps/familyTree/trees/main/details/person_0001_en": {
+   "base": "pl",
+   "issues": {},
+   "language": "en",
+   "personId": "person_0001",
+   "schema": "familyTree/details@1",
+   "sha256": "f6710a6c8df6b68ef0b975f6a86e2a5e0b666ef3b6ebbc78ef5054089286b2eb",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  },
+  "apps/familyTree/trees/main/details/person_0001_pl": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": "Notatka testowa <img src=x onerror=\"window.__xss=1\"> pozostaje zwykłym tekstem.",
+    "patronymic": null
+   },
+   "issues": [],
+   "language": "pl",
+   "personId": "person_0001",
+   "schema": "familyTree/details@1",
+   "sha256": "bf269407c183e63913b65bda1b33ccc51cc3c88b90a2b95614b01a615377e6ee",
+   "treeId": "main"
+  },
+  "apps/familyTree/trees/main/details/person_0001_ru": {
+   "base": "pl",
+   "issues": {},
+   "language": "ru",
+   "personId": "person_0001",
+   "schema": "familyTree/details@1",
+   "sha256": "a17a0a4fe906624cc3a353885135d93601cf7c36822c437048b4bfd634c174f4",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  },
+  "apps/familyTree/trees/main/details/person_0001_uk": {
+   "base": "pl",
+   "issues": {},
+   "language": "uk",
+   "personId": "person_0001",
+   "schema": "familyTree/details@1",
+   "sha256": "a9ee72b22b4d406f69da19d7dbc813dbf4bd6834b6fa84c638b5f80242d49b76",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  },
+  "apps/familyTree/trees/main/details/person_0002_en": {
+   "base": "pl",
+   "issues": {},
+   "language": "en",
+   "personId": "person_0002",
+   "schema": "familyTree/details@1",
+   "sha256": "1cb5e60b4fcb8b6637d256859c3f702c7088c81632076460af93561ccea8209f",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  },
+  "apps/familyTree/trees/main/details/person_0002_pl": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "language": "pl",
+   "personId": "person_0002",
+   "schema": "familyTree/details@1",
+   "sha256": "ab1abab5172b082f7987fdf7e821ed6dfe8498b2c4bb6a4999472fa57351147f",
+   "treeId": "main"
+  },
+  "apps/familyTree/trees/main/details/person_0002_ru": {
+   "base": "pl",
+   "issues": {},
+   "language": "ru",
+   "personId": "person_0002",
+   "schema": "familyTree/details@1",
+   "sha256": "010a44735e1719fae8a26c40245e7ef2001453f10a7a5b2dd2bf6abfaf4142df",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  },
+  "apps/familyTree/trees/main/details/person_0002_uk": {
+   "base": "pl",
+   "issues": {},
+   "language": "uk",
+   "personId": "person_0002",
+   "schema": "familyTree/details@1",
+   "sha256": "5dc8c9a9d878d4ec69972298fabf834c42936634aacba5e8971ed599a9d7ee1e",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  },
+  "apps/familyTree/trees/main/details/person_0003_en": {
+   "base": "pl",
+   "issues": {},
+   "language": "en",
+   "personId": "person_0003",
+   "schema": "familyTree/details@1",
+   "sha256": "fac3946c01756dee20e186a2e66a4193664ffe419c39344605b8b0e6af7be00a",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  },
+  "apps/familyTree/trees/main/details/person_0003_pl": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "language": "pl",
+   "personId": "person_0003",
+   "schema": "familyTree/details@1",
+   "sha256": "9027c2dd082424b369637bcba1c2ea57c0d6b3297b8edbd58c5f61fb267864a4",
+   "treeId": "main"
+  },
+  "apps/familyTree/trees/main/details/person_0003_ru": {
+   "base": "pl",
+   "issues": {},
+   "language": "ru",
+   "personId": "person_0003",
+   "schema": "familyTree/details@1",
+   "sha256": "7b5491fb3610abae92cf89ba80dd8ba6805151ecc259e807a7919a6558161459",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  },
+  "apps/familyTree/trees/main/details/person_0003_uk": {
+   "base": "pl",
+   "issues": {},
+   "language": "uk",
+   "personId": "person_0003",
+   "schema": "familyTree/details@1",
+   "sha256": "46c2e5b7f021e25f61de36ef7ed2251c46c0272a1ef4c83f911117fffad99b4f",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  },
+  "apps/familyTree/trees/main/details/person_0004_en": {
+   "base": "pl",
+   "issues": {},
+   "language": "en",
+   "personId": "person_0004",
+   "schema": "familyTree/details@1",
+   "sha256": "e96ed159de00b02b0c26a566335ff9442c49331e0e31c59b446104b6ca3d4fc5",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  },
+  "apps/familyTree/trees/main/details/person_0004_pl": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "language": "pl",
+   "personId": "person_0004",
+   "schema": "familyTree/details@1",
+   "sha256": "1215d5351b768445dac05889cc032a2da07fff0cff912e226a2a3b6db3253141",
+   "treeId": "main"
+  },
+  "apps/familyTree/trees/main/details/person_0004_ru": {
+   "base": "pl",
+   "issues": {},
+   "language": "ru",
+   "personId": "person_0004",
+   "schema": "familyTree/details@1",
+   "sha256": "e7dd2400e820c7ef5410e26937b21a3d8f2cc6fd8a9e74c4e56f9a348a9a47d1",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  },
+  "apps/familyTree/trees/main/details/person_0004_uk": {
+   "base": "pl",
+   "issues": {},
+   "language": "uk",
+   "personId": "person_0004",
+   "schema": "familyTree/details@1",
+   "sha256": "c69c30094bc59b19d4e64191e929787b493aec121f2b71d84619cc478fc7e0fb",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  },
+  "apps/familyTree/trees/main/details/person_0005_en": {
+   "base": "pl",
+   "issues": {},
+   "language": "en",
+   "personId": "person_0005",
+   "schema": "familyTree/details@1",
+   "sha256": "61e4bb050c0eb6463164902b7e62d1fcdda4790e75c34d2ba991e117cd7f6a4a",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  },
+  "apps/familyTree/trees/main/details/person_0005_pl": {
+   "fields": {
+    "deathPlace": {
+     "city": "Kraków",
+     "country": "Polska",
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "language": "pl",
+   "personId": "person_0005",
+   "schema": "familyTree/details@1",
+   "sha256": "1f2c15c1cf7fb72ca6fbef0008c0d3e57d33f834a41d9776b91e5bf07102ed84",
+   "treeId": "main"
+  },
+  "apps/familyTree/trees/main/details/person_0005_ru": {
+   "base": "pl",
+   "issues": {},
+   "language": "ru",
+   "personId": "person_0005",
+   "schema": "familyTree/details@1",
+   "sha256": "08a38aaff41390fbb80b66360615b6f87fdc927bf2609f480992c0963f10c21c",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  },
+  "apps/familyTree/trees/main/details/person_0005_uk": {
+   "base": "pl",
+   "issues": {},
+   "language": "uk",
+   "personId": "person_0005",
+   "schema": "familyTree/details@1",
+   "sha256": "9d215eac88321c445f88d12ef1ebccad89c3ecebd5addf44364d5ce638e4f319",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  },
+  "apps/familyTree/trees/main/details/person_0006_en": {
+   "base": "pl",
+   "issues": {},
+   "language": "en",
+   "personId": "person_0006",
+   "schema": "familyTree/details@1",
+   "sha256": "ed47d3296831e1828ddd0f23fa7d61f9063811f1f25971612b608f9088747894",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  },
+  "apps/familyTree/trees/main/details/person_0006_pl": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [
+    {
+     "id": "issue_0001",
+     "text": "Syntetyczne pytanie testowe: data urodzenia?"
+    }
+   ],
+   "language": "pl",
+   "personId": "person_0006",
+   "schema": "familyTree/details@1",
+   "sha256": "b48754605af10889662285af13f1801ebb1ef9929d3fab6bcc454e0eff1dac05",
+   "treeId": "main"
+  },
+  "apps/familyTree/trees/main/details/person_0006_ru": {
+   "base": "pl",
+   "issues": {
+    "issue_0001": {
+     "source": "Syntetyczne pytanie testowe: data urodzenia?",
+     "value": "Синтетический тестовый вопрос: дата рождения?"
+    }
+   },
+   "language": "ru",
+   "personId": "person_0006",
+   "schema": "familyTree/details@1",
+   "sha256": "e9579de77a805a0c0576b0bd2aa0ee5311a224ec05bc183a6f5a043481a2ca6c",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  },
+  "apps/familyTree/trees/main/details/person_0006_uk": {
+   "base": "pl",
+   "issues": {},
+   "language": "uk",
+   "personId": "person_0006",
+   "schema": "familyTree/details@1",
+   "sha256": "5b5062b72aa8c9b5c339bfdb379207111e3c23ff15c707db279a68db5195a641",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  },
+  "apps/familyTree/trees/main/details/person_0007_en": {
+   "base": "pl",
+   "issues": {},
+   "language": "en",
+   "personId": "person_0007",
+   "schema": "familyTree/details@1",
+   "sha256": "f434e3e4e36ff04ae44961a6bda7e07ab8d0ca966db922225380258820548a42",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  },
+  "apps/familyTree/trees/main/details/person_0007_pl": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "language": "pl",
+   "personId": "person_0007",
+   "schema": "familyTree/details@1",
+   "sha256": "8ff140f051cdf58970cc12ec43c8f4cfe499720d10836d6249708b4bf5dc818a",
+   "treeId": "main"
+  },
+  "apps/familyTree/trees/main/details/person_0007_ru": {
+   "base": "pl",
+   "issues": {},
+   "language": "ru",
+   "personId": "person_0007",
+   "schema": "familyTree/details@1",
+   "sha256": "2bb6b818e140b6138a03b77bd8c41b0cc98f5b4bf1b35b649c83cc2d40e39df3",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  },
+  "apps/familyTree/trees/main/details/person_0007_uk": {
+   "base": "pl",
+   "issues": {},
+   "language": "uk",
+   "personId": "person_0007",
+   "schema": "familyTree/details@1",
+   "sha256": "31b9e65751bf821b0b39831b1ae58cad736d4c212821c12ca548213fadeb30f3",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  },
+  "apps/familyTree/trees/main/details/person_0008_en": {
+   "base": "pl",
+   "issues": {},
+   "language": "en",
+   "personId": "person_0008",
+   "schema": "familyTree/details@1",
+   "sha256": "f4fd69ac7364f01c04cb546a16b54de559db99ef7154de36ade4d00e98c68422",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  },
+  "apps/familyTree/trees/main/details/person_0008_pl": {
+   "fields": {
+    "deathDateNote": "około",
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "language": "pl",
+   "personId": "person_0008",
+   "schema": "familyTree/details@1",
+   "sha256": "2d1bd7a5802c01ff652ae900559df49b18c992ca54c904d713310dfdc4d8eb72",
+   "treeId": "main"
+  },
+  "apps/familyTree/trees/main/details/person_0008_ru": {
+   "base": "pl",
+   "issues": {},
+   "language": "ru",
+   "personId": "person_0008",
+   "schema": "familyTree/details@1",
+   "sha256": "5bc78df0a85cae431e021339404ae3d99f74db4fce04c0ceae3dc091ab6e53a4",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  },
+  "apps/familyTree/trees/main/details/person_0008_uk": {
+   "base": "pl",
+   "issues": {},
+   "language": "uk",
+   "personId": "person_0008",
+   "schema": "familyTree/details@1",
+   "sha256": "6b1750b5a3ccd35d26e001e2e47a2e5ed2749f3dd17c39e3e900c0dba9b2e815",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  },
+  "apps/familyTree/trees/main/details/person_0009_en": {
+   "base": "pl",
+   "issues": {},
+   "language": "en",
+   "personId": "person_0009",
+   "schema": "familyTree/details@1",
+   "sha256": "aaf2df4783a969586349e45c5bc781f2c32301dfdbc381eaf97a46b22a0b3c64",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  },
+  "apps/familyTree/trees/main/details/person_0009_pl": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "language": "pl",
+   "personId": "person_0009",
+   "schema": "familyTree/details@1",
+   "sha256": "5b431e4c868dd883daffb69b04726be776d03e9026179a1c6bb069385416f855",
+   "treeId": "main"
+  },
+  "apps/familyTree/trees/main/details/person_0009_ru": {
+   "base": "pl",
+   "issues": {},
+   "language": "ru",
+   "personId": "person_0009",
+   "schema": "familyTree/details@1",
+   "sha256": "b6bc24f84da1d8db4e9b0610aeecd3c5a153fe25ae93b82b0547e989ed8d3ced",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  },
+  "apps/familyTree/trees/main/details/person_0009_uk": {
+   "base": "pl",
+   "issues": {},
+   "language": "uk",
+   "personId": "person_0009",
+   "schema": "familyTree/details@1",
+   "sha256": "4edb9c459b4efae23e7f02cb430cde4ae24c0222bb698f7969695bb0d205c32a",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  },
+  "apps/familyTree/trees/main/details/person_0010_en": {
+   "base": "pl",
+   "issues": {},
+   "language": "en",
+   "personId": "person_0010",
+   "schema": "familyTree/details@1",
+   "sha256": "672c1737c13742c531133c6765a9d29778890cd3975330c143ba7377d8a0e2eb",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  },
+  "apps/familyTree/trees/main/details/person_0010_pl": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "language": "pl",
+   "personId": "person_0010",
+   "schema": "familyTree/details@1",
+   "sha256": "02121eb8fce548fd81826932d875ec3b85b2231516c933a95270ce0a8a57b800",
+   "treeId": "main"
+  },
+  "apps/familyTree/trees/main/details/person_0010_ru": {
+   "base": "pl",
+   "issues": {},
+   "language": "ru",
+   "personId": "person_0010",
+   "schema": "familyTree/details@1",
+   "sha256": "ed368e01746769357d644fe8607174946af53ec8815e4bf272b571cf0dec2ac4",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  },
+  "apps/familyTree/trees/main/details/person_0010_uk": {
+   "base": "pl",
+   "issues": {},
+   "language": "uk",
+   "personId": "person_0010",
+   "schema": "familyTree/details@1",
+   "sha256": "a395f67a203473f8571db563cd5311da00ca74eadb2f5d08044331d7660a7ebf",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  },
+  "apps/familyTree/trees/main/details/person_0011_en": {
+   "base": "pl",
+   "issues": {},
+   "language": "en",
+   "personId": "person_0011",
+   "schema": "familyTree/details@1",
+   "sha256": "2ba8a15a93fe7ed506c0760d174aab4d3536b1c324f006404b178e3d88f00fab",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  },
+  "apps/familyTree/trees/main/details/person_0011_pl": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "language": "pl",
+   "personId": "person_0011",
+   "schema": "familyTree/details@1",
+   "sha256": "9c7bc364033cd07fa3689577255f553d544255c02936365ff4e53db4743e250c",
+   "treeId": "main"
+  },
+  "apps/familyTree/trees/main/details/person_0011_ru": {
+   "base": "pl",
+   "issues": {},
+   "language": "ru",
+   "personId": "person_0011",
+   "schema": "familyTree/details@1",
+   "sha256": "87cffbb4eac56181a88a8b8540b632ce280c24a6584a153050e7410a101284ad",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  },
+  "apps/familyTree/trees/main/details/person_0011_uk": {
+   "base": "pl",
+   "issues": {},
+   "language": "uk",
+   "personId": "person_0011",
+   "schema": "familyTree/details@1",
+   "sha256": "571b7ee79021956ac111071f7a3774f46bbaa6ebb26c76f07dfd00c22f9b741c",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  },
+  "apps/familyTree/trees/main/details/person_0012_en": {
+   "base": "pl",
+   "issues": {},
+   "language": "en",
+   "personId": "person_0012",
+   "schema": "familyTree/details@1",
+   "sha256": "645faf8e3f45874baea97a4aacf49e49282e2a123986e8b6ccf1304d35c22662",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  },
+  "apps/familyTree/trees/main/details/person_0012_pl": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "language": "pl",
+   "personId": "person_0012",
+   "schema": "familyTree/details@1",
+   "sha256": "ea5b94d148e7c7e5e8925d9cd410c52a9bc60df46b35dcc6dc9f6675db4a2739",
+   "treeId": "main"
+  },
+  "apps/familyTree/trees/main/details/person_0012_ru": {
+   "base": "pl",
+   "issues": {},
+   "language": "ru",
+   "personId": "person_0012",
+   "schema": "familyTree/details@1",
+   "sha256": "146b15a3ff4ffcbbb2746a20943d0ac26abfd9d4d981c84bdf0f291cc5dab156",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  },
+  "apps/familyTree/trees/main/details/person_0012_uk": {
+   "base": "pl",
+   "issues": {},
+   "language": "uk",
+   "personId": "person_0012",
+   "schema": "familyTree/details@1",
+   "sha256": "af51ed12bc118644892e4b20a0dbe763ba5e490880de9a0a2b1c9fd12a40b548",
+   "source": {},
+   "treeId": "main",
+   "values": {}
+  }
+ },
+ "generatedAt": "2026-11-30T00:00:00+00:00",
+ "root": "apps/familyTree/trees/main",
+ "schema": "familyTree/firestore-bundle@1",
+ "sourceSha256": {
+  "Data/Information/family-tree.en.json": "0102783e3e105085173a6fb3866ddbfb4b29b5137049187a9fde8f2369c99655",
+  "Data/Information/family-tree.pl.json": "dc214857089e0fd195e3aa9762d5f9962ccab50b8a798219cd7cd6da4e874932",
+  "Data/Information/family-tree.ru.json": "36c7e99bf7081ed04286127a756fe1024d5f6e19334672a259ecd7df587433aa",
+  "Data/Information/family-tree.uk.json": "6d76ee6e35290b5832d94c2bb34cd4109b3268e3ec243d3dab8857e5c9e85ecd",
+  "Data/Project/family-tree-review.json": "8784e01f8464eae50d70e7689b9a36126ddc6bf98593d248869e1bdfba2dc38e"
+ },
+ "summary": {
+  "documents": {
+   "cards": {
+    "en": 1,
+    "pl": 1,
+    "ru": 1,
+    "uk": 1
+   },
+   "details": {
+    "en": 13,
+    "pl": 13,
+    "ru": 13,
+    "uk": 13
+   },
+   "total": 57,
+   "tree": 1
+  },
+  "fieldsByLanguage": {
+   "en": 1,
+   "pl": 78,
+   "ru": 2,
+   "uk": 1
+  },
+  "issueTranslations": {
+   "en": 0,
+   "ru": 1,
+   "uk": 0
+  },
+  "marriages": 5,
+  "openIssues": 1,
+  "parentLinks": 12,
+  "people": 12,
+  "portraits": 1,
+  "siblingPairs": 1,
+  "staleTranslations": {
+   "en": 0,
+   "ru": 0,
+   "uk": 0
+  },
+  "translations": {
+   "en": 1,
+   "ru": 2,
+   "uk": 1
+  }
+ }
+}

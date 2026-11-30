@@ -568,5 +568,104 @@ class NarrowDesktopWindow(E2ETestCase):
         expect(self.page.locator('#mobile-quick-actions #go-root')).to_be_visible()
 
 
+class EditorLock(unittest.TestCase):
+    """TC-STORY-011-06 in the browser: the local editor with the source-of-truth flag is read-only."""
+
+    @classmethod
+    def setUpClass(cls):
+        import json, shutil, threading
+        from functools import partial
+        from http.server import ThreadingHTTPServer
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+        import family_store
+        from build_html import build_payload
+        from editor_server import EditorHandler
+        from readonly_assets import prepare_viewer
+        root = Path(__file__).resolve().parents[1]
+        cls.temp = tempfile.TemporaryDirectory(prefix='e2e-editor-')
+        project = Path(cls.temp.name)
+        prepare_viewer(root, project)
+        shutil.copytree(root / 'tests/fixtures/e2e/Data', project / 'Data')
+        shutil.copyfile(family_store.schema_path(root), family_store.schema_path(project))
+        (project / family_store.PHOTOS).mkdir()
+        from PIL import Image
+        for person in family_store.load_data(project)['people']:
+            if person['photo']:
+                Image.new('RGB', (300, 400), '#6e8a74').save(family_store.photo_file(project, person['photo']))
+        cls.flag = family_store.source_of_truth_path(project)
+        cls.flag_text = json.dumps({'source': 'firestore', 'project': 'demo-platform', 'path': 'apps/familyTree/trees/main',
+                                    'switchedAt': '2026-11-30T00:00:00+00:00', 'report': 'synthetic-verify.json'})
+        cls.flag.write_text(cls.flag_text)
+        cls.before = {p: p.read_bytes() for p in (project / 'Data').rglob('*') if p.is_file()}
+        cls.project = project
+        class QuietEditor(EditorHandler):
+            def log_message(self, *args):
+                pass
+        cls.server = ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietEditor, directory=str(project)))
+        cls.server.edit_lock = threading.Lock()
+        cls.server.edit_token = 'synthetic-token'
+        cls.server.payload = build_payload(project)
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        cls.url = f'http://127.0.0.1:{cls.server.server_port}/'
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.temp.cleanup()
+
+    def test_TC_STORY_011_06_editor_is_locked_with_a_message(self):
+        import family_store
+        ui = Page()
+        try:
+            page = ui.page
+            page.goto(self.url)
+            page.wait_for_selector('.person-node')
+            expect(page.locator('#save-mode')).to_have_text(family_store.LOCK_MESSAGE)
+            expect(page.locator('#export-message')).to_have_text(family_store.LOCK_MESSAGE)
+            ui.open_details(ROOT_ID)
+            expect(page.locator('#edit-person')).to_be_hidden()
+            status = page.evaluate("""async () => {
+                const r = await fetch('api/person', {method: 'POST', headers: {'Content-Type': 'application/json',
+                  'X-Editor-Token': 'synthetic-token'}, body: JSON.stringify({person: {id: 'person_0001'}})});
+                return [r.status, (await r.json()).error];
+            }""")
+            self.assertEqual(status, [423, family_store.LOCK_MESSAGE])
+            ui.errors[:] = [e for e in ui.errors if '423' not in e]
+            self.assertEqual(ui.errors, [], 'В консоли браузера есть ошибки JavaScript/HTTP')
+        finally:
+            ui.close()
+        after = {p: p.read_bytes() for p in (self.project / 'Data').rglob('*') if p.is_file()}
+        self.assertEqual(after, self.before, 'Data/ is unchanged byte for byte')
+
+    def test_TC_STORY_011_06b_switch_while_editing_refuses_the_save(self):
+        import family_store
+        self.flag.unlink()
+        ui = Page()
+        try:
+            page = ui.page
+            page.goto(self.url)
+            page.wait_for_selector('.person-node')
+            ui.open_details(ROOT_ID)
+            page.click('#edit-person')
+            page.fill('#person-edit-form [name="notes"]', 'Syntetyczna zmiana, która nie może się zapisać.')
+            self.flag.write_text(self.flag_text)  # the owner switches the source of truth meanwhile
+            page.click('#save-person')
+            expect(page.locator('#edit-error')).to_have_text(family_store.LOCK_MESSAGE)
+            expect(page.locator('#save-person')).to_be_disabled()
+            expect(page.locator('#save-person')).to_have_text('Zapisz')
+            expect(page.locator('#save-mode')).to_have_text(family_store.LOCK_MESSAGE)
+            expect(page.locator('#person-edit-form [name="notes"]')).to_have_value('Syntetyczna zmiana, która nie może się zapisać.')
+            page.click('#cancel-edit')
+            expect(page.locator('#edit-person')).to_be_hidden()
+            ui.errors[:] = [e for e in ui.errors if '423' not in e]
+            self.assertEqual(ui.errors, [], 'В консоли браузера есть ошибки JavaScript/HTTP')
+        finally:
+            ui.close()
+            self.flag.write_text(self.flag_text)
+        after = {p: p.read_bytes() for p in (self.project / 'Data').rglob('*') if p.is_file()}
+        self.assertEqual(after, self.before, 'Data/ is unchanged byte for byte')
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

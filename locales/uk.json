@@ -193,5 +193,6 @@
   "{value}. Podświetl linię rodzinną": "{value}. Виділити родинний ланцюжок",
   "Podświetlono linię osoby {value}. Naciśnij ciemną kartę, aby otworzyć szczegóły.": "Виділено ланцюжок: {value}. Натисніть темну картку, щоб відкрити подробиці.",
   "Jasna karta: podświetl linię · Ciemna karta: szczegóły · Tło: przesuń drzewo": "Світла картка: виділити ланцюжок · Темна: подробиці · Тло: перемістити дерево",
-  "Edytor projektu · zmiany zapisują się w Data/Information, zdjęcia w Data/Photos": "Редактор проєкту · зміни зберігаються в Data/Information, фото — у Data/Photos"
+  "Edytor projektu · zmiany zapisują się w Data/Information, zdjęcia w Data/Photos": "Редактор проєкту · зміни зберігаються в Data/Information, фото — у Data/Photos",
+  "Edycja zablokowana: źródłem danych jest teraz Firestore. Zapis zmian zostanie przywrócony przez API (STORY-024); pliki w Data/ nie zostały zmienione.": "Редагування заблоковано: джерелом даних тепер є Firestore. Збереження змін повернеться через API (STORY-024); файли в Data/ не змінено."
 }

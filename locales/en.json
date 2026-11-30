@@ -193,5 +193,6 @@
   "{value}. Podświetl linię rodzinną": "{value}. Highlight family line",
   "Podświetlono linię osoby {value}. Naciśnij ciemną kartę, aby otworzyć szczegóły.": "Family line highlighted: {value}. Activate a dark card to open details.",
   "Jasna karta: podświetl linię · Ciemna karta: szczegóły · Tło: przesuń drzewo": "Light card: highlight line · Dark card: details · Background: pan tree",
-  "Edytor projektu · zmiany zapisują się w Data/Information, zdjęcia w Data/Photos": "Project editor · changes are saved to Data/Information, photos to Data/Photos"
+  "Edytor projektu · zmiany zapisują się w Data/Information, zdjęcia w Data/Photos": "Project editor · changes are saved to Data/Information, photos to Data/Photos",
+  "Edycja zablokowana: źródłem danych jest teraz Firestore. Zapis zmian zostanie przywrócony przez API (STORY-024); pliki w Data/ nie zostały zmienione.": "Editing is locked: Firestore is now the data source. Saving changes will return through the API (STORY-024); files in Data/ were not changed."
 }

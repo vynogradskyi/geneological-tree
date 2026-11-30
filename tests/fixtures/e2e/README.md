@@ -15,3 +15,4 @@
 | person_0012 | Имя неизвестно, бывший супруг |
 
 При изменении фикстуры обновите эталон: `UPDATE_GOLDEN=1 node tests/test_layout_golden.cjs`.
+Эталон пакета Firestore (STORY-011) строится из этой же фикстуры: `UPDATE_GOLDEN=1 python3 tests/test_firestore_model.py`, затем скопировать `tests/fixtures/firestore/expected-bundle.json` в platform `tests/fixtures/family-tree/expected-bundle.json`.
