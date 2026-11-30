@@ -9,9 +9,11 @@ Requires: pip install playwright pillow; a Chrome/Chromium
 (system Google Chrome is used when present, otherwise `python3 -m playwright install chromium`).
 E2E_HEADED=1 shows the browser window.
 """
+import json
 import os
 from pathlib import Path
 import sys
+import secrets
 import tempfile
 import unittest
 
@@ -566,6 +568,40 @@ class NarrowDesktopWindow(E2ETestCase):
         self.assertTrue(self.page.evaluate('document.body.classList.contains("mobile-view")'))
         self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), 700)
         expect(self.page.locator('#mobile-quick-actions #go-root')).to_be_visible()
+
+
+class PlatformCheck(unittest.TestCase):
+    """Temporary platform POC panel (?platform-check=1); the API is mocked with a random string."""
+
+    def setUp(self):
+        self.ui = Page()
+        self.page = self.ui.page
+        self.api_requests = []
+        self.phrase = 'synthetic-' + secrets.token_hex(8)
+        self.page.on('request', lambda r: 'run.app' in r.url and self.api_requests.append(r.url))
+        self.page.route('https://*.run.app/**', lambda route: route.fulfill(
+            status=200, content_type='application/json',
+            headers={'Access-Control-Allow-Origin': '*'},
+            body=json.dumps({'phrase': self.phrase, 'updatedAt': '2026-11-30T00:00:00Z', 'revision': 'test'})))
+
+    def tearDown(self):
+        errors = self.ui.errors
+        self.ui.close()
+        self.assertEqual(errors, [], 'В консоли браузера есть ошибки JavaScript/HTTP')
+
+    def test_TC_PLAT_01_without_flag_no_panel_and_no_api_requests(self):
+        self.ui.open()
+        self.page.wait_for_timeout(300)
+        self.assertEqual(self.page.locator('#platform-check').count(), 0)
+        self.assertEqual(self.api_requests, [])
+
+    def test_TC_PLAT_02_with_flag_button_shows_api_value(self):
+        self.ui.open('?platform-check=1')
+        self.assertEqual(self.api_requests, [])
+        self.page.click('#platform-check-run')
+        expect(self.page.locator('#platform-check-result')).to_contain_text(self.phrase)
+        self.assertEqual(len(self.api_requests), 1)
+        self.assertTrue(self.api_requests[0].endswith('/v1/poc/phrase'))
 
 
 if __name__ == '__main__':
