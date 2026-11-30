@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import family_store
 from family_store import FIELDS
+from editor_validation import validate_document
 
 
 def person(pid, **values):
@@ -99,6 +100,34 @@ class FamilyStoreTest(unittest.TestCase):
         for bad in ('../a.png', 'photos/../a.png', 'photos/x/a.png', '/photos/a.png', 'other/a.png'):
             with self.subTest(path=bad), self.assertRaises(ValueError):
                 family_store.photo_file(self.root, bad)
+
+    def test_confirmed_photo_keeps_existing_person_and_four_language_round_trip(self):
+        """TC-STORY-020-02: one existing ID gets a photo; unknown facts stay unknown."""
+        self.data['people'][0]['Mommy'] = 'person_0003'
+        self.data['people'][1]['photo'] = 'photos/other.png'
+        self.data['people'].append(person('person_0003', birthYear=1920, birthDate='1920'))
+        family_store.save_information(self.root, self.data, self.translations)
+        before = {lang: self.document(lang) for lang in family_store.LANGUAGES}
+        changed = copy.deepcopy(self.data)
+        changed['people'][0]['photo'] = 'photos/confirmed.jpg'
+        family_store.save_information(self.root, changed, family_store.load_translations(self.root))
+        schema = family_store.read_json(family_store.schema_path(self.root))
+        for lang in family_store.LANGUAGES:
+            document = self.document(lang)
+            validate_document(document, schema)
+            expected = copy.deepcopy(before[lang])
+            expected['people'][0]['photo'] = 'photos/confirmed.jpg'
+            if lang != 'pl':
+                expected['translation']['plSha256'] = family_store.facts_digest(changed)
+            self.assertEqual(document, expected, 'Only the existing photo and source digest change')
+            self.assertIsNone(document['people'][0]['Daddy'])
+            self.assertIsNone(document['people'][0]['isLiving'])
+        saved = {lang: family_store.information_path(self.root, lang).read_bytes()
+                 for lang in family_store.LANGUAGES}
+        family_store.save_information(self.root, family_store.load_data(self.root),
+                                      family_store.load_translations(self.root))
+        self.assertEqual(saved, {lang: family_store.information_path(self.root, lang).read_bytes()
+                                 for lang in family_store.LANGUAGES}, 'Repeat save is a byte-for-byte no-op')
 
 
 if __name__ == '__main__':
