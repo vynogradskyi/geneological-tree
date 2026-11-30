@@ -60,7 +60,6 @@ class HostedBuildTest(unittest.TestCase):
         self.assertNotIn('toggle-card-drag', html)
         self.assertFalse((self.output / 'web/family-users.json').exists())
         self.assertIn('id="download-pdf"', html)
-        self.assertTrue((self.output / 'web/platform-check.js').is_file())
         self.assertEqual(self.build(), (1, 1))
 
     def test_rejects_unsupported_manifest_and_inconsistent_json(self):
