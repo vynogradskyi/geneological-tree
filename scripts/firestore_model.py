@@ -43,7 +43,34 @@ PERSON_ORDER = ('id', 'firstName', 'lastName', 'patronymic', 'maidenName', 'form
                 'deathYear', 'birthDate', 'deathDate', 'isLiving', 'birthPlace', 'deathPlace', 'Mommy', 'Daddy',
                 'siblings', 'photo', 'notes', 'title', 'occupation', 'deathCircumstances', 'birthDateNote',
                 'deathDateNote')
+PLACE_ORDER = ('city', 'country', 'region')  # as Data/Information writes places
+MARRIAGE_ORDER = ('id', 'type', 'personIds', 'status', 'startYear', 'endYear', 'previousRelationshipId')
 OPEN_ISSUE = 'otwarte'
+
+
+def _ordered(value, order):
+    """Keys in the given order, unknown keys after them in sorted order (Firestore keeps maps without order)."""
+    return {**{k: value[k] for k in order if k in value}, **{k: value[k] for k in sorted(value) if k not in order}}
+
+
+def _canonical_person(person):
+    """A person with the key order Data/Information is written in (records from Firestore read back byte for byte
+    the same whatever order the base returned the maps in; scripts/import_firestore_bundle.py)."""
+    person = _ordered(copy.deepcopy(person), PERSON_ORDER)
+    for key in ('birthPlace', 'deathPlace'):
+        if isinstance(person.get(key), dict):
+            person[key] = _ordered(person[key], PLACE_ORDER)
+    return person
+
+
+def _canonical_entry(entry):
+    """A translation overlay entry {source, values} with fields in family_store.FIELDS order, places ordered."""
+    result = {}
+    for part in ('source', 'values'):
+        fields = _ordered(entry.get(part, {}), FIELDS)
+        result[part] = {k: _ordered(v, PLACE_ORDER) if k in ('birthPlace', 'deathPlace') and isinstance(v, dict) else v
+                        for k, v in fields.items()}
+    return result
 
 
 def tree_path():
@@ -122,6 +149,36 @@ def _split(entry, fields):
     return {'values': values, 'source': {k: copy.deepcopy(entry.get('source', {}).get(k)) for k in values}}
 
 
+def tree_document(data):
+    return {
+        'schema': TREE_SCHEMA, 'treeId': TREE_ID, 'sourceVersion': data['version'], 'languages': list(LANGUAGES),
+        'rootPersonId': data['rootPersonId'], 'personOrder': [p['id'] for p in data['people']],
+        'people': {p['id']: {**{k: copy.deepcopy(p[k]) for k in TREE_FIELDS}, 'hasPortrait': bool(p.get('photo'))}
+                   for p in data['people']},
+        'relationships': copy.deepcopy(data['relationships'])}
+
+
+def cards_polish_document(data):
+    return {'schema': CARDS_SCHEMA, 'treeId': TREE_ID, 'language': 'pl',
+            'people': {p['id']: {k: copy.deepcopy(p[k]) for k in CARD_FIELDS if k in p} for p in data['people']}}
+
+
+def details_polish_document(person, issues):
+    return {'schema': DETAILS_SCHEMA, 'treeId': TREE_ID, 'personId': person['id'], 'language': 'pl',
+            'fields': {k: copy.deepcopy(person[k]) for k in DETAILS_FIELDS if k in person}, 'issues': issues}
+
+
+def card_translation(entry):
+    """Card part {values, source} of a person's language overlay entry, or None when nothing is translated."""
+    part = _split(entry or {}, CARD_FIELDS)
+    return part if part['values'] else None
+
+
+def details_translation_document(person_id, lang, entry, issues):
+    return {'schema': DETAILS_SCHEMA, 'treeId': TREE_ID, 'personId': person_id, 'language': lang, 'base': 'pl',
+            **_split(entry or {}, DETAILS_FIELDS), 'issues': issues}
+
+
 def to_documents(data, translations, review=None, limit=MAX_DOCUMENT_BYTES):
     """Polish records + language overlays (family_store) + review -> {Firestore path: document}."""
     unknown = {k for p in data['people'] for k in p} - {'id', *TREE_FIELDS, *CARD_FIELDS, *DETAILS_FIELDS}
@@ -130,19 +187,10 @@ def to_documents(data, translations, review=None, limit=MAX_DOCUMENT_BYTES):
     people = [p['id'] for p in data['people']]
     issues, unassigned = _open_issues(review, people)
     documents = {}
-    documents[tree_path()] = {
-        'schema': TREE_SCHEMA, 'treeId': TREE_ID, 'sourceVersion': data['version'], 'languages': list(LANGUAGES),
-        'rootPersonId': data['rootPersonId'], 'personOrder': people,
-        'people': {p['id']: {**{k: copy.deepcopy(p[k]) for k in TREE_FIELDS}, 'hasPortrait': bool(p.get('photo'))}
-                   for p in data['people']},
-        'relationships': copy.deepcopy(data['relationships'])}
-    documents[cards_path('pl')] = {
-        'schema': CARDS_SCHEMA, 'treeId': TREE_ID, 'language': 'pl',
-        'people': {p['id']: {k: copy.deepcopy(p[k]) for k in CARD_FIELDS if k in p} for p in data['people']}}
+    documents[tree_path()] = tree_document(data)
+    documents[cards_path('pl')] = cards_polish_document(data)
     for p in data['people']:
-        documents[details_path(p['id'], 'pl')] = {
-            'schema': DETAILS_SCHEMA, 'treeId': TREE_ID, 'personId': p['id'], 'language': 'pl',
-            'fields': {k: copy.deepcopy(p[k]) for k in DETAILS_FIELDS if k in p}, 'issues': issues[p['id']]}
+        documents[details_path(p['id'], 'pl')] = details_polish_document(p, issues[p['id']])
     documents[details_path(TREE_DETAILS, 'pl')] = {
         'schema': DETAILS_SCHEMA, 'treeId': TREE_ID, 'personId': None, 'language': 'pl', 'fields': {},
         'issues': unassigned}
@@ -153,8 +201,8 @@ def to_documents(data, translations, review=None, limit=MAX_DOCUMENT_BYTES):
             raise ValueError(f'{lang}: tłumaczenie dotyczy nieznanej osoby.')
         cards = {}
         for pid in people:
-            part = _split(entries.get(pid, {}), CARD_FIELDS)
-            if part['values']:
+            part = card_translation(entries.get(pid))
+            if part:
                 cards[pid] = part
         documents[cards_path(lang)] = {'schema': CARDS_SCHEMA, 'treeId': TREE_ID, 'language': lang, 'base': 'pl',
                                        'people': cards}
@@ -163,9 +211,7 @@ def to_documents(data, translations, review=None, limit=MAX_DOCUMENT_BYTES):
         for pid in people:
             own = {item['id']: copy.deepcopy(translated[item['id']]) for item in issues[pid] if item['id'] in translated}
             placed |= own.keys()
-            documents[details_path(pid, lang)] = {
-                'schema': DETAILS_SCHEMA, 'treeId': TREE_ID, 'personId': pid, 'language': lang, 'base': 'pl',
-                **_split(entries.get(pid, {}), DETAILS_FIELDS), 'issues': own}
+            documents[details_path(pid, lang)] = details_translation_document(pid, lang, entries.get(pid), own)
         documents[details_path(TREE_DETAILS, lang)] = {
             'schema': DETAILS_SCHEMA, 'treeId': TREE_ID, 'personId': None, 'language': lang, 'base': 'pl',
             'values': {}, 'source': {},
@@ -182,11 +228,8 @@ def _get(documents, path):
     return document
 
 
-def from_documents(documents):
-    """{Firestore path: document} -> {lang: Data/Information document} (the four family-tree.{lang}.json)."""
-    extra = [p for p in documents if p != ROOT_PATH and not p.startswith(ROOT_PATH + '/')]
-    if extra:
-        raise ValueError(f'Dokumenty spoza {ROOT_PATH}: {", ".join(sorted(extra))}.')
+def polish_data(documents):
+    """The Polish records (family-tree.pl.json) from the tree, cards/pl and every details/{id}_pl document."""
     tree = _get(documents, tree_path())
     cards = _get(documents, cards_path('pl'))
     people = []
@@ -194,29 +237,85 @@ def from_documents(documents):
         details = _get(documents, details_path(pid, 'pl'))
         merged = {'id': pid, **tree['people'][pid], **cards['people'][pid], **details['fields']}
         merged.pop('hasPortrait')
-        ordered = {k: merged[k] for k in PERSON_ORDER if k in merged}
-        ordered.update({k: v for k, v in merged.items() if k not in ordered})
-        people.append(copy.deepcopy(ordered))
-    data = {'$schema': f'./{family_store.SCHEMA_NAME}', 'version': tree['sourceVersion'], 'language': 'pl',
+        people.append(_canonical_person(merged))
+    return {'$schema': f'./{family_store.SCHEMA_NAME}', 'version': tree['sourceVersion'], 'language': 'pl',
             'rootPersonId': tree['rootPersonId'], 'people': people,
-            'relationships': copy.deepcopy(tree['relationships'])}
+            'relationships': [_ordered(copy.deepcopy(r), MARRIAGE_ORDER) for r in tree['relationships']]}
+
+
+def translation_entry(documents, person_id, lang):
+    """One person's overlay entry {source, values} on a language, merged from cards/{lang} and Details; None if empty."""
+    entry = {'source': {}, 'values': {}}
+    card = _get(documents, cards_path(lang))['people'].get(person_id, {'values': {}, 'source': {}})
+    for part in (card, _get(documents, details_path(person_id, lang))):
+        entry['values'].update(copy.deepcopy(part['values']))
+        entry['source'].update(copy.deepcopy(part['source']))
+    return _canonical_entry(entry) if entry['values'] else None
+
+
+def _part_sha(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+def document_parts(documents):
+    """{part: sha256} of the tree, finer than documents (STORY-024, checkout of a local change).
+
+    The tree and cards/{lang} hold every person, so a whole-document version would mix the edits of different
+    people. Parts follow the per-person lock of write_model (basePerson / baseMarriages / baseTranslation):
+        <tree>#person/{id}, <tree>#marriage/{id}, <tree>#rest              links of one person, one marriage, the rest
+        <cards/{lang}>#person/{id}, <cards/{lang}>#rest                     one person's card (pl) or card overlay
+        <details/{id}_{lang}>#issues, <details/{id}_{lang}>#rest            open questions (review journal, Q8), the rest
+    A part that is absent (e.g. no card overlay) has no key."""
+    parts = {}
+    for path, document in documents.items():
+        body = {k: v for k, v in document.items() if k != 'sha256'}
+        if path == tree_path():
+            for pid, person in body.get('people', {}).items():
+                parts[f'{path}#person/{pid}'] = _part_sha(person)
+            for relation in body.get('relationships', []):
+                parts[f"{path}#marriage/{relation.get('id')}"] = _part_sha(relation)
+            parts[f'{path}#rest'] = _part_sha({k: v for k, v in body.items() if k not in ('people', 'relationships')})
+        elif path.startswith(ROOT_PATH + '/cards/'):
+            for pid, person in body.get('people', {}).items():
+                parts[f'{path}#person/{pid}'] = _part_sha(person)
+            parts[f'{path}#rest'] = _part_sha({k: v for k, v in body.items() if k != 'people'})
+        else:
+            parts[f'{path}#issues'] = _part_sha(body.get('issues'))
+            parts[f'{path}#rest'] = _part_sha({k: v for k, v in body.items() if k != 'issues'})
+    return parts
+
+
+def documents_version(documents):
+    """One version of the whole tree: sha256 of {path: sha256}. Changes whenever any document changes."""
+    return hashlib.sha256(json.dumps({path: doc['sha256'] for path, doc in documents.items()},
+                                     sort_keys=True).encode()).hexdigest()
+
+
+def records(documents):
+    """{Firestore path: document} -> (Polish records, language overlays) as family_store keeps them in memory."""
+    extra = [p for p in documents if p != ROOT_PATH and not p.startswith(ROOT_PATH + '/')]
+    if extra:
+        raise ValueError(f'Dokumenty spoza {ROOT_PATH}: {", ".join(sorted(extra))}.')
+    tree = _get(documents, tree_path())
+    data = polish_data(documents)
     translations = {}
     for lang in TRANSLATED:
         overlay = {'language': lang, 'people': {}, 'issues': {}}
-        card_overlay = _get(documents, cards_path(lang))['people']
         for pid in [*tree['personOrder'], TREE_DETAILS]:
-            details = _get(documents, details_path(pid, lang))
-            overlay['issues'].update(copy.deepcopy(details['issues']))
-            if pid == TREE_DETAILS:
-                continue
-            entry = {'source': {}, 'values': {}}
-            for part in (card_overlay.get(pid, {'values': {}, 'source': {}}), details):
-                entry['values'].update(copy.deepcopy(part['values']))
-                entry['source'].update(copy.deepcopy(part['source']))
-            if entry['values']:
-                overlay['people'][pid] = entry
+            overlay['issues'].update(copy.deepcopy(_get(documents, details_path(pid, lang))['issues']))
+            if pid != TREE_DETAILS:
+                entry = translation_entry(documents, pid, lang)
+                if entry:
+                    overlay['people'][pid] = entry
+        overlay['issues'] = {qid: _ordered(item, ('source', 'value')) if isinstance(item, dict) else item
+                             for qid, item in sorted(overlay['issues'].items())}
         translations[lang] = overlay
-    return family_store.information_documents(data, translations)
+    return data, translations
+
+
+def from_documents(documents):
+    """{Firestore path: document} -> {lang: Data/Information document} (the four family-tree.{lang}.json)."""
+    return family_store.information_documents(*records(documents))
 
 
 def _filled(value):

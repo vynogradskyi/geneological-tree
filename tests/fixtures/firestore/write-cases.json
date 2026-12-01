@@ -1,0 +1,5826 @@
+{
+  "schema": "familyTree/write-cases@1",
+  "description": "Shared write contract (STORY-024): request -> sha256 of every changed document (plus sorted changedFields and translatedFields), or the error code. Base: the documents of expected-bundle.json; person schema: Data/Information/family-tree.schema.json (both copied to platform next to this file). basePerson/baseMarriages/baseTranslation are compared with the stored values canonically: objects regardless of key order, arrays in order. The first failing check names the code (order: scripts/person_change.py, editor_validation.py). Record metadata (updatedAt/updatedBy) is not part of the sealed documents; it belongs to the audit record. Reference: scripts/write_model.py.",
+  "bundleVersion": "59e04ca44be4368c402b888ab8a2b48898125f3783d6f65d017b3c4e584446d9",
+  "personSchemaSha256": "e936f75791cba917196171a24b892a36079ed2fd5818a692d519ec8bec395c65",
+  "cases": [
+    {
+      "name": "pl-notes",
+      "testCase": "TC-STORY-024-01",
+      "request": {
+        "person": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": "Nowa syntetyczna notatka.",
+          "occupation": "Inżynier testów"
+        },
+        "basePerson": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": true,
+        "changed": {
+          "apps/familyTree/trees/main/details/person_0002_pl": "3a5991835c3b9c7bc834de8679f37a99efa97d2d002d779292323b9d5b3e006e"
+        },
+        "changedFields": [
+          "notes"
+        ],
+        "translatedFields": []
+      }
+    },
+    {
+      "name": "pl-birth-date",
+      "testCase": "TC-STORY-024-01",
+      "request": {
+        "person": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980-06-01",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "basePerson": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": true,
+        "changed": {
+          "apps/familyTree/trees/main/cards/pl": "29ae3c4b076764e014a759b20c59a5ed0d14482c85d4f877811bada712ebc814"
+        },
+        "changedFields": [
+          "birthDate"
+        ],
+        "translatedFields": []
+      }
+    },
+    {
+      "name": "pl-first-name-makes-translations-stale",
+      "testCase": "TC-STORY-024-06",
+      "request": {
+        "person": {
+          "id": "person_0001",
+          "firstName": "Zofia Maria",
+          "lastName": "Testowa",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 2010,
+          "deathYear": null,
+          "birthDate": "2010-05-14",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": "Gdańsk",
+            "country": "Polska",
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0003",
+          "Daddy": "person_0002",
+          "siblings": [],
+          "photo": "photos/person_0001.png",
+          "notes": "Notatka testowa <img src=x onerror=\"window.__xss=1\"> pozostaje zwykłym tekstem."
+        },
+        "basePerson": {
+          "id": "person_0001",
+          "firstName": "Zofia",
+          "lastName": "Testowa",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 2010,
+          "deathYear": null,
+          "birthDate": "2010-05-14",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": "Gdańsk",
+            "country": "Polska",
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0003",
+          "Daddy": "person_0002",
+          "siblings": [],
+          "photo": "photos/person_0001.png",
+          "notes": "Notatka testowa <img src=x onerror=\"window.__xss=1\"> pozostaje zwykłym tekstem."
+        },
+        "baseMarriages": [],
+        "marriages": [],
+        "photo": null,
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": true,
+        "changed": {
+          "apps/familyTree/trees/main/cards/pl": "e54129ac5c4b6da0c9b72d34fe876a8daa00ddebec741459387855d8f1f1ff66"
+        },
+        "changedFields": [
+          "firstName"
+        ],
+        "translatedFields": []
+      }
+    },
+    {
+      "name": "pl-no-change",
+      "testCase": "TC-STORY-024-01",
+      "request": {
+        "person": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "basePerson": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": true,
+        "changed": {},
+        "changedFields": [],
+        "translatedFields": []
+      }
+    },
+    {
+      "name": "pl-death-with-status",
+      "testCase": "TC-STORY-024-01",
+      "request": {
+        "person": {
+          "id": "person_0007",
+          "firstName": "Ewa",
+          "lastName": "Testowa",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1955,
+          "deathYear": 2020,
+          "birthDate": "1955",
+          "deathDate": "2020-01-05",
+          "isLiving": false,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": null,
+          "Daddy": null,
+          "siblings": [],
+          "photo": null,
+          "notes": null
+        },
+        "basePerson": {
+          "id": "person_0007",
+          "firstName": "Ewa",
+          "lastName": "Testowa",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1955,
+          "deathYear": null,
+          "birthDate": "1955",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": null,
+          "Daddy": null,
+          "siblings": [],
+          "photo": null,
+          "notes": null
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0005",
+            "personIds": [
+              "person_0007",
+              "person_0008"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "zakończone",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0005",
+            "personIds": [
+              "person_0007",
+              "person_0008"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "zakończone",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": true,
+        "changed": {
+          "apps/familyTree/trees/main/cards/pl": "f8a7c0a7a236947a5cba8c135a34907054e7cc505e6181f76f133877e6c6e53d"
+        },
+        "changedFields": [
+          "deathDate",
+          "deathYear",
+          "isLiving"
+        ],
+        "translatedFields": []
+      }
+    },
+    {
+      "name": "pl-change-mother",
+      "testCase": "TC-STORY-024-01",
+      "request": {
+        "person": {
+          "id": "person_0011",
+          "firstName": "Michał",
+          "lastName": "Obcy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1976,
+          "deathYear": null,
+          "birthDate": "1976",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0005",
+          "Daddy": null,
+          "siblings": [],
+          "photo": null,
+          "notes": null
+        },
+        "basePerson": {
+          "id": "person_0011",
+          "firstName": "Michał",
+          "lastName": "Obcy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1976,
+          "deathYear": null,
+          "birthDate": "1976",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": null,
+          "Daddy": null,
+          "siblings": [],
+          "photo": null,
+          "notes": null
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0002",
+            "personIds": [
+              "person_0009",
+              "person_0011"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0002",
+            "personIds": [
+              "person_0009",
+              "person_0011"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": true,
+        "changed": {
+          "apps/familyTree/trees/main": "13db78da1da36809163d285619a99f22546f876bf0259947e9ae4474a13e0962"
+        },
+        "changedFields": [
+          "Mommy"
+        ],
+        "translatedFields": []
+      }
+    },
+    {
+      "name": "pl-add-sibling-both-sides",
+      "testCase": "TC-STORY-024-01",
+      "request": {
+        "person": {
+          "id": "person_0011",
+          "firstName": "Michał",
+          "lastName": "Obcy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1976,
+          "deathYear": null,
+          "birthDate": "1976",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": null,
+          "Daddy": null,
+          "siblings": [
+            "person_0008"
+          ],
+          "photo": null,
+          "notes": null
+        },
+        "basePerson": {
+          "id": "person_0011",
+          "firstName": "Michał",
+          "lastName": "Obcy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1976,
+          "deathYear": null,
+          "birthDate": "1976",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": null,
+          "Daddy": null,
+          "siblings": [],
+          "photo": null,
+          "notes": null
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0002",
+            "personIds": [
+              "person_0009",
+              "person_0011"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0002",
+            "personIds": [
+              "person_0009",
+              "person_0011"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": true,
+        "changed": {
+          "apps/familyTree/trees/main": "295bdec72844a264070e96e6e51b36bc2cd09f257ed9509a1d995eb48c42913e"
+        },
+        "changedFields": [
+          "siblings"
+        ],
+        "translatedFields": []
+      }
+    },
+    {
+      "name": "pl-remove-sibling-both-sides",
+      "testCase": "TC-STORY-024-01",
+      "request": {
+        "person": {
+          "id": "person_0003",
+          "firstName": "Anna",
+          "lastName": "Testowa",
+          "patronymic": null,
+          "maidenName": "Łódzka",
+          "formerLastNames": [],
+          "birthYear": 1982,
+          "deathYear": null,
+          "birthDate": "1982-03-01",
+          "deathDate": null,
+          "isLiving": null,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0005",
+          "Daddy": "person_0006",
+          "siblings": [],
+          "photo": null,
+          "notes": null
+        },
+        "basePerson": {
+          "id": "person_0003",
+          "firstName": "Anna",
+          "lastName": "Testowa",
+          "patronymic": null,
+          "maidenName": "Łódzka",
+          "formerLastNames": [],
+          "birthYear": 1982,
+          "deathYear": null,
+          "birthDate": "1982-03-01",
+          "deathDate": null,
+          "isLiving": null,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0005",
+          "Daddy": "person_0006",
+          "siblings": [
+            "person_0009"
+          ],
+          "photo": null,
+          "notes": null
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          },
+          {
+            "endYear": null,
+            "id": "relation_0003",
+            "personIds": [
+              "person_0003",
+              "person_0012"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "rozwiedzeni",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          },
+          {
+            "endYear": null,
+            "id": "relation_0003",
+            "personIds": [
+              "person_0003",
+              "person_0012"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "rozwiedzeni",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": true,
+        "changed": {
+          "apps/familyTree/trees/main": "68082fa0b2120fa6f4e79aacdd44fca9a40405600aff6eb9bdb313a5a812371a"
+        },
+        "changedFields": [
+          "siblings"
+        ],
+        "translatedFields": []
+      }
+    },
+    {
+      "name": "pl-add-marriage",
+      "testCase": "TC-STORY-024-01",
+      "request": {
+        "person": {
+          "id": "person_0011",
+          "firstName": "Michał",
+          "lastName": "Obcy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1976,
+          "deathYear": null,
+          "birthDate": "1976",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": null,
+          "Daddy": null,
+          "siblings": [],
+          "photo": null,
+          "notes": null
+        },
+        "basePerson": {
+          "id": "person_0011",
+          "firstName": "Michał",
+          "lastName": "Obcy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1976,
+          "deathYear": null,
+          "birthDate": "1976",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": null,
+          "Daddy": null,
+          "siblings": [],
+          "photo": null,
+          "notes": null
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0002",
+            "personIds": [
+              "person_0009",
+              "person_0011"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0002",
+            "personIds": [
+              "person_0009",
+              "person_0011"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          },
+          {
+            "id": "relation_0006",
+            "type": "małżeństwo",
+            "personIds": [
+              "person_0011",
+              "person_0007"
+            ],
+            "status": null,
+            "startYear": 1999,
+            "endYear": null,
+            "previousRelationshipId": null
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": true,
+        "changed": {
+          "apps/familyTree/trees/main": "e6ac13866ff568a79c343cb51aa81dd759cd93a1f3a9c0788d567eff49212969"
+        },
+        "changedFields": [],
+        "translatedFields": []
+      }
+    },
+    {
+      "name": "pl-edit-marriage",
+      "testCase": "TC-STORY-024-01",
+      "request": {
+        "person": {
+          "id": "person_0011",
+          "firstName": "Michał",
+          "lastName": "Obcy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1976,
+          "deathYear": null,
+          "birthDate": "1976",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": null,
+          "Daddy": null,
+          "siblings": [],
+          "photo": null,
+          "notes": null
+        },
+        "basePerson": {
+          "id": "person_0011",
+          "firstName": "Michał",
+          "lastName": "Obcy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1976,
+          "deathYear": null,
+          "birthDate": "1976",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": null,
+          "Daddy": null,
+          "siblings": [],
+          "photo": null,
+          "notes": null
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0002",
+            "personIds": [
+              "person_0009",
+              "person_0011"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": 2000,
+            "id": "relation_0002",
+            "personIds": [
+              "person_0009",
+              "person_0011"
+            ],
+            "previousRelationshipId": null,
+            "startYear": 1990,
+            "status": "zakończone",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": true,
+        "changed": {
+          "apps/familyTree/trees/main": "05d4f3711e0e25d95b10a86d1a2846e71bffc50d86365a3a109371e69de357a3"
+        },
+        "changedFields": [],
+        "translatedFields": []
+      }
+    },
+    {
+      "name": "pl-remove-marriage",
+      "testCase": "TC-STORY-024-01",
+      "request": {
+        "person": {
+          "id": "person_0012",
+          "firstName": null,
+          "lastName": "Dawny",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": null,
+          "deathYear": null,
+          "birthDate": null,
+          "deathDate": null,
+          "isLiving": null,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": null,
+          "Daddy": null,
+          "siblings": [],
+          "photo": null,
+          "notes": null
+        },
+        "basePerson": {
+          "id": "person_0012",
+          "firstName": null,
+          "lastName": "Dawny",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": null,
+          "deathYear": null,
+          "birthDate": null,
+          "deathDate": null,
+          "isLiving": null,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": null,
+          "Daddy": null,
+          "siblings": [],
+          "photo": null,
+          "notes": null
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0003",
+            "personIds": [
+              "person_0003",
+              "person_0012"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "rozwiedzeni",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [],
+        "photo": null,
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": true,
+        "changed": {
+          "apps/familyTree/trees/main": "3dfe6abd38d6af8824b9d7e50b3125f1c8f26b365009582f298bbfeea46037ff"
+        },
+        "changedFields": [],
+        "translatedFields": []
+      }
+    },
+    {
+      "name": "ru-notes-only-translation",
+      "testCase": "TC-STORY-024-06",
+      "request": {
+        "person": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "basePerson": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": {
+          "language": "ru",
+          "source": {
+            "firstName": "Jan",
+            "lastName": "Testowy",
+            "maidenName": null,
+            "patronymic": null,
+            "formerLastNames": [],
+            "title": null,
+            "occupation": "Inżynier testów",
+            "notes": null,
+            "deathCircumstances": null,
+            "birthDateNote": null,
+            "deathDateNote": null,
+            "birthPlace": {
+              "city": null,
+              "country": null,
+              "region": null
+            },
+            "deathPlace": {
+              "city": null,
+              "country": null,
+              "region": null
+            }
+          },
+          "values": {
+            "notes": "Синтетическая заметка."
+          }
+        },
+        "baseTranslation": {
+          "source": {
+            "occupation": "Inżynier"
+          },
+          "values": {
+            "occupation": "Инженер-испытатель"
+          }
+        }
+      },
+      "expect": {
+        "ok": true,
+        "changed": {
+          "apps/familyTree/trees/main/details/person_0002_ru": "bcf149c2cf2f8902f2f6edccd47a723fd4a65d21b674068a723cf736be9964a2"
+        },
+        "changedFields": [],
+        "translatedFields": [
+          "notes"
+        ]
+      }
+    },
+    {
+      "name": "ru-first-name-card-translation",
+      "testCase": "TC-STORY-024-06",
+      "request": {
+        "person": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "basePerson": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": {
+          "language": "ru",
+          "source": {
+            "firstName": "Jan",
+            "lastName": "Testowy",
+            "maidenName": null,
+            "patronymic": null,
+            "formerLastNames": [],
+            "title": null,
+            "occupation": "Inżynier testów",
+            "notes": null,
+            "deathCircumstances": null,
+            "birthDateNote": null,
+            "deathDateNote": null,
+            "birthPlace": {
+              "city": null,
+              "country": null,
+              "region": null
+            },
+            "deathPlace": {
+              "city": null,
+              "country": null,
+              "region": null
+            }
+          },
+          "values": {
+            "firstName": "Ян"
+          }
+        },
+        "baseTranslation": {
+          "source": {
+            "occupation": "Inżynier"
+          },
+          "values": {
+            "occupation": "Инженер-испытатель"
+          }
+        }
+      },
+      "expect": {
+        "ok": true,
+        "changed": {
+          "apps/familyTree/trees/main/cards/ru": "9e1a8f9b9efa2a8f4346c7697a0a6f4145113792d0a8f39fb75fc345590b66da"
+        },
+        "changedFields": [],
+        "translatedFields": [
+          "firstName"
+        ]
+      }
+    },
+    {
+      "name": "ru-translation-with-shared-date",
+      "testCase": "TC-STORY-024-06",
+      "request": {
+        "person": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980-06-01",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "basePerson": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": {
+          "language": "ru",
+          "source": {
+            "firstName": "Jan",
+            "lastName": "Testowy",
+            "maidenName": null,
+            "patronymic": null,
+            "formerLastNames": [],
+            "title": null,
+            "occupation": "Inżynier testów",
+            "notes": null,
+            "deathCircumstances": null,
+            "birthDateNote": null,
+            "deathDateNote": null,
+            "birthPlace": {
+              "city": null,
+              "country": null,
+              "region": null
+            },
+            "deathPlace": {
+              "city": null,
+              "country": null,
+              "region": null
+            }
+          },
+          "values": {
+            "notes": "Синтетическая заметка."
+          }
+        },
+        "baseTranslation": {
+          "source": {
+            "occupation": "Inżynier"
+          },
+          "values": {
+            "occupation": "Инженер-испытатель"
+          }
+        }
+      },
+      "expect": {
+        "ok": true,
+        "changed": {
+          "apps/familyTree/trees/main/cards/pl": "29ae3c4b076764e014a759b20c59a5ed0d14482c85d4f877811bada712ebc814",
+          "apps/familyTree/trees/main/details/person_0002_ru": "bcf149c2cf2f8902f2f6edccd47a723fd4a65d21b674068a723cf736be9964a2"
+        },
+        "changedFields": [
+          "birthDate"
+        ],
+        "translatedFields": [
+          "notes"
+        ]
+      }
+    },
+    {
+      "name": "ru-keeps-other-and-stale-fields",
+      "testCase": "TC-STORY-024-06",
+      "request": {
+        "person": {
+          "id": "person_0003",
+          "firstName": "Anna",
+          "lastName": "Testowa",
+          "patronymic": null,
+          "maidenName": "Łódzka",
+          "formerLastNames": [],
+          "birthYear": 1982,
+          "deathYear": null,
+          "birthDate": "1982-03-01",
+          "deathDate": null,
+          "isLiving": null,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0005",
+          "Daddy": "person_0006",
+          "siblings": [
+            "person_0009"
+          ],
+          "photo": null,
+          "notes": null
+        },
+        "basePerson": {
+          "id": "person_0003",
+          "firstName": "Anna",
+          "lastName": "Testowa",
+          "patronymic": null,
+          "maidenName": "Łódzka",
+          "formerLastNames": [],
+          "birthYear": 1982,
+          "deathYear": null,
+          "birthDate": "1982-03-01",
+          "deathDate": null,
+          "isLiving": null,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0005",
+          "Daddy": "person_0006",
+          "siblings": [
+            "person_0009"
+          ],
+          "photo": null,
+          "notes": null
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          },
+          {
+            "endYear": null,
+            "id": "relation_0003",
+            "personIds": [
+              "person_0003",
+              "person_0012"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "rozwiedzeni",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          },
+          {
+            "endYear": null,
+            "id": "relation_0003",
+            "personIds": [
+              "person_0003",
+              "person_0012"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "rozwiedzeni",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": {
+          "language": "ru",
+          "source": {
+            "firstName": "Anna",
+            "lastName": "Testowa",
+            "maidenName": "Łódzka",
+            "patronymic": null,
+            "formerLastNames": [],
+            "title": null,
+            "occupation": null,
+            "notes": null,
+            "deathCircumstances": null,
+            "birthDateNote": null,
+            "deathDateNote": null,
+            "birthPlace": {
+              "city": null,
+              "country": null,
+              "region": null
+            },
+            "deathPlace": {
+              "city": null,
+              "country": null,
+              "region": null
+            }
+          },
+          "values": {
+            "title": "Синтетический титул"
+          }
+        },
+        "baseTranslation": {
+          "source": {
+            "maidenName": "Łódzka"
+          },
+          "values": {
+            "maidenName": "Лодзкая"
+          }
+        }
+      },
+      "expect": {
+        "ok": true,
+        "changed": {
+          "apps/familyTree/trees/main/cards/ru": "81dec16758ab4276c6d25484ed2579f5948fcde7ae2048c66edaf9af906006e2"
+        },
+        "changedFields": [],
+        "translatedFields": [
+          "title"
+        ]
+      }
+    },
+    {
+      "name": "en-clear-translation-value",
+      "testCase": "TC-STORY-024-06",
+      "request": {
+        "person": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "basePerson": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": {
+          "language": "en",
+          "source": {
+            "firstName": "Jan",
+            "lastName": "Testowy",
+            "maidenName": null,
+            "patronymic": null,
+            "formerLastNames": [],
+            "title": null,
+            "occupation": "Inżynier testów",
+            "notes": null,
+            "deathCircumstances": null,
+            "birthDateNote": null,
+            "deathDateNote": null,
+            "birthPlace": {
+              "city": null,
+              "country": null,
+              "region": null
+            },
+            "deathPlace": {
+              "city": null,
+              "country": null,
+              "region": null
+            }
+          },
+          "values": {
+            "occupation": null
+          }
+        },
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": true,
+        "changed": {
+          "apps/familyTree/trees/main/cards/en": "0dfbf021118b69524a54cf23ed3a3aa340a7bdd8ab00e3eed9011896e01619d4"
+        },
+        "changedFields": [],
+        "translatedFields": [
+          "occupation"
+        ]
+      }
+    },
+    {
+      "name": "en-former-last-names",
+      "testCase": "TC-STORY-024-06",
+      "request": {
+        "person": {
+          "id": "person_0003",
+          "firstName": "Anna",
+          "lastName": "Testowa",
+          "patronymic": null,
+          "maidenName": "Łódzka",
+          "formerLastNames": [],
+          "birthYear": 1982,
+          "deathYear": null,
+          "birthDate": "1982-03-01",
+          "deathDate": null,
+          "isLiving": null,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0005",
+          "Daddy": "person_0006",
+          "siblings": [
+            "person_0009"
+          ],
+          "photo": null,
+          "notes": null
+        },
+        "basePerson": {
+          "id": "person_0003",
+          "firstName": "Anna",
+          "lastName": "Testowa",
+          "patronymic": null,
+          "maidenName": "Łódzka",
+          "formerLastNames": [],
+          "birthYear": 1982,
+          "deathYear": null,
+          "birthDate": "1982-03-01",
+          "deathDate": null,
+          "isLiving": null,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0005",
+          "Daddy": "person_0006",
+          "siblings": [
+            "person_0009"
+          ],
+          "photo": null,
+          "notes": null
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          },
+          {
+            "endYear": null,
+            "id": "relation_0003",
+            "personIds": [
+              "person_0003",
+              "person_0012"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "rozwiedzeni",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          },
+          {
+            "endYear": null,
+            "id": "relation_0003",
+            "personIds": [
+              "person_0003",
+              "person_0012"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "rozwiedzeni",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": {
+          "language": "en",
+          "source": {
+            "firstName": "Anna",
+            "lastName": "Testowa",
+            "maidenName": "Łódzka",
+            "patronymic": null,
+            "formerLastNames": [],
+            "title": null,
+            "occupation": null,
+            "notes": null,
+            "deathCircumstances": null,
+            "birthDateNote": null,
+            "deathDateNote": null,
+            "birthPlace": {
+              "city": null,
+              "country": null,
+              "region": null
+            },
+            "deathPlace": {
+              "city": null,
+              "country": null,
+              "region": null
+            }
+          },
+          "values": {
+            "formerLastNames": [
+              "Synthetic"
+            ]
+          }
+        },
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": true,
+        "changed": {
+          "apps/familyTree/trees/main/cards/en": "7acf4c113391d14d295149653b5156ff7f4404f93b01f0b1fd23a51d48c76f92"
+        },
+        "changedFields": [],
+        "translatedFields": [
+          "formerLastNames"
+        ]
+      }
+    },
+    {
+      "name": "uk-birth-place",
+      "testCase": "TC-STORY-024-06",
+      "request": {
+        "person": {
+          "id": "person_0001",
+          "firstName": "Zofia",
+          "lastName": "Testowa",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 2010,
+          "deathYear": null,
+          "birthDate": "2010-05-14",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": "Gdańsk",
+            "country": "Polska",
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0003",
+          "Daddy": "person_0002",
+          "siblings": [],
+          "photo": "photos/person_0001.png",
+          "notes": "Notatka testowa <img src=x onerror=\"window.__xss=1\"> pozostaje zwykłym tekstem."
+        },
+        "basePerson": {
+          "id": "person_0001",
+          "firstName": "Zofia",
+          "lastName": "Testowa",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 2010,
+          "deathYear": null,
+          "birthDate": "2010-05-14",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": "Gdańsk",
+            "country": "Polska",
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0003",
+          "Daddy": "person_0002",
+          "siblings": [],
+          "photo": "photos/person_0001.png",
+          "notes": "Notatka testowa <img src=x onerror=\"window.__xss=1\"> pozostaje zwykłym tekstem."
+        },
+        "baseMarriages": [],
+        "marriages": [],
+        "photo": null,
+        "removePhoto": false,
+        "translation": {
+          "language": "uk",
+          "source": {
+            "firstName": "Zofia",
+            "lastName": "Testowa",
+            "maidenName": null,
+            "patronymic": null,
+            "formerLastNames": [],
+            "title": null,
+            "occupation": null,
+            "notes": "Notatka testowa <img src=x onerror=\"window.__xss=1\"> pozostaje zwykłym tekstem.",
+            "deathCircumstances": null,
+            "birthDateNote": null,
+            "deathDateNote": null,
+            "birthPlace": {
+              "city": "Gdańsk",
+              "country": "Polska",
+              "region": null
+            },
+            "deathPlace": {
+              "city": null,
+              "country": null,
+              "region": null
+            }
+          },
+          "values": {
+            "birthPlace": {
+              "city": "Гданськ",
+              "region": null,
+              "country": "Польща"
+            }
+          }
+        },
+        "baseTranslation": {
+          "source": {
+            "firstName": "Zofia"
+          },
+          "values": {
+            "firstName": "Софія"
+          }
+        }
+      },
+      "expect": {
+        "ok": true,
+        "changed": {
+          "apps/familyTree/trees/main/cards/uk": "02c65b91fbdcf282f3093a1cffd41b38bae93dc82c5108e2128a677cea0085b3"
+        },
+        "changedFields": [],
+        "translatedFields": [
+          "birthPlace"
+        ]
+      }
+    },
+    {
+      "name": "conflict-person-changed",
+      "testCase": "TC-STORY-024-02",
+      "request": {
+        "person": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": "Druga karta.",
+          "occupation": "Inżynier testów"
+        },
+        "basePerson": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": "Stara wersja.",
+          "occupation": "Inżynier testów"
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": false,
+        "error": "version_conflict"
+      }
+    },
+    {
+      "name": "conflict-marriages-changed",
+      "testCase": "TC-STORY-024-02",
+      "request": {
+        "person": {
+          "id": "person_0011",
+          "firstName": "Michał",
+          "lastName": "Obcy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1976,
+          "deathYear": null,
+          "birthDate": "1976",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": null,
+          "Daddy": null,
+          "siblings": [],
+          "photo": null,
+          "notes": "Druga karta."
+        },
+        "basePerson": {
+          "id": "person_0011",
+          "firstName": "Michał",
+          "lastName": "Obcy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1976,
+          "deathYear": null,
+          "birthDate": "1976",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": null,
+          "Daddy": null,
+          "siblings": [],
+          "photo": null,
+          "notes": null
+        },
+        "baseMarriages": [],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0002",
+            "personIds": [
+              "person_0009",
+              "person_0011"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": false,
+        "error": "version_conflict"
+      }
+    },
+    {
+      "name": "conflict-translation-changed",
+      "testCase": "TC-STORY-024-02",
+      "request": {
+        "person": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "basePerson": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": {
+          "language": "ru",
+          "source": {
+            "firstName": "Jan",
+            "lastName": "Testowy",
+            "maidenName": null,
+            "patronymic": null,
+            "formerLastNames": [],
+            "title": null,
+            "occupation": "Inżynier testów",
+            "notes": null,
+            "deathCircumstances": null,
+            "birthDateNote": null,
+            "deathDateNote": null,
+            "birthPlace": {
+              "city": null,
+              "country": null,
+              "region": null
+            },
+            "deathPlace": {
+              "city": null,
+              "country": null,
+              "region": null
+            }
+          },
+          "values": {
+            "notes": "Вторая вкладка."
+          }
+        },
+        "baseTranslation": {
+          "source": {
+            "notes": null
+          },
+          "values": {
+            "notes": "Старое."
+          }
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "version_conflict"
+      }
+    },
+    {
+      "name": "refuse-cycle",
+      "testCase": "TC-STORY-024-03",
+      "request": {
+        "person": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0001",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "basePerson": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": false,
+        "error": "cycle"
+      }
+    },
+    {
+      "name": "refuse-calendar-date",
+      "testCase": "TC-STORY-024-03",
+      "request": {
+        "person": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980-02-30",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "basePerson": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": false,
+        "error": "date_invalid"
+      }
+    },
+    {
+      "name": "refuse-unknown-mother",
+      "testCase": "TC-STORY-024-03",
+      "request": {
+        "person": {
+          "id": "person_0011",
+          "firstName": "Michał",
+          "lastName": "Obcy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1976,
+          "deathYear": null,
+          "birthDate": "1976",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_9999",
+          "Daddy": null,
+          "siblings": [],
+          "photo": null,
+          "notes": null
+        },
+        "basePerson": {
+          "id": "person_0011",
+          "firstName": "Michał",
+          "lastName": "Obcy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1976,
+          "deathYear": null,
+          "birthDate": "1976",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": null,
+          "Daddy": null,
+          "siblings": [],
+          "photo": null,
+          "notes": null
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0002",
+            "personIds": [
+              "person_0009",
+              "person_0011"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0002",
+            "personIds": [
+              "person_0009",
+              "person_0011"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": false,
+        "error": "unknown_reference"
+      }
+    },
+    {
+      "name": "refuse-unknown-sibling",
+      "testCase": "TC-STORY-024-03",
+      "request": {
+        "person": {
+          "id": "person_0011",
+          "firstName": "Michał",
+          "lastName": "Obcy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1976,
+          "deathYear": null,
+          "birthDate": "1976",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": null,
+          "Daddy": null,
+          "siblings": [
+            "person_9999"
+          ],
+          "photo": null,
+          "notes": null
+        },
+        "basePerson": {
+          "id": "person_0011",
+          "firstName": "Michał",
+          "lastName": "Obcy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1976,
+          "deathYear": null,
+          "birthDate": "1976",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": null,
+          "Daddy": null,
+          "siblings": [],
+          "photo": null,
+          "notes": null
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0002",
+            "personIds": [
+              "person_0009",
+              "person_0011"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0002",
+            "personIds": [
+              "person_0009",
+              "person_0011"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": false,
+        "error": "unknown_reference"
+      }
+    },
+    {
+      "name": "refuse-unknown-spouse",
+      "testCase": "TC-STORY-024-03",
+      "request": {
+        "person": {
+          "id": "person_0011",
+          "firstName": "Michał",
+          "lastName": "Obcy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1976,
+          "deathYear": null,
+          "birthDate": "1976",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": null,
+          "Daddy": null,
+          "siblings": [],
+          "photo": null,
+          "notes": null
+        },
+        "basePerson": {
+          "id": "person_0011",
+          "firstName": "Michał",
+          "lastName": "Obcy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1976,
+          "deathYear": null,
+          "birthDate": "1976",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": null,
+          "Daddy": null,
+          "siblings": [],
+          "photo": null,
+          "notes": null
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0002",
+            "personIds": [
+              "person_0009",
+              "person_0011"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0002",
+            "personIds": [
+              "person_0009",
+              "person_0011"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          },
+          {
+            "id": "relation_0006",
+            "type": "małżeństwo",
+            "personIds": [
+              "person_0011",
+              "person_9999"
+            ],
+            "status": null,
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": false,
+        "error": "unknown_reference"
+      }
+    },
+    {
+      "name": "refuse-year-mismatch",
+      "testCase": "TC-STORY-024-03",
+      "request": {
+        "person": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1981-01-01",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "basePerson": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": false,
+        "error": "year_mismatch"
+      }
+    },
+    {
+      "name": "refuse-same-mother-and-father",
+      "testCase": "TC-STORY-024-03",
+      "request": {
+        "person": {
+          "id": "person_0011",
+          "firstName": "Michał",
+          "lastName": "Obcy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1976,
+          "deathYear": null,
+          "birthDate": "1976",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0008",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null
+        },
+        "basePerson": {
+          "id": "person_0011",
+          "firstName": "Michał",
+          "lastName": "Obcy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1976,
+          "deathYear": null,
+          "birthDate": "1976",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": null,
+          "Daddy": null,
+          "siblings": [],
+          "photo": null,
+          "notes": null
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0002",
+            "personIds": [
+              "person_0009",
+              "person_0011"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0002",
+            "personIds": [
+              "person_0009",
+              "person_0011"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": false,
+        "error": "parent_invalid"
+      }
+    },
+    {
+      "name": "refuse-own-parent",
+      "testCase": "TC-STORY-024-03",
+      "request": {
+        "person": {
+          "id": "person_0011",
+          "firstName": "Michał",
+          "lastName": "Obcy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1976,
+          "deathYear": null,
+          "birthDate": "1976",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": null,
+          "Daddy": "person_0011",
+          "siblings": [],
+          "photo": null,
+          "notes": null
+        },
+        "basePerson": {
+          "id": "person_0011",
+          "firstName": "Michał",
+          "lastName": "Obcy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1976,
+          "deathYear": null,
+          "birthDate": "1976",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": null,
+          "Daddy": null,
+          "siblings": [],
+          "photo": null,
+          "notes": null
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0002",
+            "personIds": [
+              "person_0009",
+              "person_0011"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0002",
+            "personIds": [
+              "person_0009",
+              "person_0011"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": false,
+        "error": "parent_invalid"
+      }
+    },
+    {
+      "name": "refuse-own-sibling",
+      "testCase": "TC-STORY-024-03",
+      "request": {
+        "person": {
+          "id": "person_0011",
+          "firstName": "Michał",
+          "lastName": "Obcy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1976,
+          "deathYear": null,
+          "birthDate": "1976",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": null,
+          "Daddy": null,
+          "siblings": [
+            "person_0011"
+          ],
+          "photo": null,
+          "notes": null
+        },
+        "basePerson": {
+          "id": "person_0011",
+          "firstName": "Michał",
+          "lastName": "Obcy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1976,
+          "deathYear": null,
+          "birthDate": "1976",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": null,
+          "Daddy": null,
+          "siblings": [],
+          "photo": null,
+          "notes": null
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0002",
+            "personIds": [
+              "person_0009",
+              "person_0011"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0002",
+            "personIds": [
+              "person_0009",
+              "person_0011"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": false,
+        "error": "sibling_invalid"
+      }
+    },
+    {
+      "name": "refuse-living-with-death",
+      "testCase": "TC-STORY-024-03",
+      "request": {
+        "person": {
+          "id": "person_0007",
+          "firstName": "Ewa",
+          "lastName": "Testowa",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1955,
+          "deathYear": 2000,
+          "birthDate": "1955",
+          "deathDate": "2000",
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": null,
+          "Daddy": null,
+          "siblings": [],
+          "photo": null,
+          "notes": null
+        },
+        "basePerson": {
+          "id": "person_0007",
+          "firstName": "Ewa",
+          "lastName": "Testowa",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1955,
+          "deathYear": null,
+          "birthDate": "1955",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": null,
+          "Daddy": null,
+          "siblings": [],
+          "photo": null,
+          "notes": null
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0005",
+            "personIds": [
+              "person_0007",
+              "person_0008"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "zakończone",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0005",
+            "personIds": [
+              "person_0007",
+              "person_0008"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "zakończone",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": false,
+        "error": "living_with_death"
+      }
+    },
+    {
+      "name": "refuse-death-before-birth",
+      "testCase": "TC-STORY-024-03",
+      "request": {
+        "person": {
+          "id": "person_0008",
+          "firstName": "Adam",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1952,
+          "deathYear": 1950,
+          "birthDate": "1952",
+          "deathDate": "1950",
+          "isLiving": false,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": null,
+          "Daddy": null,
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "deathDateNote": "około"
+        },
+        "basePerson": {
+          "id": "person_0008",
+          "firstName": "Adam",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1952,
+          "deathYear": 2001,
+          "birthDate": "1952",
+          "deathDate": "2001",
+          "isLiving": false,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": null,
+          "Daddy": null,
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "deathDateNote": "około"
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0005",
+            "personIds": [
+              "person_0007",
+              "person_0008"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "zakończone",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0005",
+            "personIds": [
+              "person_0007",
+              "person_0008"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "zakończone",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": false,
+        "error": "death_before_birth"
+      }
+    },
+    {
+      "name": "refuse-cyrillic-in-polish",
+      "testCase": "TC-STORY-024-03",
+      "request": {
+        "person": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": "Синтетика",
+          "occupation": "Inżynier testów"
+        },
+        "basePerson": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": false,
+        "error": "cyrillic_in_polish"
+      }
+    },
+    {
+      "name": "refuse-unknown-field",
+      "testCase": "TC-STORY-024-03",
+      "request": {
+        "person": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów",
+          "nickname": "Syntetyk"
+        },
+        "basePerson": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": false,
+        "error": "schema"
+      }
+    },
+    {
+      "name": "refuse-wrong-type",
+      "testCase": "TC-STORY-024-03",
+      "request": {
+        "person": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów",
+          "title": 7
+        },
+        "basePerson": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": false,
+        "error": "schema"
+      }
+    },
+    {
+      "name": "refuse-unknown-person",
+      "testCase": "TC-STORY-024-03",
+      "request": {
+        "person": {
+          "id": "person_0999",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "basePerson": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": false,
+        "error": "unknown_person"
+      }
+    },
+    {
+      "name": "refuse-marriage-without-person",
+      "testCase": "TC-STORY-024-03",
+      "request": {
+        "person": {
+          "id": "person_0011",
+          "firstName": "Michał",
+          "lastName": "Obcy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1976,
+          "deathYear": null,
+          "birthDate": "1976",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": null,
+          "Daddy": null,
+          "siblings": [],
+          "photo": null,
+          "notes": null
+        },
+        "basePerson": {
+          "id": "person_0011",
+          "firstName": "Michał",
+          "lastName": "Obcy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1976,
+          "deathYear": null,
+          "birthDate": "1976",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": null,
+          "Daddy": null,
+          "siblings": [],
+          "photo": null,
+          "notes": null
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0002",
+            "personIds": [
+              "person_0009",
+              "person_0011"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0002",
+            "personIds": [
+              "person_0009",
+              "person_0011"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          },
+          {
+            "id": "relation_0006",
+            "type": "małżeństwo",
+            "personIds": [
+              "person_0007",
+              "person_0008"
+            ],
+            "status": null,
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": false,
+        "error": "marriage_invalid"
+      }
+    },
+    {
+      "name": "refuse-marriage-id-taken",
+      "testCase": "TC-STORY-024-03",
+      "request": {
+        "person": {
+          "id": "person_0011",
+          "firstName": "Michał",
+          "lastName": "Obcy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1976,
+          "deathYear": null,
+          "birthDate": "1976",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": null,
+          "Daddy": null,
+          "siblings": [],
+          "photo": null,
+          "notes": null
+        },
+        "basePerson": {
+          "id": "person_0011",
+          "firstName": "Michał",
+          "lastName": "Obcy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1976,
+          "deathYear": null,
+          "birthDate": "1976",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": null,
+          "Daddy": null,
+          "siblings": [],
+          "photo": null,
+          "notes": null
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0002",
+            "personIds": [
+              "person_0009",
+              "person_0011"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0002",
+            "personIds": [
+              "person_0009",
+              "person_0011"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          },
+          {
+            "id": "relation_0004",
+            "type": "małżeństwo",
+            "personIds": [
+              "person_0011",
+              "person_0007"
+            ],
+            "status": null,
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": false,
+        "error": "marriage_id_taken"
+      }
+    },
+    {
+      "name": "refuse-marriage-end-before-start",
+      "testCase": "TC-STORY-024-03",
+      "request": {
+        "person": {
+          "id": "person_0011",
+          "firstName": "Michał",
+          "lastName": "Obcy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1976,
+          "deathYear": null,
+          "birthDate": "1976",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": null,
+          "Daddy": null,
+          "siblings": [],
+          "photo": null,
+          "notes": null
+        },
+        "basePerson": {
+          "id": "person_0011",
+          "firstName": "Michał",
+          "lastName": "Obcy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1976,
+          "deathYear": null,
+          "birthDate": "1976",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": null,
+          "Daddy": null,
+          "siblings": [],
+          "photo": null,
+          "notes": null
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0002",
+            "personIds": [
+              "person_0009",
+              "person_0011"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": 1990,
+            "id": "relation_0002",
+            "personIds": [
+              "person_0009",
+              "person_0011"
+            ],
+            "previousRelationshipId": null,
+            "startYear": 2000,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": false,
+        "error": "marriage_invalid"
+      }
+    },
+    {
+      "name": "refuse-unknown-previous-marriage",
+      "testCase": "TC-STORY-024-03",
+      "request": {
+        "person": {
+          "id": "person_0011",
+          "firstName": "Michał",
+          "lastName": "Obcy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1976,
+          "deathYear": null,
+          "birthDate": "1976",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": null,
+          "Daddy": null,
+          "siblings": [],
+          "photo": null,
+          "notes": null
+        },
+        "basePerson": {
+          "id": "person_0011",
+          "firstName": "Michał",
+          "lastName": "Obcy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1976,
+          "deathYear": null,
+          "birthDate": "1976",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": null,
+          "Daddy": null,
+          "siblings": [],
+          "photo": null,
+          "notes": null
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0002",
+            "personIds": [
+              "person_0009",
+              "person_0011"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0002",
+            "personIds": [
+              "person_0009",
+              "person_0011"
+            ],
+            "previousRelationshipId": "relation_0999",
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": false,
+        "error": "marriage_invalid"
+      }
+    },
+    {
+      "name": "refuse-translation-old-source",
+      "testCase": "TC-STORY-024-06",
+      "request": {
+        "person": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "basePerson": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": {
+          "language": "ru",
+          "source": {
+            "firstName": "Jan",
+            "lastName": "Testowy",
+            "maidenName": null,
+            "patronymic": null,
+            "formerLastNames": [],
+            "title": null,
+            "occupation": "Inżynier testów",
+            "notes": "Inny tekst",
+            "deathCircumstances": null,
+            "birthDateNote": null,
+            "deathDateNote": null,
+            "birthPlace": {
+              "city": null,
+              "country": null,
+              "region": null
+            },
+            "deathPlace": {
+              "city": null,
+              "country": null,
+              "region": null
+            }
+          },
+          "values": {
+            "notes": "Заметка."
+          }
+        },
+        "baseTranslation": {
+          "source": {
+            "occupation": "Inżynier"
+          },
+          "values": {
+            "occupation": "Инженер-испытатель"
+          }
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "translation_invalid"
+      }
+    },
+    {
+      "name": "refuse-translation-changes-polish",
+      "testCase": "TC-STORY-024-06",
+      "request": {
+        "person": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": "Polski tekst zmieniony w trybie RU.",
+          "occupation": "Inżynier testów"
+        },
+        "basePerson": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": {
+          "language": "ru",
+          "source": {
+            "firstName": "Jan",
+            "lastName": "Testowy",
+            "maidenName": null,
+            "patronymic": null,
+            "formerLastNames": [],
+            "title": null,
+            "occupation": "Inżynier testów",
+            "notes": null,
+            "deathCircumstances": null,
+            "birthDateNote": null,
+            "deathDateNote": null,
+            "birthPlace": {
+              "city": null,
+              "country": null,
+              "region": null
+            },
+            "deathPlace": {
+              "city": null,
+              "country": null,
+              "region": null
+            }
+          },
+          "values": {
+            "notes": "Заметка."
+          }
+        },
+        "baseTranslation": {
+          "source": {
+            "occupation": "Inżynier"
+          },
+          "values": {
+            "occupation": "Инженер-испытатель"
+          }
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "translation_invalid"
+      }
+    },
+    {
+      "name": "refuse-translation-unknown-language",
+      "testCase": "TC-STORY-024-06",
+      "request": {
+        "person": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "basePerson": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": {
+          "language": "de",
+          "source": {
+            "firstName": "Jan",
+            "lastName": "Testowy",
+            "maidenName": null,
+            "patronymic": null,
+            "formerLastNames": [],
+            "title": null,
+            "occupation": "Inżynier testów",
+            "notes": null,
+            "deathCircumstances": null,
+            "birthDateNote": null,
+            "deathDateNote": null,
+            "birthPlace": {
+              "city": null,
+              "country": null,
+              "region": null
+            },
+            "deathPlace": {
+              "city": null,
+              "country": null,
+              "region": null
+            }
+          },
+          "values": {
+            "notes": "Notiz."
+          }
+        },
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": false,
+        "error": "translation_invalid"
+      }
+    },
+    {
+      "name": "refuse-translation-of-fact",
+      "testCase": "TC-STORY-024-06",
+      "request": {
+        "person": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "basePerson": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": {
+          "language": "ru",
+          "source": {
+            "firstName": "Jan",
+            "lastName": "Testowy",
+            "maidenName": null,
+            "patronymic": null,
+            "formerLastNames": [],
+            "title": null,
+            "occupation": "Inżynier testów",
+            "notes": null,
+            "deathCircumstances": null,
+            "birthDateNote": null,
+            "deathDateNote": null,
+            "birthPlace": {
+              "city": null,
+              "country": null,
+              "region": null
+            },
+            "deathPlace": {
+              "city": null,
+              "country": null,
+              "region": null
+            }
+          },
+          "values": {
+            "birthDate": "1980"
+          }
+        },
+        "baseTranslation": {
+          "source": {
+            "occupation": "Inżynier"
+          },
+          "values": {
+            "occupation": "Инженер-испытатель"
+          }
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "translation_invalid"
+      }
+    },
+    {
+      "name": "refuse-photo-upload",
+      "testCase": "Q1",
+      "request": {
+        "person": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "basePerson": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": {
+          "dataUrl": "data:image/png;base64,AAAA"
+        },
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": false,
+        "error": "photo_unsupported"
+      }
+    },
+    {
+      "name": "refuse-photo-removal",
+      "testCase": "Q1",
+      "request": {
+        "person": {
+          "id": "person_0001",
+          "firstName": "Zofia",
+          "lastName": "Testowa",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 2010,
+          "deathYear": null,
+          "birthDate": "2010-05-14",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": "Gdańsk",
+            "country": "Polska",
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0003",
+          "Daddy": "person_0002",
+          "siblings": [],
+          "photo": "photos/person_0001.png",
+          "notes": "Notatka testowa <img src=x onerror=\"window.__xss=1\"> pozostaje zwykłym tekstem."
+        },
+        "basePerson": {
+          "id": "person_0001",
+          "firstName": "Zofia",
+          "lastName": "Testowa",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 2010,
+          "deathYear": null,
+          "birthDate": "2010-05-14",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": "Gdańsk",
+            "country": "Polska",
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0003",
+          "Daddy": "person_0002",
+          "siblings": [],
+          "photo": "photos/person_0001.png",
+          "notes": "Notatka testowa <img src=x onerror=\"window.__xss=1\"> pozostaje zwykłym tekstem."
+        },
+        "baseMarriages": [],
+        "marriages": [],
+        "photo": null,
+        "removePhoto": true,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": false,
+        "error": "photo_unsupported"
+      }
+    },
+    {
+      "name": "refuse-photo-path",
+      "testCase": "Q1",
+      "request": {
+        "person": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": "photos/person_0001.png",
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "basePerson": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": false,
+        "error": "photo_unsupported"
+      }
+    },
+    {
+      "name": "refuse-request-without-person",
+      "testCase": "TC-STORY-024-03",
+      "request": {
+        "basePerson": null
+      },
+      "expect": {
+        "ok": false,
+        "error": "request_invalid"
+      }
+    },
+    {
+      "name": "refuse-request-without-base-person",
+      "testCase": "TC-STORY-024-02",
+      "request": {
+        "person": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": "Bez bazy.",
+          "occupation": "Inżynier testów"
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": false,
+        "error": "request_invalid"
+      }
+    },
+    {
+      "name": "refuse-request-without-base-marriages",
+      "testCase": "TC-STORY-024-02",
+      "request": {
+        "person": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": "Bez bazy.",
+          "occupation": "Inżynier testów"
+        },
+        "basePerson": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": false,
+        "error": "request_invalid"
+      }
+    },
+    {
+      "name": "refuse-request-without-marriages",
+      "testCase": "TC-STORY-024-03",
+      "request": {
+        "person": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": "Bez małżeństw.",
+          "occupation": "Inżynier testów"
+        },
+        "basePerson": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": false,
+        "error": "request_invalid"
+      }
+    },
+    {
+      "name": "refuse-translation-without-base-translation",
+      "testCase": "TC-STORY-024-02",
+      "request": {
+        "person": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "basePerson": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": {
+          "language": "ru",
+          "source": {
+            "firstName": "Jan",
+            "lastName": "Testowy",
+            "maidenName": null,
+            "patronymic": null,
+            "formerLastNames": [],
+            "title": null,
+            "occupation": "Inżynier testów",
+            "notes": null,
+            "deathCircumstances": null,
+            "birthDateNote": null,
+            "deathDateNote": null,
+            "birthPlace": {
+              "city": null,
+              "country": null,
+              "region": null
+            },
+            "deathPlace": {
+              "city": null,
+              "country": null,
+              "region": null
+            }
+          },
+          "values": {
+            "notes": "Заметка."
+          }
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "request_invalid"
+      }
+    },
+    {
+      "name": "pl-base-keys-in-other-order",
+      "testCase": "TC-STORY-024-02",
+      "request": {
+        "person": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": "Inna kolejność kluczy.",
+          "occupation": "Inżynier testów"
+        },
+        "basePerson": {
+          "occupation": "Inżynier testów",
+          "notes": null,
+          "photo": null,
+          "siblings": [],
+          "Daddy": "person_0008",
+          "Mommy": "person_0007",
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "isLiving": true,
+          "deathDate": null,
+          "birthDate": "1980",
+          "deathYear": null,
+          "birthYear": 1980,
+          "formerLastNames": [],
+          "maidenName": null,
+          "patronymic": null,
+          "lastName": "Testowy",
+          "firstName": "Jan",
+          "id": "person_0002"
+        },
+        "baseMarriages": [
+          {
+            "type": "małżeństwo",
+            "status": "trwa",
+            "startYear": null,
+            "previousRelationshipId": null,
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "id": "relation_0001",
+            "endYear": null
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": true,
+        "changed": {
+          "apps/familyTree/trees/main/details/person_0002_pl": "6e8b254e83eed5bea3b2d7d65abd6941cfb00920f5bf1fa420a73b9642591f57"
+        },
+        "changedFields": [
+          "notes"
+        ],
+        "translatedFields": []
+      }
+    },
+    {
+      "name": "refuse-unknown-language-before-conflict",
+      "testCase": "TC-STORY-024-06",
+      "request": {
+        "person": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "basePerson": {
+          "id": "person_0002",
+          "firstName": "Jan",
+          "lastName": "Testowy",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 1980,
+          "deathYear": null,
+          "birthDate": "1980",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0007",
+          "Daddy": "person_0008",
+          "siblings": [],
+          "photo": null,
+          "notes": null,
+          "occupation": "Inżynier testów"
+        },
+        "baseMarriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "marriages": [
+          {
+            "endYear": null,
+            "id": "relation_0001",
+            "personIds": [
+              "person_0003",
+              "person_0002"
+            ],
+            "previousRelationshipId": null,
+            "startYear": null,
+            "status": "trwa",
+            "type": "małżeństwo"
+          }
+        ],
+        "photo": null,
+        "removePhoto": false,
+        "translation": {
+          "language": "de",
+          "source": {
+            "firstName": "Jan",
+            "lastName": "Testowy",
+            "maidenName": null,
+            "patronymic": null,
+            "formerLastNames": [],
+            "title": null,
+            "occupation": "Inżynier testów",
+            "notes": null,
+            "deathCircumstances": null,
+            "birthDateNote": null,
+            "deathDateNote": null,
+            "birthPlace": {
+              "city": null,
+              "country": null,
+              "region": null
+            },
+            "deathPlace": {
+              "city": null,
+              "country": null,
+              "region": null
+            }
+          },
+          "values": {
+            "notes": "Notiz."
+          }
+        },
+        "baseTranslation": {
+          "source": {
+            "notes": null
+          },
+          "values": {
+            "notes": "Alt."
+          }
+        }
+      },
+      "expect": {
+        "ok": false,
+        "error": "translation_invalid"
+      }
+    }
+  ]
+}

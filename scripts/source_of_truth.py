@@ -82,7 +82,12 @@ def main(argv=None):
               f'правки до STORY-024. Флаг: {path}')
         return 0
     lock = family_store.local_writes_lock(args.root)
-    if not lock:
+    checkout = family_store.firestore_checkout(args.root) if family_store.firestore_is_source(args.root) else None
+    if checkout and not lock:
+        print(f"Источник истины: Firestore ({checkout['project']}); открыта локальная правка с выгрузки "
+              f"{checkout['generatedAt']} (import_firestore_bundle.py --checkout). Data/ можно править; вернуть — "
+              'export_firestore_bundle.py --restore и npm run family:sync, затем импорт свежей выгрузки без --checkout.')
+    elif not lock:
         print('Источник истины: Data/ (локальные файлы). Редактор сохраняет правки.')
     else:
         print(f"Источник истины: {lock.get('source')} ({lock.get('project')}, {lock.get('path')}), с {lock.get('switchedAt')}. "

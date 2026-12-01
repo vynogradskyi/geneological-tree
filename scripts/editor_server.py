@@ -1,7 +1,6 @@
 """Local-only editor (127.0.0.1); records and portraits are saved in Data/."""
 import argparse
 import base64
-import copy
 from datetime import datetime
 from functools import partial
 import hashlib
@@ -21,8 +20,9 @@ from PIL import Image
 import family_store
 from family_store import FIELDS
 from build_html import build_payload, compact, payload_files, write_payload
-from tree_json import JSON_FILES, language_payloads, merge_translation, translation_digest
-from editor_validation import validate_document
+from tree_json import JSON_FILES, language_payloads, translation_digest
+import person_change
+from person_change import Conflict
 
 MAX_BODY = 38 * 1024 * 1024
 
@@ -131,30 +131,10 @@ class EditorHandler(SimpleHTTPRequestHandler):
         data = family_store.load_data(self.root)
         translations = family_store.load_translations(self.root, data)
         review = family_store.load_review(self.root)
-        by_id = {p['id']: p for p in data['people']}
-        person = copy.deepcopy(request['person'])
-        pid = person['id']
-        if pid not in by_id:
-            raise ValueError('Nie znaleziono osoby.')
-        original = by_id[pid]
-        if original != request.get('basePerson'):
-            raise Conflict('Ta osoba została zmieniona w innym oknie. Odśwież stronę przed ponowną edycją; Twoje pola pozostają w formularzu.')
-        old_marriages = [r for r in data['relationships'] if pid in r['personIds']]
-        if old_marriages != request.get('baseMarriages', old_marriages):
-            raise Conflict('Powiązania tej osoby zmieniły się. Odśwież stronę przed ponowną edycją.')
-        entry=request.get('translation')
-        if entry:
-            lang=entry.get('language')
-            if translations.get(lang,{}).get('people',{}).get(pid)!=request.get('baseTranslation'):
-                raise Conflict('Dane zmieniły się w innym oknie. Odśwież stronę przed zapisaniem.')
-            source={key:original.get(key) for key in FIELDS}
-            if lang not in family_store.TRANSLATED or entry.get('source')!=source or not isinstance(entry.get('values'),dict) or not set(entry['values'])<=set(FIELDS):
-                raise ValueError('Nieprawidłowe tłumaczenie.')
-            merge_translation(translations,pid,entry)
-        photo_bytes = None
-        new_photo = None
-        if request.get('photo'):
-            raw = request['photo']['dataUrl'].split(',', 1)[1]
+        upload = {}
+
+        def store_photo(photo):  # decoded and checked here; written only after every other check passed
+            raw = photo['dataUrl'].split(',', 1)[1]
             photo_bytes = base64.b64decode(raw, validate=True)
             if len(photo_bytes) > 25*1024*1024:
                 raise ValueError('Maksymalny rozmiar zdjęcia: 25 MB.')
@@ -168,37 +148,19 @@ class EditorHandler(SimpleHTTPRequestHandler):
                 raise ValueError('Nieprawidłowy plik zdjęcia.')
             if not ext:
                 raise ValueError('Wybierz zdjęcie JPG, PNG, WebP lub GIF.')
-            new_photo = f'photos/{pid}_{hashlib.sha256(photo_bytes).hexdigest()[:12]}.{ext}'
-            person['photo'] = new_photo
-        elif request.get('removePhoto'):
-            person['photo'] = None
-        elif person.get('photo') != original['photo']:
-            raise ValueError('Aby zmienić zdjęcie, wybierz plik lub usuń obecne przypisanie.')
-        for sibling in data['people']:
-            if sibling['id'] == pid:
-                continue
-            if sibling['id'] in person['siblings'] and pid not in sibling['siblings']:
-                sibling['siblings'].append(pid)
-            if sibling['id'] not in person['siblings'] and pid in sibling['siblings']:
-                sibling['siblings'].remove(pid)
-        data['people'] = [person if p['id'] == pid else p for p in data['people']]
-        marriages = request.get('marriages', old_marriages)
-        if any(pid not in r['personIds'] for r in marriages):
-            raise ValueError('Małżeństwo musi dotyczyć edytowanej osoby.')
-        untouched = [r for r in data['relationships'] if pid not in r['personIds']]
-        if set(r['id'] for r in untouched) & set(r['id'] for r in marriages):
-            raise ValueError('Identyfikator małżeństwa jest już zajęty.')
-        replacements = {r['id']: r for r in marriages}
-        original_ids = {r['id'] for r in data['relationships']}
-        data['relationships'] = [replacements.get(r['id'], r) for r in data['relationships']
-                                 if pid not in r['personIds'] or r['id'] in replacements]
-        data['relationships'].extend(r for r in marriages if r['id'] not in original_ids)
-        validate_document(data, family_store.read_json(family_store.schema_path(self.root)))
+            upload['bytes'] = photo_bytes
+            upload['path'] = f'photos/{pid}_{hashlib.sha256(photo_bytes).hexdigest()[:12]}.{ext}'
+            return upload['path']
+
+        pid = request['person']['id']
+        schema = family_store.read_json(family_store.schema_path(self.root))
+        data, translations, person, original = person_change.apply_change(data, translations, request, schema, store_photo)
+        photo_bytes, new_photo = upload.get('bytes'), upload.get('path')
         if person['photo'] and not photo_bytes and not family_store.photo_file(self.root, person['photo']).is_file():
             raise ValueError('Nie znaleziono pliku zdjęcia.')
         now = datetime.now(ZoneInfo('Europe/Warsaw'))
         review.setdefault('editorHistory', []).append({'personId': pid, 'savedAt': now.isoformat(),
-            'changedFields': [key for key in person if person.get(key) != original.get(key)],
+            'changedFields': person_change.changed_fields(person, original),
             'photo': person.get('photo'), 'source': 'Ręczna edycja zatwierdzona przyciskiem Zapisz.'})
         review['renderStatus']['dataChangedSinceRender'] = True
         review['renderStatus']['status'] = 'PDF wymaga odświeżenia po ręcznej edycji danych.'
@@ -239,10 +201,6 @@ class EditorHandler(SimpleHTTPRequestHandler):
                        family_store.review_path(self.root)]:
             if source.exists():
                 shutil.copy2(source, target/source.name)
-
-
-class Conflict(ValueError):
-    pass
 
 
 def main():

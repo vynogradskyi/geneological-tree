@@ -11,6 +11,7 @@ import argparse
 from datetime import datetime, timezone
 import hashlib
 import json
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -35,8 +36,11 @@ def source_sha256(root):
     return {path.relative_to(root).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest() for path in source_files(root)}
 
 
-def build_bundle(root, generated_at=None):
-    """Return (bundle, summary). Raises ValueError if the data do not fit the model or the store schema."""
+def build_bundle(root, generated_at=None, checkout=None):
+    """Return (bundle, summary). Raises ValueError if the data do not fit the model or the store schema.
+
+    checkout: the import record of a local change (import_firestore_bundle.py --checkout); the bundle then returns
+    that change to Firestore (source.restore) and carries the base versions family:sync compares with the base."""
     root = Path(root)
     data = family_store.load_data(root)
     translations = family_store.load_translations(root, data)
@@ -53,8 +57,22 @@ def build_bundle(root, generated_at=None):
         'sourceSha256': source_sha256(root),
         'summary': firestore_model.summary(data, translations, review, documents),
         'documents': documents}
+    if checkout:
+        bundle['source'] = {'kind': 'data', 'project': checkout['project'], 'emulator': checkout.get('emulator') is not False,
+                            'restore': True}
+        bundle['base'] = {key: checkout[key] for key in ('project', 'generatedAt', 'documentsVersion', 'documentsSha256')}
     validate_schema(bundle, schema)
     return bundle, bundle['summary']
+
+
+def changed_questions(checkout, documents):
+    """Details documents whose open questions differ from the checked-out export (they come from the local review
+    journal, Q8, so a restore carries them along). Empty for an older record without parts."""
+    base = checkout.get('partsSha256')
+    if not isinstance(base, dict):
+        return []
+    parts = firestore_model.document_parts(documents)
+    return sorted(key for key, value in parts.items() if key.endswith('#issues') and base.get(key) != value)
 
 
 def tracked_location(output):
@@ -105,17 +123,44 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description='Eksport Data/ do pakietu dokumentów Firestore (bez zapisu do Data/Information).')
     parser.add_argument('--root', type=Path, default=ROOT)
     parser.add_argument('--output', type=Path)
+    parser.add_argument('--restore', action='store_true',
+                        help='po przełączeniu na Firestore: zwróć do bazy lokalną zmianę otwartą przez import --checkout')
     args = parser.parse_args(argv)
     root = args.root.resolve()
+    switched = family_store.firestore_is_source(root)
+    # An open local change of the flag's project (it lifts the lock only for that project, family_store).
+    checkout = family_store.firestore_checkout(root) if switched and family_store.local_writes_lock(root) is None else None
+    if switched and not args.restore:
+        parser.error('Źródłem prawdy jest Firestore: pakiet z Data/ nadpisałby zmiany zapisane przez API. Aby zwrócić '
+                     'lokalną zmianę (import_firestore_bundle.py --checkout), użyj --restore.')
+    if args.restore and not checkout:
+        parser.error('--restore wymaga przełączenia na Firestore i otwartej lokalnej zmiany (import_firestore_bundle.py --checkout).')
+    sha = re.compile('^[0-9a-f]{64}$')
+    if checkout and (not isinstance(checkout.get('documentsSha256'), dict)
+                     or not all(isinstance(checkout.get(key), str) and checkout[key]
+                                for key in ('project', 'generatedAt', 'documentsVersion'))
+                     or not sha.match(checkout['documentsVersion'])
+                     or not all(isinstance(k, str) and isinstance(v, str) and sha.match(v)
+                                for k, v in checkout['documentsSha256'].items())):
+        parser.error('Zapis lokalnej zmiany (Data/Project/firestore-export.json) jest niekompletny; '
+                     'zaimportuj eksport ponownie z --checkout.')
     output = (args.output or root / SYNC_DIR / f"bundle-{datetime.now().strftime('%Y%m%d-%H%M%S')}.json").resolve()
     if (root / family_store.INFORMATION).resolve() in output.parents:
         parser.error('Pakiet nie może trafić do Data/Information.')
     problem = tracked_location(output)
     if problem:
         parser.error(problem)
-    bundle, stats = build_bundle(root)
+    bundle, stats = build_bundle(root, checkout=checkout)
+    issues = changed_questions(checkout, bundle['documents']) if checkout else []
     write_bundle(output, bundle)
+    if issues:
+        print(f'UWAGA: pakiet zmienia też otwarte pytania „Do wyjaśnienia” w {len(issues)} dokument(ach) Details: '
+              'pytania pochodzą z Data/Project/family-tree-review.json (Q8), który różni się od bazy. Jeśli to nie jest '
+              'zamierzona część zmiany, popraw dziennik przed npm run family:sync.')
     print_summary(stats, output)
+    if checkout:
+        print(f"Zwrot lokalnej zmiany do {checkout['project']}; baza z eksportu {checkout['generatedAt']} "
+              f"(wersja {checkout['documentsVersion'][:12]}). family:sync odmówi, jeśli baza zmieniła się od tego czasu.")
     return 0
 
 

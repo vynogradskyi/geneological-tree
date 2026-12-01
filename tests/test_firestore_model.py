@@ -20,6 +20,7 @@ import family_store
 import firestore_model as model
 from family_store import FIELDS, LANGUAGES, TRANSLATED
 import export_firestore_bundle as export
+import import_firestore_bundle as importer
 import source_of_truth
 
 FIXTURE = ROOT / 'tests/fixtures/e2e'
@@ -275,6 +276,240 @@ class FirestoreModelTest(unittest.TestCase):
         family_store.source_of_truth_path(self.root).write_text('{broken')
         self.assertIsNotNone(family_store.local_writes_lock(self.root), 'A damaged flag keeps the lock')
 
+
+    def firestore_export(self, project='demo-platform', emulator=True, documents=None, name='export.json'):
+        """A bundle as `npm run family:export` (platform) writes it: the documents of the base, source firestore."""
+        bundle, _ = export.build_bundle(self.root, generated_at=GENERATED_AT)
+        bundle['documents'] = documents or bundle['documents']
+        bundle['source'] = {'kind': 'firestore', 'project': project, 'emulator': emulator}
+        path = Path(self.temp.name) / name
+        path.write_text(json.dumps(bundle, ensure_ascii=False))
+        return path
+
+    def switch_to_firestore(self, project='demo-platform'):
+        family_store.source_of_truth_path(self.root).write_text(json.dumps(
+            {'source': 'firestore', 'project': project, 'path': model.ROOT_PATH, 'switchedAt': GENERATED_AT}))
+
+    def test_firestore_export_round_trip(self):  # TC-STORY-024-04: migration -> export -> the same four files
+        information = self.root / 'Data/Information'
+        originals = {p.name: p.read_text() for p in information.glob('family-tree.*.json') if 'schema' not in p.name}
+        before = tree_files(self.root / 'Data')
+        bundle = self.firestore_export()
+        good = self.firestore_export(name='good.json')
+        with self.assertRaises(SystemExit):  # before the switch Data/ is the source and is never replaced
+            importer.main([str(bundle), '--root', str(self.root), '--allow-emulator'])
+        self.assertEqual(tree_files(self.root / 'Data'), before)
+        self.switch_to_firestore()
+        damaged = copy.deepcopy(json.loads(bundle.read_text())['documents'])
+        damaged[model.cards_path('pl')]['people']['person_0002']['firstName'] = 'Bez sumy'
+        refusals = {'emulator': ([str(bundle)], None), 'damaged': ([str(self.firestore_export(documents=damaged)), '--allow-emulator'], None),
+                    'other project': ([str(self.firestore_export(project='family-tree-test')), '--allow-emulator'], None)}
+        for name, (args, _) in refusals.items():
+            with self.subTest(name), self.assertRaises(SystemExit):
+                importer.main([*args, '--root', str(self.root)])
+        data_bundle = Path(self.temp.name) / 'data-bundle.json'
+        export.write_bundle(data_bundle, export.build_bundle(self.root, generated_at=GENERATED_AT)[0])
+        with self.assertRaises(SystemExit):  # a bundle made from Data/ is not an export of the base
+            importer.main([str(data_bundle), '--root', str(self.root), '--allow-emulator'])
+        self.assertEqual({k: v for k, v in tree_files(self.root / 'Data').items() if 'source-of-truth' not in k},
+                         before)
+        for path in information.glob('family-tree.*.json'):
+            if 'schema' not in path.name:
+                path.write_text('{}')  # the import replaces whatever the copy held
+        importer.main([str(good), '--root', str(self.root), '--allow-emulator'])
+        schema = family_store.read_json(family_store.schema_path(self.root))
+        for name, original in originals.items():
+            # Same data; only the order of map keys may differ (Firestore keeps maps without order).
+            document = json.loads((information / name).read_text())
+            self.assertEqual(document, json.loads(original), name)
+            from editor_validation import validate_document
+            validate_document(document, schema)
+        record = json.loads(family_store.firestore_export_path(self.root).read_text())
+        self.assertEqual((record['project'], record['checkout'], len(record['documentsSha256'])), ('demo-platform', False, 57))
+        self.assertEqual(record['documentsVersion'], model.documents_version(json.loads(GOLDEN.read_text())['documents']))
+        backups = list((self.root / 'Data/Backups/export').iterdir())
+        self.assertTrue(backups and all(p.read_text() == '{}' for p in backups[-1].glob('family-tree.*.json')))
+        after = tree_files(self.root / 'Data')
+        self.assertEqual(after['Project/family-tree-review.json'], before['Project/family-tree-review.json'])
+        self.assertIsNotNone(family_store.local_writes_lock(self.root), 'An import keeps the editor locked')
+
+    def test_local_change_checkout_and_restore(self):  # Q6: data tasks after the switch
+        with self.assertRaises(SystemExit):  # --restore before the switch
+            export.main(['--root', str(self.root), '--restore', '--output', str(Path(self.temp.name) / 'r.json')])
+        self.switch_to_firestore()
+        data, translations, _ = load(self.root)
+        with self.assertRaises(SystemExit):  # after the switch a plain bundle from Data/ would overwrite API edits
+            export.main(['--root', str(self.root), '--output', str(Path(self.temp.name) / 'plain.json')])
+        with self.assertRaises(SystemExit):  # --restore without an open local change
+            export.main(['--root', str(self.root), '--restore', '--output', str(Path(self.temp.name) / 'r.json')])
+        importer.main([str(self.firestore_export()), '--root', str(self.root), '--allow-emulator', '--checkout'])
+        self.assertIsNone(family_store.local_writes_lock(self.root))
+        data['people'][1]['notes'] = 'Lokalna zmiana zadania z danymi.'
+        family_store.save_information(self.root, data, translations)
+        output = Path(self.temp.name) / 'restore.json'
+        export.main(['--root', str(self.root), '--restore', '--output', str(output)])
+        bundle = json.loads(output.read_text())
+        record = json.loads(family_store.firestore_export_path(self.root).read_text())
+        self.assertEqual(bundle['source'], {'kind': 'data', 'project': 'demo-platform', 'emulator': True, 'restore': True})
+        self.assertEqual(bundle['base']['documentsSha256'], record['documentsSha256'])
+        self.assertEqual(bundle['base']['documentsVersion'], record['documentsVersion'])
+        changed = [p for p, d in bundle['documents'].items() if d['sha256'] != record['documentsSha256'][p]]
+        self.assertEqual(changed, [model.details_path(data['people'][1]['id'], 'pl')])
+        # The local change has not reached the base: an export without it would overwrite it silently.
+        stale_export = self.firestore_export(documents=json.loads(Path(self.temp.name, 'export.json').read_text())['documents'],
+                                             name='stale.json')
+        before = tree_files(self.root / 'Data/Information')
+        with self.assertRaises(SystemExit):
+            importer.main([str(stale_export), '--root', str(self.root), '--allow-emulator'])
+        self.assertEqual(tree_files(self.root / 'Data/Information'), before)
+        self.assertIsNone(family_store.local_writes_lock(self.root), 'The refused import keeps the change open')
+        # After family:sync the new export holds the change: the import closes the change and locks again.
+        synced = self.firestore_export(name='synced.json')
+        importer.main([str(synced), '--root', str(self.root), '--allow-emulator'])
+        self.assertIsNotNone(family_store.local_writes_lock(self.root))
+        self.assertEqual(model.polish_data(json.loads(synced.read_text())['documents'])['people'][1]['notes'],
+                         family_store.load_data(self.root)['people'][1]['notes'])
+        # --discard-local drops an unreturned change explicitly.
+        importer.main([str(stale_export), '--root', str(self.root), '--allow-emulator', '--checkout'])
+        data = family_store.load_data(self.root)
+        data['people'][1]['notes'] = 'Druga lokalna zmiana.'
+        family_store.save_information(self.root, data, family_store.load_translations(self.root, data))
+        with self.assertRaises(SystemExit):
+            importer.main([str(stale_export), '--root', str(self.root), '--allow-emulator'])
+        importer.main([str(stale_export), '--root', str(self.root), '--allow-emulator', '--discard-local'])
+        self.assertNotEqual(family_store.load_data(self.root)['people'][1]['notes'], 'Druga lokalna zmiana.')
+        # A checkout of another project neither unlocks nor allows --restore.
+        family_store.source_of_truth_path(self.root).write_text(json.dumps({'source': 'firestore', 'project': 'other'}))
+        importer_record = json.loads(family_store.firestore_export_path(self.root).read_text())
+        importer_record['checkout'] = True
+        family_store.firestore_export_path(self.root).write_text(json.dumps(importer_record))
+        self.assertIsNotNone(family_store.local_writes_lock(self.root), 'A checkout of another project does not unlock')
+        with self.assertRaises(SystemExit):
+            export.main(['--root', str(self.root), '--restore', '--output', str(Path(self.temp.name) / 'r2.json')])
+
+
+    def test_import_after_sync_and_damaged_record(self):  # review STORY-024 A: no false refusals, no silent loss
+        import write_model
+        self.switch_to_firestore()
+        importer.main([str(self.firestore_export()), '--root', str(self.root), '--allow-emulator', '--checkout'])
+        data, translations, _ = load(self.root)
+        data['people'][1]['notes'] = 'Lokalna zmiana zadania z danymi.'
+        family_store.save_information(self.root, data, translations)
+        # family:sync returned the change; meanwhile another person was edited through the API.
+        synced = json.loads(self.firestore_export(name='synced.json').read_text())
+        documents = synced['documents']
+        other = next(p for p in model.polish_data(documents)['people'] if p['id'] == 'person_0005')
+        marriages = [r for r in model.polish_data(documents)['relationships'] if 'person_0005' in r['personIds']]
+        edited = dict(other, notes='Zmiana przez API.')
+        documents.update(write_model.apply(documents, {'person': edited, 'basePerson': other, 'baseMarriages': marriages,
+                                                       'marriages': marriages}, self.schema_person())['documents'])
+        later = Path(self.temp.name) / 'later.json'
+        later.write_text(json.dumps(synced, ensure_ascii=False, sort_keys=True))
+        importer.main([str(later), '--root', str(self.root), '--allow-emulator', '--checkout'])
+        people = {p['id']: p for p in family_store.load_data(self.root)['people']}
+        self.assertEqual(people[data['people'][1]['id']]['notes'], 'Lokalna zmiana zadania z danymi.')
+        self.assertEqual(people['person_0005']['notes'], 'Zmiana przez API.')
+        # A damaged import record may hide an open change: the import stops unless local changes are discarded.
+        data = family_store.load_data(self.root)
+        data['people'][1]['notes'] = 'Druga lokalna zmiana.'
+        family_store.save_information(self.root, data, family_store.load_translations(self.root, data))
+        family_store.firestore_export_path(self.root).write_text('{broken')
+        before = tree_files(self.root / 'Data/Information')
+        with self.assertRaises(SystemExit):
+            importer.main([str(later), '--root', str(self.root), '--allow-emulator'])
+        self.assertEqual(tree_files(self.root / 'Data/Information'), before)
+        importer.main([str(later), '--root', str(self.root), '--allow-emulator', '--discard-local'])
+        self.assertIsNotNone(family_store.local_writes_lock(self.root))
+        # Same key order whatever order the base returned: imports of a sorted and a plain export are byte-identical.
+        plain = Path(self.temp.name) / 'later-plain.json'
+        plain.write_text(json.dumps(synced, ensure_ascii=False))
+        sorted_files = tree_files(self.root / 'Data/Information')
+        importer.main([str(plain), '--root', str(self.root), '--allow-emulator'])
+        self.assertEqual(tree_files(self.root / 'Data/Information'), sorted_files)
+
+    def test_checkout_needs_a_named_project_and_a_complete_record(self):
+        family_store.source_of_truth_path(self.root).write_text(json.dumps({'source': 'firestore'}))
+        family_store.firestore_export_path(self.root).write_text(json.dumps({'checkout': True}))
+        self.assertIsNotNone(family_store.local_writes_lock(self.root), 'No project on either side keeps the lock')
+        self.switch_to_firestore()
+        family_store.firestore_export_path(self.root).write_text(json.dumps({'checkout': True, 'project': 'demo-platform'}))
+        self.assertIsNone(family_store.local_writes_lock(self.root))
+        with self.assertRaises(SystemExit):  # an incomplete record: a clear refusal, not a KeyError
+            export.main(['--root', str(self.root), '--restore', '--output', str(Path(self.temp.name) / 'r.json')])
+
+    def api_edit(self, documents, pid, **fields):
+        import write_model
+        people = model.polish_data(documents)
+        person = next(p for p in people['people'] if p['id'] == pid)
+        marriages = [r for r in people['relationships'] if pid in r['personIds']]
+        documents.update(write_model.apply(documents, {'person': dict(person, **fields), 'basePerson': person,
+                                                       'baseMarriages': marriages, 'marriages': marriages},
+                                           self.schema_person())['documents'])
+
+    def test_local_change_is_compared_per_person_in_shared_documents(self):  # final review #1
+        self.switch_to_firestore()
+        checked_out = json.loads(self.firestore_export(name='checkout.json').read_text())
+        importer.main([str(Path(self.temp.name) / 'checkout.json'), '--root', str(self.root), '--allow-emulator', '--checkout'])
+        data, translations, _ = load(self.root)
+        a = data['people'][1]['id']
+        data['people'][1]['occupation'] = 'Lokalnie'  # a card field: cards/pl is shared by everybody
+        family_store.save_information(self.root, data, translations)
+        # A's change came back (family:sync); then B was edited through the API in the same cards/pl document.
+        synced = json.loads(self.firestore_export(name='synced.json').read_text())
+        self.api_edit(synced['documents'], 'person_0005', occupation='Przez API')
+        returned = Path(self.temp.name) / 'returned.json'
+        returned.write_text(json.dumps(synced, ensure_ascii=False))
+        # A's change never came back, B was edited: the same document differs, but A's part is the old one.
+        self.api_edit(checked_out['documents'], 'person_0005', occupation='Przez API')
+        lost = Path(self.temp.name) / 'lost.json'
+        lost.write_text(json.dumps(checked_out, ensure_ascii=False))
+        before = tree_files(self.root / 'Data/Information')
+        with self.assertRaises(SystemExit) as refused:
+            importer.main([str(lost), '--root', str(self.root), '--allow-emulator', '--checkout'])
+        self.assertIn('część', str(refused.exception.code))
+        self.assertEqual(tree_files(self.root / 'Data/Information'), before)
+        importer.main([str(returned), '--root', str(self.root), '--allow-emulator', '--checkout'])
+        people = {p['id']: p for p in family_store.load_data(self.root)['people']}
+        self.assertEqual((people[a]['occupation'], people['person_0005']['occupation']), ('Lokalnie', 'Przez API'))
+        # An older record without parts compares whole documents and says so.
+        record = json.loads(family_store.firestore_export_path(self.root).read_text())
+        self.assertIn('partsSha256', record)
+        data = family_store.load_data(self.root)
+        data['people'][1]['occupation'] = 'Jeszcze raz lokalnie'
+        family_store.save_information(self.root, data, family_store.load_translations(self.root, data))
+        del record['partsSha256']
+        family_store.firestore_export_path(self.root).write_text(json.dumps(record))
+        with self.assertRaises(SystemExit) as refused:
+            importer.main([str(returned), '--root', str(self.root), '--allow-emulator'])
+        self.assertIn('całe dokumenty', str(refused.exception.code))
+
+    def test_restore_warns_about_questions_and_rejects_bad_records(self):  # final review #3-#5
+        import contextlib, io
+        self.switch_to_firestore()
+        importer.main([str(self.firestore_export()), '--root', str(self.root), '--allow-emulator', '--checkout'])
+        review = family_store.load_review(self.root)
+        review['issues'][0]['question'] = 'Syntetyczne pytanie zmienione lokalnie?'
+        family_store.review_path(self.root).write_text(family_store.dumps(review))
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            export.main(['--root', str(self.root), '--restore', '--output', str(Path(self.temp.name) / 'r.json')])
+        self.assertIn('Do wyjaśnienia', printed.getvalue())
+        record = json.loads(family_store.firestore_export_path(self.root).read_text())
+        for damage in ({'documentsVersion': 'not-hex'}, {'documentsSha256': {model.tree_path(): 'XYZ'}}):
+            family_store.firestore_export_path(self.root).write_text(json.dumps({**record, **damage}))
+            with self.subTest(damage), self.assertRaises(SystemExit):
+                export.main(['--root', str(self.root), '--restore', '--output', str(Path(self.temp.name) / 'r2.json')])
+        family_store.firestore_export_path(self.root).write_text(json.dumps(record))
+        fresh = self.firestore_export(name='fresh.json')
+        review_file = family_store.review_path(self.root)
+        review_file.unlink()
+        review_file.mkdir()  # unreadable journal: a clear refusal, not a traceback
+        with self.assertRaises(SystemExit):
+            importer.main([str(fresh), '--root', str(self.root), '--allow-emulator'])
+        review_file.rmdir()
+
+    def schema_person(self):
+        return family_store.read_json(family_store.schema_path(self.root))
 
 if __name__ == '__main__':
     unittest.main()

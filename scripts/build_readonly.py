@@ -1,4 +1,9 @@
-"""Build the read-only site from Data/ into output/hosting (plus a ZIP of it). Nothing enters Git."""
+"""Build the read-only site into output/hosting (plus a ZIP of it). Nothing enters Git.
+
+Source of the records: Data/ while it is the source of truth; after the switch to Firestore (STORY-024) only a
+Firestore export bundle (`npm run family:export` in platform), passed as `bundle`. Photos come from Data/Photos
+until they move to Cloud Storage (STORY-023); the review journal (open questions, photo credits) from Data/Project.
+"""
 from datetime import datetime
 from pathlib import Path, PurePosixPath
 import shutil
@@ -6,15 +11,39 @@ import tempfile
 import zipfile
 
 import family_store
+import firestore_model
 from build_html import build_payload, write_payload
 from readonly_assets import prepare_viewer, write_manifest
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def build_readonly(root=ROOT):
+def snapshot_records(root, bundle, allow_emulator=False):
+    """(Polish records, language overlays, documents version) of a checked Firestore export bundle. After the
+    switch only an export of the source-of-truth project is accepted (a test project never reaches the site)."""
+    from import_firestore_bundle import read_bundle, source_project
+    documents = read_bundle(bundle, allow_emulator, expected_project=source_project(root))['documents']
+    data, translations = firestore_model.records(documents)
+    return data, translations, firestore_model.documents_version(documents)
+
+
+def build_readonly(root=ROOT, bundle=None, allow_emulator=False):
+    """Return (site, archive, payload). bundle: build from a Firestore export instead of Data/Information."""
+    return build_snapshot(root, bundle, allow_emulator)[:3]
+
+
+def build_snapshot(root=ROOT, bundle=None, allow_emulator=False):
+    """Return (site, archive, payload, documents version or None for a build from Data/)."""
     root = Path(root)
-    payload = build_payload(root)
+    version = None
+    if bundle is None:
+        if family_store.firestore_is_source(root):
+            raise SystemExit('Źródłem prawdy jest Firestore: zbuduj stronę z eksportu bazy (--bundle <pakiet>, '
+                             'npm run family:export w platform), a nie z kopii w Data/.')
+        payload = build_payload(root)
+    else:
+        data, translations, version = snapshot_records(root, bundle, allow_emulator)
+        payload = build_payload(root, data, translations=translations)
     output = root / 'output/hosting'
     output.mkdir(parents=True, exist_ok=True)
     release = Path(tempfile.mkdtemp(
@@ -36,11 +65,15 @@ def build_readonly(root=ROOT):
         for path in sorted(site.rglob('*')):
             if path.is_file():
                 zipped.write(path, path.relative_to(site))
-    return site, archive, payload
+    return site, archive, payload, version
 
 
 if __name__ == '__main__':
-    site, archive, payload = build_readonly()
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument('--bundle', type=Path, help='eksport Firestore (po przełączeniu źródła prawdy)')
+    args = parser.parse_args()
+    site, archive, payload = build_readonly(bundle=args.bundle)
     print(f'Read-only upload: {site}')
     print(f'ZIP: {archive}')
     print(f"{len(payload['data']['people'])} people; {len(payload['thumbnails'])} portraits. "

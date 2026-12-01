@@ -8,7 +8,9 @@ echo "== Node: логика просмотрщика, раскладка, язы
 echo "== Хранилище Data/Information"; "$PY" tests/test_family_store.py
 echo "== Модель Firestore, пакет переноса и блокировка записи (STORY-011)"; "$PY" tests/test_firestore_model.py
 echo "== Контракт чтения API семьи familyTree/view@1 (STORY-022)"; "$PY" tests/test_view_model.py
+echo "== Эталон записи и общий контракт write-cases (STORY-024)"; "$PY" tests/test_write_model.py
 echo "== Сборка для Firebase"; "$PY" tests/test_hosted_build.py
+echo "== Снимок сайта из выгрузки Firestore = из Data/ (STORY-024)"; "$PY" tests/test_snapshot_source.py
 echo "== Локальный редактор"; "$PY" tests/test_editor.py
 echo "== Браузерные тесты (синтетические данные)"; "$PY" tests/test_e2e.py
 git diff --check

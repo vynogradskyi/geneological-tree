@@ -214,8 +214,35 @@ def source_of_truth_path(root):
     return Path(root) / PROJECT / 'source-of-truth.json'
 
 
+def firestore_export_path(root):
+    """Record of the last Firestore export imported into Data/Information (scripts/import_firestore_bundle.py)."""
+    return Path(root) / PROJECT / 'firestore-export.json'
+
+
+def firestore_checkout(root):
+    """The import record while a local change is checked out (import_firestore_bundle.py --checkout), else None."""
+    try:
+        record = read_json(firestore_export_path(root))
+    except (OSError, ValueError):
+        return None
+    return record if isinstance(record, dict) and record.get('checkout') is True else None
+
+
+def firestore_is_source(root):
+    """True after the switch (a flag that is not explicitly local, a damaged flag included)."""
+    path = source_of_truth_path(root)
+    if not path.exists():
+        return False
+    try:
+        flag = read_json(path)
+    except (OSError, ValueError):
+        return True
+    return not (isinstance(flag, dict) and flag.get('source') == 'local')
+
+
 def local_writes_lock(root):
-    """None while Data/ is the source of truth, otherwise {'message', ...flag fields}. A damaged flag also locks."""
+    """None while Data/ is the source of truth (or a Firestore export is checked out for a local change, STORY-024),
+    otherwise {'message', ...flag fields}. A damaged flag also locks."""
     path = source_of_truth_path(root)
     if not path.exists():
         return None
@@ -224,6 +251,10 @@ def local_writes_lock(root):
     except (OSError, ValueError):
         return {'message': LOCK_MESSAGE, 'source': 'unknown'}
     if isinstance(flag, dict) and flag.get('source') == 'local':
+        return None
+    checkout = firestore_checkout(root)
+    if (isinstance(flag, dict) and checkout and isinstance(flag.get('project'), str) and flag['project']
+            and checkout.get('project') == flag['project']):
         return None
     flag = flag if isinstance(flag, dict) else {}
     return {'message': LOCK_MESSAGE, **{k: flag.get(k) for k in ('source', 'project', 'path', 'switchedAt')}}
