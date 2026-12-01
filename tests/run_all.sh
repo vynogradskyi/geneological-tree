@@ -12,6 +12,7 @@ echo "== Эталон записи и общий контракт write-cases (S
 echo "== Сборка для Firebase"; "$PY" tests/test_hosted_build.py
 echo "== Снимок сайта из выгрузки Firestore = из Data/ (STORY-024)"; "$PY" tests/test_snapshot_source.py
 echo "== Локальный редактор"; "$PY" tests/test_editor.py
+echo "== Редактор через API платформы (STORY-024, этап C)"; "$PY" tests/test_editor_platform.py
 echo "== Браузерные тесты (синтетические данные)"; "$PY" tests/test_e2e.py
 git diff --check
 echo "Все проверки пройдены."

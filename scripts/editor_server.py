@@ -1,4 +1,10 @@
-"""Local-only editor (127.0.0.1); records and portraits are saved in Data/."""
+"""Local-only editor (127.0.0.1); records and portraits are saved in Data/.
+
+After the switch of the source of truth to Firestore (STORY-011) the editor saves through the platform API instead
+(STORY-024, stage C, scripts/platform_proxy.py): the browser signs in with Google on http://localhost, this server
+forwards GET /source and PUT /people/{id} with the user's ID token. Data/ and review.json are not written then;
+portraits cannot be changed until STORY-023. Without a flag (or with an open checkout) nothing changes: Data/.
+"""
 import argparse
 import base64
 from datetime import datetime
@@ -22,7 +28,11 @@ from family_store import FIELDS
 from build_html import build_payload, compact, payload_files, write_payload
 from tree_json import JSON_FILES, language_payloads, translation_digest
 import person_change
-from person_change import Conflict
+from person_change import Conflict, PHOTO_UNSUPPORTED
+from editor_validation import ValidationError, validate_document
+import write_model
+import platform_proxy
+from platform_proxy import PlatformError
 
 MAX_BODY = 38 * 1024 * 1024
 
@@ -76,8 +86,25 @@ class EditorHandler(SimpleHTTPRequestHandler):
         path = posixpath.normpath(unquote(urlparse(self.path).path))
         if path == '/api/state':
             with self.server.edit_lock:
-                return self.json_response(200, {'state': self.current_payload(), 'token': self.server.edit_token,
-                                                'editLocked': family_store.local_writes_lock(self.root)})
+                result = {'state': self.current_payload(), 'token': self.server.edit_token,
+                          'editLocked': family_store.local_writes_lock(self.root)}
+            mode = platform_proxy.firestore_mode(self.root)
+            if mode:  # Firestore is the source of truth: the copy in Data/ is shown read-only until the user signs in
+                result['platform'] = platform_proxy.public_config(mode, self.server.server_port)
+                if 'config' in mode and result['editLocked']:
+                    result['editLocked'] = {**result['editLocked'], 'message': platform_proxy.SIGN_IN}
+            return self.json_response(200, result)
+        if path == '/api/platform/source':
+            if not hmac.compare_digest(self.headers.get('X-Editor-Token', ''), self.server.edit_token):
+                return self.json_response(403, {'error': 'Odśwież stronę, aby ponownie połączyć edytor.'})
+            try:
+                config = self.platform_config()
+                return self.json_response(200, {'state': self.platform_state(config)})
+            except PlatformError as error:  # loading, not saving: messages without «Nic nie zapisano»
+                error = platform_proxy.for_reading(error)
+                return self.json_response(error.status, {'error': error.message, 'code': error.code})
+            except Exception:  # e.g. a damaged review.json: an answer, not a broken connection
+                return self.json_response(503, {'error': platform_proxy.SOURCE_FAILED, 'code': 'source_failed'})
         if path.lstrip('/') in JSON_FILES:
             # The same snapshot files the site serves, generated from memory: Data/ is the only store.
             with self.server.edit_lock:
@@ -98,6 +125,9 @@ class EditorHandler(SimpleHTTPRequestHandler):
             return self.json_response(404, {'error': 'Nie znaleziono.'})
         if not self.allowed_origin() or not hmac.compare_digest(self.headers.get('X-Editor-Token', ''), self.server.edit_token):
             return self.json_response(403, {'error': 'Odśwież stronę, aby ponownie połączyć edytor.'})
+        mode = platform_proxy.firestore_mode(self.root)
+        if mode and 'config' in mode:
+            return self.platform_save()
         lock = family_store.local_writes_lock(self.root)
         if lock:  # before parsing the request or reading any file: nothing in Data/ may change (STORY-011)
             try:  # drain the body so the browser receives the 423 instead of a connection reset
@@ -125,6 +155,86 @@ class EditorHandler(SimpleHTTPRequestHandler):
             return self.json_response(400, {'error': str(error)})
         except Exception:
             return self.json_response(500, {'error': 'Nie udało się zapisać zmian. Oryginalne dane zachowano; spróbuj ponownie.'})
+
+    def platform_config(self):
+        """The platform config while Firestore is the source of truth; the token never leaves localhost otherwise."""
+        mode = platform_proxy.firestore_mode(self.root)
+        if not mode:
+            raise PlatformError(404, 'Nie znaleziono.')
+        if 'error' in mode:
+            raise PlatformError(503, mode['error'], 'config')
+        if self.headers.get('Host') != f'localhost:{self.server.server_port}':
+            raise PlatformError(403, platform_proxy.LOCALHOST_ONLY, 'localhost_only')
+        return mode['config']
+
+    def platform_state(self, config):
+        """The viewer payload from the records in Firestore; open questions and portraits stay local (Q1, Q8)."""
+        data, translations, version = platform_proxy.source(config, self.headers.get('Authorization'))
+        try:
+            local = family_store.load_translations(self.root, family_store.load_data(self.root))
+        except (OSError, ValueError, KeyError):
+            local = {}
+        for lang, overlay in translations.items():  # translated questions live with review.json, not in the API answer
+            if not overlay['issues']:
+                overlay['issues'] = local.get(lang, {}).get('issues', {})
+        try:
+            payload = build_payload(self.root, data, translations=translations, missing_photos=True)
+        except (AssertionError, KeyError, TypeError, ValueError, OSError):
+            raise PlatformError(503, platform_proxy.UNAVAILABLE, 'source_invalid') from None
+        payload['source'] = {'kind': 'firestore', 'project': config['projectId'], 'documentsVersion': version}
+        return payload
+
+    def platform_save(self):
+        """POST /api/person while Firestore is the source of truth: checked like the API does, then PUT /people/{id}."""
+        try:
+            try:
+                length = int(self.headers.get('Content-Length', '0'))
+            except ValueError:
+                length = -1
+            if not 0 < length <= MAX_BODY:
+                self.close_connection = True
+                raise PlatformError(400, 'Nieprawidłowe żądanie zapisu.', 'request_invalid')
+            try:
+                request = json.loads(self.rfile.read(length))
+                pid = request['person']['id']
+                if not isinstance(pid, str):
+                    raise TypeError
+            except (ValueError, KeyError, TypeError):
+                raise PlatformError(400, 'Nieprawidłowe żądanie zapisu.', 'request_invalid') from None
+            config = self.platform_config()  # after the body was read, so the browser receives the answer
+            if request.get('photo') or request.get('removePhoto'):  # Q1: portraits wait for Cloud Storage (STORY-023)
+                raise PlatformError(400, PHOTO_UNSUPPORTED, 'photo_unsupported')
+            authorization = self.headers.get('Authorization')
+            body = platform_proxy.api_request(request)
+            try:  # the shape the API requires (every base present), checked as the API does
+                write_model.check_request(body)
+            except ValidationError as error:
+                raise PlatformError(400, str(error), error.code) from None
+            data, translations, _ = platform_proxy.source(config, authorization)
+            schema = family_store.read_json(family_store.schema_path(self.root))
+            try:  # records that break the schema are a fault of the source, not of the request
+                validate_document(data, schema)
+            except (ValidationError, KeyError, TypeError, AttributeError):
+                raise PlatformError(503, platform_proxy.UNAVAILABLE, 'source_invalid') from None
+            try:  # the same reference model as the API (shared fixture write-cases): Polish messages, nothing sent
+                person_change.apply_change(data, translations, body, schema, photos=False)
+            except Conflict:
+                raise PlatformError(409, platform_proxy.CONFLICT, 'version_conflict') from None
+            except ValidationError as error:
+                raise PlatformError(400, str(error), error.code) from None
+            except (KeyError, TypeError, AttributeError):
+                raise PlatformError(400, 'Nieprawidłowe żądanie zapisu.', 'request_invalid') from None
+            platform_proxy.save(config, authorization, pid, body)
+            try:
+                state = self.platform_state(config)
+            except Exception:  # the save is in the database: never report it as refused
+                return self.json_response(200, {'saved': True, 'error': platform_proxy.SAVED_REFRESH,
+                                                'code': 'saved_refresh_failed'})
+            return self.json_response(200, {'state': state})
+        except PlatformError as error:
+            return self.json_response(error.status, {'error': error.message, 'code': error.code})
+        except Exception:
+            return self.json_response(500, {'error': platform_proxy.UNAVAILABLE})
 
     def save_person(self, request):
         family_store.assert_local_writes_allowed(self.root)
@@ -162,6 +272,9 @@ class EditorHandler(SimpleHTTPRequestHandler):
         review.setdefault('editorHistory', []).append({'personId': pid, 'savedAt': now.isoformat(),
             'changedFields': person_change.changed_fields(person, original),
             'photo': person.get('photo'), 'source': 'Ręczna edycja zatwierdzona przyciskiem Zapisz.'})
+        for key in ('renderStatus', 'summary', 'htmlStatus'):  # a minimal review.json may lack the render log
+            if not isinstance(review.get(key), dict):
+                review[key] = {}
         review['renderStatus']['dataChangedSinceRender'] = True
         review['renderStatus']['status'] = 'PDF wymaga odświeżenia po ręcznej edycji danych.'
         review['renderStatus']['pendingPersonIds'] = sorted(set(review['renderStatus'].get('pendingPersonIds', [])) | {pid})
@@ -219,9 +332,17 @@ def main():
     server.payload = build_payload(args.root)
     write_payload(args.root, server.payload, snapshots=False)
     url = f'http://127.0.0.1:{server.server_port}/'
-    print(f'Edytor drzewa: {url}', flush=True)
     lock = family_store.local_writes_lock(args.root)
-    if lock:
+    mode = platform_proxy.firestore_mode(args.root)
+    if mode and 'config' in mode:  # Google sign-in works only on localhost (authorized domain of Firebase Auth)
+        url = f'http://localhost:{server.server_port}/'
+    print(f'Edytor drzewa: {url}', flush=True)
+    if mode and 'config' in mode:
+        print(f"Źródło danych: Firestore ({mode['config']['projectId']}). Zaloguj się kontem Google w przeglądarce; "
+              'zmiany zapisują się przez API platformy, Data/ i review.json nie są zmieniane. Zdjęcia — po STORY-023.', flush=True)
+    elif mode:
+        print('UWAGA: ' + mode['error'] + ' (scripts/source_of_truth.py --status)', flush=True)
+    elif lock:
         print('UWAGA: ' + lock['message'] + ' Edytor działa tylko do odczytu (scripts/source_of_truth.py --status).', flush=True)
     else:
         print('Zmiany zapisują się w Data/Information, zdjęcia w Data/Photos. Zatrzymanie: Ctrl+C.', flush=True)

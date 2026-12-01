@@ -204,6 +204,9 @@
   let editor;
   if(storage.mode==='project')editor=GenealogyEditor.mount({storage,display,state:()=>G,selected:()=>state.selected,name:fullName,open:openPerson,message,onView:callback=>{onPersonView=callback;},apply:(next,id)=>{
     Object.assign(G,structuredClone(next));Object.assign(G,GenealogyFamilyLayout.create(G.data,G.presentation));GenealogyCardView.normalize(G);people.clear();G.data.people.forEach(p=>people.set(p.id,p));drawTree();focusPerson(id,state.scale);openPerson(id);
+  },replace:next=>{  // records loaded from Firestore after the sign-in (STORY-024): redraw, keep the view and the open card
+    Object.assign(G,structuredClone(next));Object.assign(G,GenealogyFamilyLayout.create(G.data,G.presentation));GenealogyCardView.normalize(G);people.clear();G.data.people.forEach(p=>people.set(p.id,p));drawTree();transform();
+    if(personDialog.open&&state.selected&&people.has(state.selected)&&!editor?.isDirty())openPerson(state.selected,{preserveView:true});
   }});
   else{$('edit-person').remove();$('save-mode').textContent='Wersja tylko do odczytu';}
   const languageSelectors=[$('language-select'),$('person-language-select')];

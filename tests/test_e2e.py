@@ -667,5 +667,156 @@ class EditorLock(unittest.TestCase):
         self.assertEqual(after, self.before, 'Data/ is unchanged byte for byte')
 
 
+FIREBASE_APP_STUB = 'export function initializeApp(config, name) { return {config, name}; }'
+FIREBASE_AUTH_STUB = """
+let listener = null, user = null;
+const signedIn = {email: 'editor@example.test', getIdToken: async () => 'synthetic-editor-token'};
+export function getAuth(app) { return {app}; }
+export function connectAuthEmulator() {}
+export class GoogleAuthProvider {}
+export function onAuthStateChanged(auth, callback) { listener = callback; setTimeout(() => callback(user)); return () => {}; }
+export async function signInWithPopup() { user = signedIn; listener?.(user); return {user}; }
+export async function signOut() { user = null; listener?.(null); }
+"""
+
+
+class EditorFirestore(unittest.TestCase):
+    """STORY-024 stage C in the browser: Google sign-in on localhost (stubbed Firebase SDK) and saving through the
+    local proxy to a synthetic platform API (tests/platform_mock.py)."""
+
+    @classmethod
+    def setUpClass(cls):
+        import json, shutil, threading
+        from functools import partial
+        from http.server import ThreadingHTTPServer
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import family_store
+        import platform_proxy
+        from build_html import build_payload
+        from editor_server import EditorHandler
+        from readonly_assets import prepare_viewer
+        from platform_mock import MockPlatform, project_documents
+        root = Path(__file__).resolve().parents[1]
+        cls.temp = tempfile.TemporaryDirectory(prefix='e2e-firestore-')
+        project = Path(cls.temp.name)
+        prepare_viewer(root, project)
+        shutil.copytree(root / 'tests/fixtures/e2e/Data', project / 'Data')
+        shutil.copyfile(family_store.schema_path(root), family_store.schema_path(project))
+        (project / family_store.PHOTOS).mkdir()
+        from PIL import Image
+        for person in family_store.load_data(project)['people']:
+            if person['photo']:
+                Image.new('RGB', (300, 400), '#6e8a74').save(family_store.photo_file(project, person['photo']))
+        schema = family_store.read_json(family_store.schema_path(project))
+        cls.platform = MockPlatform(project_documents(project), schema)
+        family_store.source_of_truth_path(project).write_text(json.dumps({
+            'source': 'firestore', 'project': 'demo-platform', 'path': 'apps/familyTree/trees/main',
+            'switchedAt': '2026-12-01T00:00:00+00:00', 'report': 'synthetic-verify.json'}))
+        platform_proxy.config_path(project).write_text(json.dumps({
+            'apiKey': 'synthetic-api-key', 'authDomain': 'demo-platform.firebaseapp.com', 'projectId': 'demo-platform',
+            'appId': 'synthetic-app', 'apiBase': cls.platform.url}))
+        cls.before = {p: p.read_bytes() for p in (project / 'Data').rglob('*') if p.is_file()}
+        cls.project, cls.schema = project, schema
+        class QuietEditor(EditorHandler):
+            def log_message(self, *args):
+                pass
+        cls.server = ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietEditor, directory=str(project)))
+        cls.server.edit_lock = threading.Lock()
+        cls.server.edit_token = 'synthetic-token'
+        cls.server.payload = build_payload(project)
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        cls.port = cls.server.server_port
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.platform.close()
+        cls.temp.cleanup()
+
+    def page(self):
+        ui = Page()
+        for name, body in (('firebase-app.js', FIREBASE_APP_STUB), ('firebase-auth.js', FIREBASE_AUTH_STUB)):
+            def stub(route, request, body=body):
+                route.fulfill(body=body, content_type='text/javascript', headers={'Access-Control-Allow-Origin': '*'})
+            ui.page.route('https://www.gstatic.com/firebasejs/*/' + name, stub)
+        return ui
+
+    def assert_data_unchanged(self):
+        after = {p: p.read_bytes() for p in (self.project / 'Data').rglob('*') if p.is_file()}
+        self.assertEqual(after, self.before, 'Data/ (review.json included) is unchanged byte for byte')
+
+    def test_TC_STORY_024_01_sign_in_save_and_conflict(self):
+        import platform_proxy, write_model, firestore_model as model
+        ui = self.page()
+        try:
+            page = ui.page
+            page.goto(f'http://localhost:{self.port}/')
+            page.wait_for_selector('.person-node')
+            expect(page.locator('#save-mode')).to_have_text(platform_proxy.SIGN_IN)
+            ui.open_details(MOTHER)
+            expect(page.locator('#edit-person')).to_be_hidden()
+            page.click('#close-person')
+            page.click('#open-mobile-menu')
+            expect(page.locator('#platform-localhost')).to_be_hidden()
+            page.click('#platform-sign-in')
+            expect(page.locator('#save-mode')).to_have_text(
+                'Edytor projektu · zmiany zapisują się w bazie Firestore przez API platformy; strona publiczna zmieni się dopiero po osobnej publikacji')
+            expect(page.locator('#platform-email')).to_have_text('editor@example.test')
+            expect(page.locator('#platform-sign-out')).to_be_visible()
+            page.click('#close-mobile-menu')
+            ui.open_details(MOTHER)
+            page.click('#edit-person')
+            expect(page.locator('#edit-photo-file')).to_be_disabled()
+            expect(page.locator('#remove-photo')).to_be_disabled()
+            page.fill('#person-edit-form [name="notes"]', 'Syntetyczna notatka zapisana w bazie.')
+            page.click('#save-person')
+            expect(page.locator('#export-message')).to_have_text(
+                'Zapisano w bazie Firestore. Strona publiczna zmieni się dopiero po osobnej publikacji.')
+            stored = next(p for p in model.polish_data(self.platform.documents)['people'] if p['id'] == MOTHER)
+            self.assertEqual(stored['notes'], 'Syntetyczna notatka zapisana w bazie.')
+            # Another window saves the same person meanwhile: the open form gets a conflict and keeps the input.
+            page.click('#edit-person')
+            page.fill('#person-edit-form [name="notes"]', 'Zmiana z nieaktualnego formularza.')
+            with self.platform.lock:
+                data = model.polish_data(self.platform.documents)
+                person = next(p for p in data['people'] if p['id'] == MOTHER)
+                marriages = [r for r in data['relationships'] if MOTHER in r['personIds']]
+                other = dict(person, notes='Zmiana z innego okna.')
+                result = write_model.apply(self.platform.documents, {'person': other, 'basePerson': person,
+                    'baseMarriages': marriages, 'marriages': marriages}, self.schema)
+                self.platform.documents.update(result['documents'])
+            page.click('#save-person')
+            expect(page.locator('#edit-error')).to_have_text(platform_proxy.CONFLICT)
+            expect(page.locator('#person-edit-form [name="notes"]')).to_have_value('Zmiana z nieaktualnego formularza.')
+            stored = next(p for p in model.polish_data(self.platform.documents)['people'] if p['id'] == MOTHER)
+            self.assertEqual(stored['notes'], 'Zmiana z innego okna.', 'The newer save is not overwritten')
+            ui.errors[:] = [e for e in ui.errors if '409' not in e]
+            self.assertEqual(ui.errors, [], 'В консоли браузера есть ошибки JavaScript/HTTP')
+        finally:
+            ui.close()
+        self.assert_data_unchanged()
+
+    def test_TC_STORY_024_01b_sign_in_only_on_localhost(self):
+        import platform_proxy
+        ui = self.page()
+        try:
+            page = ui.page
+            page.goto(f'http://127.0.0.1:{self.port}/')
+            page.wait_for_selector('.person-node')
+            page.click('#open-mobile-menu')
+            expect(page.locator('#platform-sign-in')).to_be_hidden()
+            expect(page.locator('#platform-localhost')).to_be_visible()
+            expect(page.locator('#platform-note')).to_have_text(platform_proxy.LOCALHOST_ONLY)
+            page.click('#platform-localhost')
+            page.wait_for_url(f'http://localhost:{self.port}/')
+            page.wait_for_selector('.person-node')
+            self.assertEqual(ui.errors, [], 'В консоли браузера есть ошибки JavaScript/HTTP')
+        finally:
+            ui.close()
+        self.assert_data_unchanged()
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

@@ -26,10 +26,39 @@ window.GenealogyEditor = (() => {
     let editing=false,dirty=false,wasExpanded=false;
     const editButton=document.getElementById('edit-person'),content=document.getElementById('person-details'),dialog=document.getElementById('person-dialog');
     const storage=api.storage,mode=document.getElementById('save-mode');
+    const firestore=!!storage.platform;  // Firestore is the source of truth (STORY-024): saving goes through the platform API
+    const account=firestore?platformControls():null;
     function refresh(){
       const locked=storage.editLocked;
-      mode.textContent=locked?locked.message:(api.state().isExample?'Przykład demonstracyjny · ':'')+'Edytor projektu · zmiany zapisują się w Data/Information, zdjęcia w Data/Photos';
-      mode.classList.toggle('edit-locked',!!locked);editButton.hidden=editing||!!locked;I.dom();
+      mode.textContent=locked?locked.message:storage.account?'Edytor projektu · zmiany zapisują się w bazie Firestore przez API platformy; strona publiczna zmieni się dopiero po osobnej publikacji':(api.state().isExample?'Przykład demonstracyjny · ':'')+'Edytor projektu · zmiany zapisują się w Data/Information, zdjęcia w Data/Photos';
+      mode.classList.toggle('edit-locked',!!locked);editButton.hidden=editing||!!locked;account?.refresh();I.dom();
+    }
+    /* Sign-in buttons in the menu status; the session itself lives in GenealogyStorage, the rights in the API. */
+    function platformControls(){
+      const status=document.getElementById('editor-status'),box=document.createElement('div'),note=document.createElement('p'),who=document.createElement('span');
+      box.id='platform-account';note.id='platform-note';note.className='edit-locked';who.id='platform-email';who.dataset.i18nIgnore='';
+      const button=(id,label,onclick)=>{const b=document.createElement('button');b.type='button';b.id=id;b.textContent=label;b.onclick=onclick;box.append(b);return b;};
+      const fail=error=>{note.textContent=error;note.hidden=false;I.dom(note);api.message(error);};
+      const signIn=button('platform-sign-in','Zaloguj się przez Google',async()=>{signIn.disabled=true;try{await storage.signIn();}catch(e){fail(t('Logowanie nie powiodło się. Spróbuj ponownie.'));}finally{signIn.disabled=false;}});
+      const signOut=button('platform-sign-out','Wyloguj',async()=>{if(editing&&dirty){api.message('Masz niezapisane zmiany. Użyj „Zapisz” albo „Anuluj”.');return;}await storage.signOut();location.reload();});
+      const local=button('platform-localhost','Otwórz na localhost',()=>{location.href=storage.platform.loginUrl;});
+      status.append(who,box,note);
+      note.hidden=!storage.platform.error;note.textContent=storage.platform.error||'';
+      if(storage.onAccount){
+        storage.onAccount(event=>{
+          if(event.state){api.replace(event.state);if(!editing)api.message('Wczytano dane z bazy Firestore. Zmiany zapisują się przez API platformy.');}
+          // A refusal that already is the lock message (status line) is only announced, not repeated in the note.
+          if(event.error&&storage.editLocked?.message===event.error){note.hidden=true;api.message(event.error);}
+          else if(event.error)fail(event.error);else{note.hidden=true;}
+          refresh();
+        });
+        if(!storage.localhost){note.textContent=storage.platform.localhostOnly;note.hidden=false;}
+      }
+      return {refresh(){
+        const configured=!!storage.onAccount;
+        signIn.hidden=!configured||!storage.localhost||!!storage.signedIn;signOut.hidden=!storage.signedIn;local.hidden=!configured||storage.localhost;
+        who.textContent=storage.account?.email||'';who.hidden=!storage.account;
+      }};
     }
     function stop(){if(editing){dialog.classList.toggle('sheet-expanded',wasExpanded);const expand=document.getElementById('toggle-person-size');expand.disabled=false;expand.setAttribute('aria-expanded',String(wasExpanded));expand.textContent=t(wasExpanded?'Zwiń':'Rozwiń');}editing=false;dirty=false;refresh();}
     refresh();
@@ -41,7 +70,7 @@ window.GenealogyEditor = (() => {
     editButton.onclick=()=>{
       const data=api.state().data,basePerson=structuredClone(data.people.find(p=>p.id===api.selected())),p=structuredClone(api.display?api.display(basePerson):basePerson),language=I.language,baseMarriages=structuredClone(data.relationships.filter(r=>r.personIds.includes(p.id)));
       const baseTranslation=structuredClone(api.state().translations?.[language]?.people?.[p.id]||null);
-      let upload=null,removePhoto=false,uploadBusy=false;
+      let upload=null,removePhoto=false,uploadBusy=false,savedElsewhere=false;
       wasExpanded=dialog.classList.contains('sheet-expanded');dialog.classList.add('sheet-expanded');document.getElementById('toggle-person-size').disabled=true;document.getElementById('toggle-person-size').setAttribute('aria-expanded','true');document.getElementById('toggle-person-size').textContent=t('Zwiń');editing=true;dirty=false;editButton.hidden=true;
       const sorted=data.people.filter(other=>other.id!==p.id).sort((a,b)=>api.name(a).localeCompare(api.name(b),'pl'));
       const options=(selected,multiple=false)=>`${multiple?'':'<option value="">? — brak danych</option>'}`+sorted.map(other=>`<option value="${other.id}" ${Array.isArray(selected)?selected.includes(other.id)?'selected':'':selected===other.id?'selected':''}>${esc(api.name(other))}${other.birthYear?' ('+other.birthYear+')':''}</option>`).join('');
@@ -86,10 +115,11 @@ window.GenealogyEditor = (() => {
         let translation=null;
         if(language!=='pl'){const values=Object.fromEntries(I.fields.filter(key=>JSON.stringify(changed[key]??null)!==JSON.stringify(p[key]??null)).map(key=>[key,structuredClone(changed[key]??null)]));if(Object.keys(values).length)translation={language,source:Object.fromEntries(I.fields.map(key=>[key,basePerson[key]??null])),values};for(const key of I.fields){if(Object.hasOwn(basePerson,key))changed[key]=structuredClone(basePerson[key]);else delete changed[key];}}
         validate(changed,data,marriages);save.disabled=true;save.textContent=t('Zapisywanie…');
-        const next=await storage.save({person:changed,basePerson,baseMarriages,marriages,photo:upload,removePhoto,translation,baseTranslation});stop();api.apply(next,p.id);api.message('Zapisano dane i zdjęcie w folderze projektu.');
-      }catch(e){showError(e.message);}finally{save.textContent=t('Zapisz');save.disabled=!!storage.editLocked;if(storage.editLocked){mode.textContent=storage.editLocked.message;mode.classList.add('edit-locked');I.dom(mode);}}};
+        const next=await storage.save({person:changed,basePerson,baseMarriages,marriages,photo:upload,removePhoto,translation,baseTranslation});stop();api.apply(next,p.id);api.message(firestore?'Zapisano w bazie Firestore. Strona publiczna zmieni się dopiero po osobnej publikacji.':'Zapisano dane i zdjęcie w folderze projektu.');
+      }catch(e){showError(e.message);if(e.saved)savedElsewhere=true;}finally{save.textContent=t('Zapisz');save.disabled=!!storage.editLocked||savedElsewhere;if(storage.editLocked){mode.textContent=storage.editLocked.message;mode.classList.add('edit-locked');I.dom(mode);}}};
       if(language!=='pl'){const help=document.createElement('p');help.className='issue';help.textContent=t('Edytujesz tłumaczenie. Daty, zdjęcia i powiązania są wspólne dla wszystkich języków.');form.prepend(help);}
-      const storageNote=document.createElement('p');storageNote.className='edit-storage-note';storageNote.textContent=t('Zmiany i zdjęcia zapiszą się w folderze projektu.');form.querySelector('.edit-help').after(storageNote);
+      if(firestore){const photo=document.getElementById('edit-photo-file').closest('fieldset');photo.querySelectorAll('input').forEach(input=>{input.disabled=true;});const help=document.createElement('p');help.className='edit-help wide';help.textContent=t('Zmiana zdjęć jest na razie wyłączona: zdjęcia trafią do Cloud Storage w osobnym etapie. Pozostałe pola można zapisać.');photo.querySelector('.edit-grid').append(help);}
+      const storageNote=document.createElement('p');storageNote.className='edit-storage-note';storageNote.textContent=t(firestore?'Zmiany zapiszą się w bazie Firestore przez API platformy; pliki w Data/ nie zmienią się.':'Zmiany i zdjęcia zapiszą się w folderze projektu.');form.querySelector('.edit-help').after(storageNote);
       I.dom(content);dialog.scrollTop=0;form.querySelector('input:not([readonly])')?.focus({preventScroll:true});
     };
     return {refresh,isDirty:()=>editing&&dirty};

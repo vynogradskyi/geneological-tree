@@ -45,7 +45,8 @@ def disconnected_people(data):
     return sorted(set(adjacency) - connected)
 
 
-def build_payload(root=ROOT, data=None, review=None, translations=None):
+def build_payload(root=ROOT, data=None, review=None, translations=None, missing_photos=False):
+    """missing_photos=True skips portraits whose file is not in Data/Photos (records read from Firestore, STORY-024)."""
     root = Path(root)
     data = data if data is not None else family_store.load_data(root)
     review = review if review is not None else family_store.load_review(root)
@@ -57,7 +58,8 @@ def build_payload(root=ROOT, data=None, review=None, translations=None):
         'translations': translations,
         'translationSha256': translation_digest(translations),
         'data': data, **layout,
-        'thumbnails': {p['id']: thumbnail(family_store.photo_file(root, p['photo'])) for p in data['people'] if p['photo']},
+        'thumbnails': {p['id']: thumbnail(family_store.photo_file(root, p['photo'])) for p in data['people']
+                       if p['photo'] and not (missing_photos and not family_store.photo_file(root, p['photo']).is_file())},
         'presentation': presentation,
         'isExample': review.get('isExample', False),
         'disconnectedPeople': disconnected_people(data),

@@ -1,0 +1,7 @@
+{
+  "apiKey": "<Web API key of the Firebase Web app>",
+  "authDomain": "vynogradskyi-platform.firebaseapp.com",
+  "projectId": "vynogradskyi-platform",
+  "appId": "<Firebase Web app ID>",
+  "apiBase": "https://<platform-api Cloud Run address>"
+}

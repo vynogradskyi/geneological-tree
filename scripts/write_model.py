@@ -33,7 +33,7 @@ class SourceDocumentsError(ValueError):
     """The stored documents are missing or do not match their sha256: a server fault (API: 503), not a bad request."""
 
 
-def _check_request(request):
+def check_request(request):
     """Shape of the request (the API requires every base, unlike the old local form): request_invalid otherwise."""
     if (not isinstance(request, dict) or not isinstance(request.get('person'), dict)
             or not isinstance(request['person'].get('id'), str) or not isinstance(request.get('basePerson'), dict)
@@ -45,7 +45,7 @@ def _check_request(request):
 
 
 def apply(documents, request, schema):
-    pid = _check_request(request)
+    pid = check_request(request)
     entry = request.get('translation')
     lang = entry.get('language') if entry else None
     try:

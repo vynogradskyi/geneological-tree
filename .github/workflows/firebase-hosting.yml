@@ -36,6 +36,7 @@ jobs:
           mkdir -p tmp
           .venv/bin/python tests/test_snapshot_source.py
           .venv/bin/python tests/test_editor.py
+          .venv/bin/python tests/test_editor_platform.py
           .venv/bin/python tests/test_e2e.py
       - name: Build code with existing Firebase data and photos
         run: python3 scripts/build_hosted.py --source https://familytree-9505c.web.app
