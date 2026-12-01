@@ -1,0 +1,583 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Widoki drzewa dla rodziny i migawki: drzewo, karty, szczegóły (STORY-022)",
+  "description": "Kontrakt familyTree/view@1: odpowiedzi API /v1/family-tree/… (platform) i przyszłej migawki statycznej (STORY-021). Budowane z dokumentów family-tree-store.schema.json przez scripts/view_model.py. Serwer sam stosuje tłumaczenia: wartość jest przetłumaczona, gdy nakładka języka ją ma, a jej source równa się aktualnej wartości polskiej; inaczej pokazywana jest wartość polska. W odróżnieniu od web/i18n.js (JSON.stringify, kolejność kluczy ma znaczenie) source porównywany jest jako kanoniczny JSON z posortowanymi kluczami, bo Firestore zwraca klucze map we własnej kolejności. version to sha256 nazwy kontraktu, wersji implementacji widoków i wersji dokumentów źródłowych (słaby ETag); dokumenty źródłowe są sprawdzane względem własnego sha256. Szczegóły tylko dla osób z personOrder drzewa. Widoki nie zawierają ścieżek zdjęć (portrety — z migawki publicznej do STORY-023) ani dokumentów details/_tree_{lang}.",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/treeView"
+    },
+    {
+      "$ref": "#/$defs/peopleView"
+    },
+    {
+      "$ref": "#/$defs/detailsView"
+    }
+  ],
+  "$defs": {
+    "personId": {
+      "type": "string",
+      "pattern": "^person_[0-9]{4,}$"
+    },
+    "nullablePersonRef": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/personId"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "nullableText": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "nullableYear": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 9999
+    },
+    "nullableDate": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9]{4}(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12][0-9]|3[01]))?)?$",
+      "description": "Data o znanej dokładności: RRRR, RRRR-MM lub RRRR-MM-DD. Nie dopisujemy nieznanych miesięcy ani dni."
+    },
+    "marriage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "personIds",
+        "status",
+        "startYear",
+        "endYear",
+        "previousRelationshipId"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^relation_[0-9]{4,}$"
+        },
+        "type": {
+          "const": "małżeństwo"
+        },
+        "personIds": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/personId"
+          }
+        },
+        "status": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "trwa",
+            "rozwiedzeni",
+            "zakończone",
+            null
+          ],
+          "description": "Stan małżeństwa; null, jeśli aktualny stan nie jest znany."
+        },
+        "startYear": {
+          "$ref": "#/$defs/nullableYear"
+        },
+        "endYear": {
+          "$ref": "#/$defs/nullableYear"
+        },
+        "previousRelationshipId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^relation_[0-9]{4,}$",
+          "description": "Wcześniejsze małżeństwo jednego z małżonków, jeśli kolejność jest znana."
+        }
+      }
+    },
+    "treeId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "language": {
+      "enum": [
+        "pl",
+        "ru",
+        "en",
+        "uk"
+      ]
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "sha256 tekstu „familyTree/view@1#<VIEW_IMPLEMENTATION> <sha256 dokumentu> …” (dokumenty źródłowe w stałej kolejności)."
+    },
+    "translation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pl",
+        "stale",
+        "missing"
+      ],
+      "description": "Tylko w językach ru/en/uk. pl — polskie wartości pól pokazanych w tłumaczeniu; stale — pola z tłumaczeniem zrobionym ze starszego tekstu polskiego (pokazane po polsku); missing — pola inne niż imiona i nazwiska z tekstem polskim i bez tłumaczenia (pokazane po polsku).",
+      "properties": {
+        "pl": {
+          "type": "object"
+        },
+        "stale": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "firstName",
+              "lastName",
+              "maidenName",
+              "patronymic",
+              "formerLastNames",
+              "title",
+              "occupation",
+              "notes",
+              "deathCircumstances",
+              "birthDateNote",
+              "deathDateNote",
+              "birthPlace",
+              "deathPlace"
+            ]
+          }
+        },
+        "missing": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "firstName",
+              "lastName",
+              "maidenName",
+              "patronymic",
+              "formerLastNames",
+              "title",
+              "occupation",
+              "notes",
+              "deathCircumstances",
+              "birthDateNote",
+              "deathDateNote",
+              "birthPlace",
+              "deathPlace"
+            ]
+          }
+        }
+      }
+    },
+    "issueTranslation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pl",
+        "stale",
+        "missing"
+      ],
+      "properties": {
+        "pl": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "stale": {
+          "type": "array",
+          "items": {
+            "const": "text"
+          },
+          "maxItems": 1
+        },
+        "missing": {
+          "type": "array",
+          "items": {
+            "const": "text"
+          },
+          "maxItems": 1
+        }
+      }
+    },
+    "treeView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "kind",
+        "treeId",
+        "version",
+        "sourceVersion",
+        "languages",
+        "rootPersonId",
+        "personOrder",
+        "people",
+        "relationships"
+      ],
+      "properties": {
+        "schema": {
+          "const": "familyTree/view@1"
+        },
+        "kind": {
+          "const": "tree"
+        },
+        "treeId": {
+          "$ref": "#/$defs/treeId"
+        },
+        "version": {
+          "$ref": "#/$defs/version"
+        },
+        "sourceVersion": {
+          "type": "string",
+          "minLength": 1
+        },
+        "languages": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "pl",
+              "ru",
+              "en",
+              "uk"
+            ]
+          },
+          "uniqueItems": true
+        },
+        "rootPersonId": {
+          "$ref": "#/$defs/nullablePersonRef"
+        },
+        "personOrder": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/personId"
+          },
+          "description": "Kolejność osób jak w family-tree.pl.json."
+        },
+        "people": {
+          "type": "object",
+          "description": "ID osoby → powiązania i znacznik portretu.",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "Mommy",
+              "Daddy",
+              "siblings",
+              "hasPortrait"
+            ],
+            "properties": {
+              "Mommy": {
+                "$ref": "#/$defs/nullablePersonRef"
+              },
+              "Daddy": {
+                "$ref": "#/$defs/nullablePersonRef"
+              },
+              "siblings": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "$ref": "#/$defs/personId"
+                }
+              },
+              "hasPortrait": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "relationships": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/marriage"
+          }
+        }
+      },
+      "description": "GET /v1/family-tree/tree: powiązania, małżeństwa i znaczniki portretów; bez tekstów o osobach."
+    },
+    "peopleView": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "GET /v1/family-tree/people?lang=…: pola kart wszystkich osób w języku; bez pól szczegółów i bez zdjęć.",
+      "required": [
+        "schema",
+        "kind",
+        "treeId",
+        "language",
+        "version",
+        "people"
+      ],
+      "properties": {
+        "schema": {
+          "const": "familyTree/view@1"
+        },
+        "kind": {
+          "const": "people"
+        },
+        "treeId": {
+          "$ref": "#/$defs/treeId"
+        },
+        "language": {
+          "$ref": "#/$defs/language"
+        },
+        "version": {
+          "$ref": "#/$defs/version"
+        },
+        "people": {
+          "type": "object",
+          "description": "ID osoby → pola karty.",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "firstName",
+              "lastName",
+              "maidenName",
+              "formerLastNames",
+              "birthYear",
+              "deathYear",
+              "birthDate",
+              "deathDate",
+              "isLiving",
+              "birthPlace"
+            ],
+            "properties": {
+              "firstName": {
+                "$ref": "#/$defs/nullableText"
+              },
+              "lastName": {
+                "$ref": "#/$defs/nullableText"
+              },
+              "maidenName": {
+                "$ref": "#/$defs/nullableText"
+              },
+              "formerLastNames": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "title": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "occupation": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "birthYear": {
+                "$ref": "#/$defs/nullableYear"
+              },
+              "deathYear": {
+                "$ref": "#/$defs/nullableYear"
+              },
+              "birthDate": {
+                "$ref": "#/$defs/nullableDate"
+              },
+              "deathDate": {
+                "$ref": "#/$defs/nullableDate"
+              },
+              "isLiving": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "birthPlace": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "city",
+                  "country",
+                  "region"
+                ],
+                "properties": {
+                  "city": {
+                    "$ref": "#/$defs/nullableText",
+                    "description": "Miejscowość urodzenia: miasto lub wieś. Nazwa w języku polskim."
+                  },
+                  "country": {
+                    "$ref": "#/$defs/nullableText"
+                  },
+                  "region": {
+                    "description": "Region urodzenia, np. obwód czerkaski; null, jeśli nie podano.",
+                    "$ref": "#/$defs/nullableText"
+                  }
+                }
+              },
+              "translation": {
+                "$ref": "#/$defs/translation"
+              }
+            }
+          }
+        }
+      }
+    },
+    "detailsView": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "GET /v1/family-tree/people/{personId}/details?lang=…: szczegóły jednej osoby i jej otwarte pytania.",
+      "required": [
+        "schema",
+        "kind",
+        "treeId",
+        "personId",
+        "language",
+        "version",
+        "fields",
+        "issues"
+      ],
+      "properties": {
+        "schema": {
+          "const": "familyTree/view@1"
+        },
+        "kind": {
+          "const": "details"
+        },
+        "treeId": {
+          "$ref": "#/$defs/treeId"
+        },
+        "personId": {
+          "$ref": "#/$defs/personId"
+        },
+        "language": {
+          "$ref": "#/$defs/language"
+        },
+        "version": {
+          "$ref": "#/$defs/version"
+        },
+        "fields": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {
+            "patronymic": {
+              "$ref": "#/$defs/nullableText"
+            },
+            "notes": {
+              "$ref": "#/$defs/nullableText"
+            },
+            "deathCircumstances": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "birthDateNote": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "deathDateNote": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "deathPlace": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "city",
+                "country",
+                "region"
+              ],
+              "properties": {
+                "city": {
+                  "$ref": "#/$defs/nullableText",
+                  "description": "Miejscowość śmierci: miasto lub wieś."
+                },
+                "country": {
+                  "$ref": "#/$defs/nullableText"
+                },
+                "region": {
+                  "description": "Region miejsca śmierci; null, jeśli nie podano.",
+                  "$ref": "#/$defs/nullableText"
+                }
+              }
+            }
+          }
+        },
+        "translation": {
+          "$ref": "#/$defs/translation"
+        },
+        "issues": {
+          "type": "array",
+          "description": "Otwarte pytania „Do wyjaśnienia” tej osoby.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "text"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1
+              },
+              "translation": {
+                "$ref": "#/$defs/issueTranslation"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

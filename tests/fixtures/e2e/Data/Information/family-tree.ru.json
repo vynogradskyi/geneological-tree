@@ -17,8 +17,8 @@
       "deathDate": null,
       "isLiving": true,
       "birthPlace": {
-        "city": "Gdańsk",
-        "country": "Polska",
+        "city": "Гданьск",
+        "country": "Польша",
         "region": null
       },
       "deathPlace": {
@@ -59,7 +59,7 @@
       "siblings": [],
       "photo": null,
       "notes": null,
-      "occupation": "Inżynier testów"
+      "occupation": "Инженер-испытатель"
     },
     {
       "id": "person_0003",
@@ -137,8 +137,8 @@
         "region": null
       },
       "deathPlace": {
-        "city": "Kraków",
-        "country": "Polska",
+        "city": "Краков",
+        "country": "Польша",
         "region": null
       },
       "Mommy": null,
@@ -230,7 +230,7 @@
       "siblings": [],
       "photo": null,
       "notes": null,
-      "deathDateNote": "około"
+      "deathDateNote": "около"
     },
     {
       "id": "person_0009",
@@ -414,10 +414,28 @@
     "plSha256": "fa685f463b34a312f297551de8ec33e41052f601d64c79518aa074a1a122905d",
     "people": {
       "person_0001": {
-        "firstName": "Zofia"
+        "firstName": "Zofia",
+        "birthPlace": {
+          "city": "Gdańsk",
+          "country": "Polska",
+          "region": null
+        }
       },
       "person_0003": {
         "maidenName": "Łódzka"
+      },
+      "person_0002": {
+        "occupation": "Inżynier"
+      },
+      "person_0005": {
+        "deathPlace": {
+          "city": "Kraków",
+          "country": "Polska",
+          "region": null
+        }
+      },
+      "person_0008": {
+        "deathDateNote": "około"
       }
     },
     "issues": {

@@ -30,7 +30,7 @@
       "Daddy": "person_0002",
       "siblings": [],
       "photo": "photos/person_0001.png",
-      "notes": "Notatka testowa <img src=x onerror=\"window.__xss=1\"> pozostaje zwykłym tekstem."
+      "notes": "Outdated synthetic test note."
     },
     {
       "id": "person_0002",
@@ -414,9 +414,15 @@
     "plSha256": "fa685f463b34a312f297551de8ec33e41052f601d64c79518aa074a1a122905d",
     "people": {
       "person_0001": {
-        "firstName": "Zofia"
+        "firstName": "Zofia",
+        "notes": "Stara syntetyczna notatka testowa."
       }
     },
-    "issues": {}
+    "issues": {
+      "issue_0001": {
+        "source": "Syntetyczne pytanie testowe: dawna wersja?",
+        "value": "Synthetic test question: old version?"
+      }
+    }
   }
 }

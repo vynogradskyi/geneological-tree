@@ -403,10 +403,28 @@
    "people": {
     "person_0001": {
      "source": {
+      "birthPlace": {
+       "city": "Gdańsk",
+       "country": "Polska",
+       "region": null
+      },
       "firstName": "Zofia"
      },
      "values": {
+      "birthPlace": {
+       "city": "Гданьск",
+       "country": "Польша",
+       "region": null
+      },
       "firstName": "Софья"
+     }
+    },
+    "person_0002": {
+     "source": {
+      "occupation": "Inżynier"
+     },
+     "values": {
+      "occupation": "Инженер-испытатель"
      }
     },
     "person_0003": {
@@ -419,7 +437,7 @@
     }
    },
    "schema": "familyTree/cards@1",
-   "sha256": "3f640cd58f6bd6705245e99731c267f4f19600b572fa2e48b0ec371ed83a2e87",
+   "sha256": "e04089fe19620f710ab17472a8986058c432e899c7a2840f34c5138291fe9a62",
    "treeId": "main"
   },
   "apps/familyTree/trees/main/cards/uk": {
@@ -487,10 +505,14 @@
    "language": "en",
    "personId": "person_0001",
    "schema": "familyTree/details@1",
-   "sha256": "f6710a6c8df6b68ef0b975f6a86e2a5e0b666ef3b6ebbc78ef5054089286b2eb",
-   "source": {},
+   "sha256": "a49f3673d025800c5587bf6f4066b60a5ad8298096791105e9b407b9727a5458",
+   "source": {
+    "notes": "Stara syntetyczna notatka testowa."
+   },
    "treeId": "main",
-   "values": {}
+   "values": {
+    "notes": "Outdated synthetic test note."
+   }
   },
   "apps/familyTree/trees/main/details/person_0001_pl": {
    "fields": {
@@ -715,10 +737,22 @@
    "language": "ru",
    "personId": "person_0005",
    "schema": "familyTree/details@1",
-   "sha256": "08a38aaff41390fbb80b66360615b6f87fdc927bf2609f480992c0963f10c21c",
-   "source": {},
+   "sha256": "b55469d7121e925a6bb73c178c8fdf2e35f4d335a82a37f8cdc7232763cde679",
+   "source": {
+    "deathPlace": {
+     "city": "Kraków",
+     "country": "Polska",
+     "region": null
+    }
+   },
    "treeId": "main",
-   "values": {}
+   "values": {
+    "deathPlace": {
+     "city": "Краков",
+     "country": "Польша",
+     "region": null
+    }
+   }
   },
   "apps/familyTree/trees/main/details/person_0005_uk": {
    "base": "pl",
@@ -733,11 +767,16 @@
   },
   "apps/familyTree/trees/main/details/person_0006_en": {
    "base": "pl",
-   "issues": {},
+   "issues": {
+    "issue_0001": {
+     "source": "Syntetyczne pytanie testowe: dawna wersja?",
+     "value": "Synthetic test question: old version?"
+    }
+   },
    "language": "en",
    "personId": "person_0006",
    "schema": "familyTree/details@1",
-   "sha256": "ed47d3296831e1828ddd0f23fa7d61f9063811f1f25971612b608f9088747894",
+   "sha256": "15a21b4f8e52dadd6555b19708a52a8c5f05f62269464d95ef6498637ae8ab5c",
    "source": {},
    "treeId": "main",
    "values": {}
@@ -782,11 +821,16 @@
   },
   "apps/familyTree/trees/main/details/person_0006_uk": {
    "base": "pl",
-   "issues": {},
+   "issues": {
+    "issue_0001": {
+     "source": "Syntetyczne pytanie testowe: data urodzenia?",
+     "value": "Синтетичне тестове питання: дата народження?"
+    }
+   },
    "language": "uk",
    "personId": "person_0006",
    "schema": "familyTree/details@1",
-   "sha256": "5b5062b72aa8c9b5c339bfdb379207111e3c23ff15c707db279a68db5195a641",
+   "sha256": "8d0dcca5f4eb4fbcc0c874f85b8cce9d79e23d56acc002697fb1e90d06c67285",
    "source": {},
    "treeId": "main",
    "values": {}
@@ -876,10 +920,14 @@
    "language": "ru",
    "personId": "person_0008",
    "schema": "familyTree/details@1",
-   "sha256": "5bc78df0a85cae431e021339404ae3d99f74db4fce04c0ceae3dc091ab6e53a4",
-   "source": {},
+   "sha256": "ca51138d3f7fef3c089779128cb9e89297b6429b2b8195cebbe0e8ea1db2aca4",
+   "source": {
+    "deathDateNote": "około"
+   },
    "treeId": "main",
-   "values": {}
+   "values": {
+    "deathDateNote": "около"
+   }
   },
   "apps/familyTree/trees/main/details/person_0008_uk": {
    "base": "pl",
@@ -1097,10 +1145,10 @@
  "root": "apps/familyTree/trees/main",
  "schema": "familyTree/firestore-bundle@1",
  "sourceSha256": {
-  "Data/Information/family-tree.en.json": "0102783e3e105085173a6fb3866ddbfb4b29b5137049187a9fde8f2369c99655",
+  "Data/Information/family-tree.en.json": "6716031ef9fe868540fe83eae0da59b6a79371639944b012dbbb49f0b2ea9e9b",
   "Data/Information/family-tree.pl.json": "dc214857089e0fd195e3aa9762d5f9962ccab50b8a798219cd7cd6da4e874932",
-  "Data/Information/family-tree.ru.json": "36c7e99bf7081ed04286127a756fe1024d5f6e19334672a259ecd7df587433aa",
-  "Data/Information/family-tree.uk.json": "6d76ee6e35290b5832d94c2bb34cd4109b3268e3ec243d3dab8857e5c9e85ecd",
+  "Data/Information/family-tree.ru.json": "cd7d0d4a86f799a586c9420d08ddd2dabdd00f881b4883acbfa7ac3fd09c04a9",
+  "Data/Information/family-tree.uk.json": "7bc01b30213ec9439c288a2314282d0f1a28b02f1c97c0be1bd694df8b112bb4",
   "Data/Project/family-tree-review.json": "8784e01f8464eae50d70e7689b9a36126ddc6bf98593d248869e1bdfba2dc38e"
  },
  "summary": {
@@ -1121,15 +1169,15 @@
    "tree": 1
   },
   "fieldsByLanguage": {
-   "en": 1,
+   "en": 2,
    "pl": 78,
-   "ru": 2,
+   "ru": 6,
    "uk": 1
   },
   "issueTranslations": {
-   "en": 0,
+   "en": 1,
    "ru": 1,
-   "uk": 0
+   "uk": 1
   },
   "marriages": 5,
   "openIssues": 1,
@@ -1138,13 +1186,13 @@
   "portraits": 1,
   "siblingPairs": 1,
   "staleTranslations": {
-   "en": 0,
-   "ru": 0,
+   "en": 1,
+   "ru": 1,
    "uk": 0
   },
   "translations": {
-   "en": 1,
-   "ru": 2,
+   "en": 2,
+   "ru": 6,
    "uk": 1
   }
  }

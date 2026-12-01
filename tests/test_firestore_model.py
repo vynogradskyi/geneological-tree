@@ -141,7 +141,8 @@ class FirestoreModelTest(unittest.TestCase):
         issue = documents[model.details_path('person_0006', 'pl')]['issues']
         self.assertEqual(issue, [{'id': 'issue_0001', 'text': review['issues'][0]['question']}])
         self.assertIn('issue_0001', documents[model.details_path('person_0006', 'ru')]['issues'])
-        self.assertEqual(documents[model.details_path('person_0001', 'en')]['values'], {})
+        self.assertEqual(documents[model.details_path('person_0002', 'en')]['values'], {})
+        self.assertEqual(documents[model.details_path('person_0001', 'en')]['values'], {'notes': translations['en']['people']['person_0001']['values']['notes']})
         self.assertEqual(documents[model.cards_path('ru')]['people']['person_0003']['values'], {'maidenName': translations['ru']['people']['person_0003']['values']['maidenName']})
         closed = copy.deepcopy(review)
         closed['issues'][0]['status'] = 'rozstrzygnięte'

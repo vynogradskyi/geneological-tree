@@ -1,0 +1,2296 @@
+{
+ "bundle": "expected-bundle.json",
+ "schema": "familyTree/view-fixture@1",
+ "views": {
+  "/v1/family-tree/people/person_0001/details?lang=en": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": "Notatka testowa <img src=x onerror=\"window.__xss=1\"> pozostaje zwykłym tekstem.",
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "en",
+   "personId": "person_0001",
+   "schema": "familyTree/view@1",
+   "translation": {
+    "missing": [],
+    "pl": {},
+    "stale": [
+     "notes"
+    ]
+   },
+   "treeId": "main",
+   "version": "74ed87859690f408ff14f37fb2e24ee94f32a394b90cadbf1014534f0c5b5abf"
+  },
+  "/v1/family-tree/people/person_0001/details?lang=pl": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": "Notatka testowa <img src=x onerror=\"window.__xss=1\"> pozostaje zwykłym tekstem.",
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "pl",
+   "personId": "person_0001",
+   "schema": "familyTree/view@1",
+   "treeId": "main",
+   "version": "33f7b43115257dcda212687511bbd616ee5bce0d7469ab0c2d9f55965cde1aaa"
+  },
+  "/v1/family-tree/people/person_0001/details?lang=ru": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": "Notatka testowa <img src=x onerror=\"window.__xss=1\"> pozostaje zwykłym tekstem.",
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "ru",
+   "personId": "person_0001",
+   "schema": "familyTree/view@1",
+   "translation": {
+    "missing": [
+     "notes"
+    ],
+    "pl": {},
+    "stale": []
+   },
+   "treeId": "main",
+   "version": "a94497f2aad89352456fc6f95c657da85979b343446e19102da7b41643ed962b"
+  },
+  "/v1/family-tree/people/person_0001/details?lang=uk": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": "Notatka testowa <img src=x onerror=\"window.__xss=1\"> pozostaje zwykłym tekstem.",
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "uk",
+   "personId": "person_0001",
+   "schema": "familyTree/view@1",
+   "translation": {
+    "missing": [
+     "notes"
+    ],
+    "pl": {},
+    "stale": []
+   },
+   "treeId": "main",
+   "version": "3a79fe01ad049fd3506dde1b6d4c3a386b8afe88a1e39688024382e8f9421ab6"
+  },
+  "/v1/family-tree/people/person_0002/details?lang=en": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "en",
+   "personId": "person_0002",
+   "schema": "familyTree/view@1",
+   "translation": {
+    "missing": [],
+    "pl": {},
+    "stale": []
+   },
+   "treeId": "main",
+   "version": "8ab9825573547547436d0245de26f49f4e6560e4a98022f50616875378dec0ce"
+  },
+  "/v1/family-tree/people/person_0002/details?lang=pl": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "pl",
+   "personId": "person_0002",
+   "schema": "familyTree/view@1",
+   "treeId": "main",
+   "version": "a11a030ce82a97f7af658da48a3d0f75383e04d7b9af4aa056f654fb306700ed"
+  },
+  "/v1/family-tree/people/person_0002/details?lang=ru": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "ru",
+   "personId": "person_0002",
+   "schema": "familyTree/view@1",
+   "translation": {
+    "missing": [],
+    "pl": {},
+    "stale": []
+   },
+   "treeId": "main",
+   "version": "053e92ae457a6928a29e963edbc905e5c342964948890b5c9f9abb5eef8b6232"
+  },
+  "/v1/family-tree/people/person_0002/details?lang=uk": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "uk",
+   "personId": "person_0002",
+   "schema": "familyTree/view@1",
+   "translation": {
+    "missing": [],
+    "pl": {},
+    "stale": []
+   },
+   "treeId": "main",
+   "version": "0d24ca947c6cb1b0a02fc07ef4886a5cb7b1ec1887542f8161fb3f0ec2fd38ea"
+  },
+  "/v1/family-tree/people/person_0003/details?lang=en": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "en",
+   "personId": "person_0003",
+   "schema": "familyTree/view@1",
+   "translation": {
+    "missing": [],
+    "pl": {},
+    "stale": []
+   },
+   "treeId": "main",
+   "version": "b749f6876bdc33d77119ab7d9149b070de984bc622c32be460fde744e03b7d75"
+  },
+  "/v1/family-tree/people/person_0003/details?lang=pl": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "pl",
+   "personId": "person_0003",
+   "schema": "familyTree/view@1",
+   "treeId": "main",
+   "version": "6965bd827325264ef4780d0438f2661ca0f4ef2a6221dc19de0afb7bac11c061"
+  },
+  "/v1/family-tree/people/person_0003/details?lang=ru": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "ru",
+   "personId": "person_0003",
+   "schema": "familyTree/view@1",
+   "translation": {
+    "missing": [],
+    "pl": {},
+    "stale": []
+   },
+   "treeId": "main",
+   "version": "d15013dae631ca37af4fdcdd02ec83e8dc8b01e7cee1eaede549c637ac1bd488"
+  },
+  "/v1/family-tree/people/person_0003/details?lang=uk": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "uk",
+   "personId": "person_0003",
+   "schema": "familyTree/view@1",
+   "translation": {
+    "missing": [],
+    "pl": {},
+    "stale": []
+   },
+   "treeId": "main",
+   "version": "6f9163044eb0a6befbd3f53b0768c66532e07802687eb08593e12b33a4d67ec4"
+  },
+  "/v1/family-tree/people/person_0004/details?lang=en": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "en",
+   "personId": "person_0004",
+   "schema": "familyTree/view@1",
+   "translation": {
+    "missing": [],
+    "pl": {},
+    "stale": []
+   },
+   "treeId": "main",
+   "version": "9683f04f7030201d1e20646ca7c01af11f4a06d397612eb25a987bfe85e5cca1"
+  },
+  "/v1/family-tree/people/person_0004/details?lang=pl": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "pl",
+   "personId": "person_0004",
+   "schema": "familyTree/view@1",
+   "treeId": "main",
+   "version": "415a957c6c4130f4c07a83ae61beb0d885bd8f1b4b3f25f928b050ea45a9d836"
+  },
+  "/v1/family-tree/people/person_0004/details?lang=ru": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "ru",
+   "personId": "person_0004",
+   "schema": "familyTree/view@1",
+   "translation": {
+    "missing": [],
+    "pl": {},
+    "stale": []
+   },
+   "treeId": "main",
+   "version": "3d56ed3b56584a16e16a808c7d0c9b05720673b5e3f42632677b0bd0bfd84b7a"
+  },
+  "/v1/family-tree/people/person_0004/details?lang=uk": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "uk",
+   "personId": "person_0004",
+   "schema": "familyTree/view@1",
+   "translation": {
+    "missing": [],
+    "pl": {},
+    "stale": []
+   },
+   "treeId": "main",
+   "version": "7514274377ee3325e35df33afab8304e497410c80f3a6a12e2aba18193aaeb65"
+  },
+  "/v1/family-tree/people/person_0005/details?lang=en": {
+   "fields": {
+    "deathPlace": {
+     "city": "Kraków",
+     "country": "Polska",
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "en",
+   "personId": "person_0005",
+   "schema": "familyTree/view@1",
+   "translation": {
+    "missing": [
+     "deathPlace"
+    ],
+    "pl": {},
+    "stale": []
+   },
+   "treeId": "main",
+   "version": "f07b743118ca256514cb50a97ce48d6c368c4ea1092aa8bd58c1b9809417e78f"
+  },
+  "/v1/family-tree/people/person_0005/details?lang=pl": {
+   "fields": {
+    "deathPlace": {
+     "city": "Kraków",
+     "country": "Polska",
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "pl",
+   "personId": "person_0005",
+   "schema": "familyTree/view@1",
+   "treeId": "main",
+   "version": "983833f1dfff9cf38484c0396a6c9617051026d9cd01879fc8e465e9c0258ed9"
+  },
+  "/v1/family-tree/people/person_0005/details?lang=ru": {
+   "fields": {
+    "deathPlace": {
+     "city": "Краков",
+     "country": "Польша",
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "ru",
+   "personId": "person_0005",
+   "schema": "familyTree/view@1",
+   "translation": {
+    "missing": [],
+    "pl": {
+     "deathPlace": {
+      "city": "Kraków",
+      "country": "Polska",
+      "region": null
+     }
+    },
+    "stale": []
+   },
+   "treeId": "main",
+   "version": "3a0c89121bd23bf3872811c5db8ed9a6f3dd508f90484785c400af01a0ce2b6a"
+  },
+  "/v1/family-tree/people/person_0005/details?lang=uk": {
+   "fields": {
+    "deathPlace": {
+     "city": "Kraków",
+     "country": "Polska",
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "uk",
+   "personId": "person_0005",
+   "schema": "familyTree/view@1",
+   "translation": {
+    "missing": [
+     "deathPlace"
+    ],
+    "pl": {},
+    "stale": []
+   },
+   "treeId": "main",
+   "version": "3998a7a0e1955932b33b650a544b6b2f6f5d386cb6886d4e2822f2c4638fe83d"
+  },
+  "/v1/family-tree/people/person_0006/details?lang=en": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [
+    {
+     "id": "issue_0001",
+     "text": "Syntetyczne pytanie testowe: data urodzenia?",
+     "translation": {
+      "missing": [],
+      "pl": {},
+      "stale": [
+       "text"
+      ]
+     }
+    }
+   ],
+   "kind": "details",
+   "language": "en",
+   "personId": "person_0006",
+   "schema": "familyTree/view@1",
+   "translation": {
+    "missing": [],
+    "pl": {},
+    "stale": []
+   },
+   "treeId": "main",
+   "version": "4b59f0a48897aab6bcd903b2dc4034f2c05c0dbf4d0b69015338b6f9c69b967e"
+  },
+  "/v1/family-tree/people/person_0006/details?lang=pl": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [
+    {
+     "id": "issue_0001",
+     "text": "Syntetyczne pytanie testowe: data urodzenia?"
+    }
+   ],
+   "kind": "details",
+   "language": "pl",
+   "personId": "person_0006",
+   "schema": "familyTree/view@1",
+   "treeId": "main",
+   "version": "c8b51909ced7c0e590a7fc393b2ac14f7cecb13014aff59c29a8ece6561382a7"
+  },
+  "/v1/family-tree/people/person_0006/details?lang=ru": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [
+    {
+     "id": "issue_0001",
+     "text": "Синтетический тестовый вопрос: дата рождения?",
+     "translation": {
+      "missing": [],
+      "pl": {
+       "text": "Syntetyczne pytanie testowe: data urodzenia?"
+      },
+      "stale": []
+     }
+    }
+   ],
+   "kind": "details",
+   "language": "ru",
+   "personId": "person_0006",
+   "schema": "familyTree/view@1",
+   "translation": {
+    "missing": [],
+    "pl": {},
+    "stale": []
+   },
+   "treeId": "main",
+   "version": "d84be16ae6e5fab1150a359456e1700a0de7418b8a517c7b6e3f1a642c07473a"
+  },
+  "/v1/family-tree/people/person_0006/details?lang=uk": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [
+    {
+     "id": "issue_0001",
+     "text": "Синтетичне тестове питання: дата народження?",
+     "translation": {
+      "missing": [],
+      "pl": {
+       "text": "Syntetyczne pytanie testowe: data urodzenia?"
+      },
+      "stale": []
+     }
+    }
+   ],
+   "kind": "details",
+   "language": "uk",
+   "personId": "person_0006",
+   "schema": "familyTree/view@1",
+   "translation": {
+    "missing": [],
+    "pl": {},
+    "stale": []
+   },
+   "treeId": "main",
+   "version": "877716fef897750db4b252b224283881a1ac39b1e0bdf87df2b434be3e0ab77f"
+  },
+  "/v1/family-tree/people/person_0007/details?lang=en": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "en",
+   "personId": "person_0007",
+   "schema": "familyTree/view@1",
+   "translation": {
+    "missing": [],
+    "pl": {},
+    "stale": []
+   },
+   "treeId": "main",
+   "version": "795f05eabb82019a735d417fcc9cc45c9bbfcbfca7efe189752e313bbad39d55"
+  },
+  "/v1/family-tree/people/person_0007/details?lang=pl": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "pl",
+   "personId": "person_0007",
+   "schema": "familyTree/view@1",
+   "treeId": "main",
+   "version": "b6d0e963cbe5ebb5bb6623fed042510c13f5aff2b6ff5cb6993e9a93cd4b986c"
+  },
+  "/v1/family-tree/people/person_0007/details?lang=ru": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "ru",
+   "personId": "person_0007",
+   "schema": "familyTree/view@1",
+   "translation": {
+    "missing": [],
+    "pl": {},
+    "stale": []
+   },
+   "treeId": "main",
+   "version": "1cdd40abeeb5c16058d5d9d7f8ed9de2d44a24ca69e83581637a70a36517d576"
+  },
+  "/v1/family-tree/people/person_0007/details?lang=uk": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "uk",
+   "personId": "person_0007",
+   "schema": "familyTree/view@1",
+   "translation": {
+    "missing": [],
+    "pl": {},
+    "stale": []
+   },
+   "treeId": "main",
+   "version": "4e0f94dac0c6f094a0f28ee34264c189ce4baca5b59443bdce3b733386fd65ab"
+  },
+  "/v1/family-tree/people/person_0008/details?lang=en": {
+   "fields": {
+    "deathDateNote": "około",
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "en",
+   "personId": "person_0008",
+   "schema": "familyTree/view@1",
+   "translation": {
+    "missing": [
+     "deathDateNote"
+    ],
+    "pl": {},
+    "stale": []
+   },
+   "treeId": "main",
+   "version": "a5c3bc2a3ef7754448ff33b1f6ed7b24cfef42bc31ee4067e366620f3b6a59ea"
+  },
+  "/v1/family-tree/people/person_0008/details?lang=pl": {
+   "fields": {
+    "deathDateNote": "około",
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "pl",
+   "personId": "person_0008",
+   "schema": "familyTree/view@1",
+   "treeId": "main",
+   "version": "b034aeec258ae4782999ae0ac168a6f8dc89c2ffc62e43172394fe2535766389"
+  },
+  "/v1/family-tree/people/person_0008/details?lang=ru": {
+   "fields": {
+    "deathDateNote": "около",
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "ru",
+   "personId": "person_0008",
+   "schema": "familyTree/view@1",
+   "translation": {
+    "missing": [],
+    "pl": {
+     "deathDateNote": "około"
+    },
+    "stale": []
+   },
+   "treeId": "main",
+   "version": "515606fd2ac7b9c8f8cbceab23b9b5a1450fb04993c6e79736a5c6eab4ccfeb2"
+  },
+  "/v1/family-tree/people/person_0008/details?lang=uk": {
+   "fields": {
+    "deathDateNote": "około",
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "uk",
+   "personId": "person_0008",
+   "schema": "familyTree/view@1",
+   "translation": {
+    "missing": [
+     "deathDateNote"
+    ],
+    "pl": {},
+    "stale": []
+   },
+   "treeId": "main",
+   "version": "199e06ce1a052a2df048b9825ec44ffa282c3b04cd72d35136727790efcdcab3"
+  },
+  "/v1/family-tree/people/person_0009/details?lang=en": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "en",
+   "personId": "person_0009",
+   "schema": "familyTree/view@1",
+   "translation": {
+    "missing": [],
+    "pl": {},
+    "stale": []
+   },
+   "treeId": "main",
+   "version": "1fe3248f84a84ef14914cf357febebd3fd48b760c1dd8d98719ce2f938675c53"
+  },
+  "/v1/family-tree/people/person_0009/details?lang=pl": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "pl",
+   "personId": "person_0009",
+   "schema": "familyTree/view@1",
+   "treeId": "main",
+   "version": "aa48f0e18baf3a660ce68a6615aa2f1d0ccac0256b70ec467ca30c95ea7d084c"
+  },
+  "/v1/family-tree/people/person_0009/details?lang=ru": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "ru",
+   "personId": "person_0009",
+   "schema": "familyTree/view@1",
+   "translation": {
+    "missing": [],
+    "pl": {},
+    "stale": []
+   },
+   "treeId": "main",
+   "version": "f74a61d0fba848130dcb3514a95524695974127369822806425a12bc5ecc45d7"
+  },
+  "/v1/family-tree/people/person_0009/details?lang=uk": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "uk",
+   "personId": "person_0009",
+   "schema": "familyTree/view@1",
+   "translation": {
+    "missing": [],
+    "pl": {},
+    "stale": []
+   },
+   "treeId": "main",
+   "version": "9d6f5d3d48064efd7e6bfbd9622b95911fefc550c7e3b8e1b2880fe918638e1f"
+  },
+  "/v1/family-tree/people/person_0010/details?lang=en": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "en",
+   "personId": "person_0010",
+   "schema": "familyTree/view@1",
+   "translation": {
+    "missing": [],
+    "pl": {},
+    "stale": []
+   },
+   "treeId": "main",
+   "version": "e77be4fb60bb106c83b83f34a9eb81081f3228468c18b1a56fbeaa6c44b4a796"
+  },
+  "/v1/family-tree/people/person_0010/details?lang=pl": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "pl",
+   "personId": "person_0010",
+   "schema": "familyTree/view@1",
+   "treeId": "main",
+   "version": "3add45914bd2f4f0f4ee1b70f0b81069a27067d865e9db477fdd57d859b1ff1b"
+  },
+  "/v1/family-tree/people/person_0010/details?lang=ru": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "ru",
+   "personId": "person_0010",
+   "schema": "familyTree/view@1",
+   "translation": {
+    "missing": [],
+    "pl": {},
+    "stale": []
+   },
+   "treeId": "main",
+   "version": "3c1f6eca6325c539132c53e87c8429efbb87c60413b473249e3d89635990d8ed"
+  },
+  "/v1/family-tree/people/person_0010/details?lang=uk": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "uk",
+   "personId": "person_0010",
+   "schema": "familyTree/view@1",
+   "translation": {
+    "missing": [],
+    "pl": {},
+    "stale": []
+   },
+   "treeId": "main",
+   "version": "6d8c688f1b0f5854f301f40412234d8a0e52910d17bd7d3b7f71ee7cc0645fc3"
+  },
+  "/v1/family-tree/people/person_0011/details?lang=en": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "en",
+   "personId": "person_0011",
+   "schema": "familyTree/view@1",
+   "translation": {
+    "missing": [],
+    "pl": {},
+    "stale": []
+   },
+   "treeId": "main",
+   "version": "b1506b9e1c647115cdcc603e41192b85e597c42980fe26b8b27dc5c21aa1bb47"
+  },
+  "/v1/family-tree/people/person_0011/details?lang=pl": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "pl",
+   "personId": "person_0011",
+   "schema": "familyTree/view@1",
+   "treeId": "main",
+   "version": "0a7cb724625a90918cd825734389d1daa2fa1235b8372b33ee280f890c2c015e"
+  },
+  "/v1/family-tree/people/person_0011/details?lang=ru": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "ru",
+   "personId": "person_0011",
+   "schema": "familyTree/view@1",
+   "translation": {
+    "missing": [],
+    "pl": {},
+    "stale": []
+   },
+   "treeId": "main",
+   "version": "2f9e091226a9d10562c396f32657d6effa3e7add17909fe7c99afa76804cf78f"
+  },
+  "/v1/family-tree/people/person_0011/details?lang=uk": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "uk",
+   "personId": "person_0011",
+   "schema": "familyTree/view@1",
+   "translation": {
+    "missing": [],
+    "pl": {},
+    "stale": []
+   },
+   "treeId": "main",
+   "version": "a3161032c33b13c76ce566abb7ecb2488614c2ee977ddbfb855117aa6b47628e"
+  },
+  "/v1/family-tree/people/person_0012/details?lang=en": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "en",
+   "personId": "person_0012",
+   "schema": "familyTree/view@1",
+   "translation": {
+    "missing": [],
+    "pl": {},
+    "stale": []
+   },
+   "treeId": "main",
+   "version": "3abcae8b559e27df20b38db41835d443174e204843722d08353ffb86efac5d77"
+  },
+  "/v1/family-tree/people/person_0012/details?lang=pl": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "pl",
+   "personId": "person_0012",
+   "schema": "familyTree/view@1",
+   "treeId": "main",
+   "version": "0d65f1c0e3edc215796ece44d4a9157c3ce7d570852fd6c58a32ee9d34e2e373"
+  },
+  "/v1/family-tree/people/person_0012/details?lang=ru": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "ru",
+   "personId": "person_0012",
+   "schema": "familyTree/view@1",
+   "translation": {
+    "missing": [],
+    "pl": {},
+    "stale": []
+   },
+   "treeId": "main",
+   "version": "9c5a6a8ef3d329f4f882057d7b1535b4693af2973ce1b528dadd09c1714bcf38"
+  },
+  "/v1/family-tree/people/person_0012/details?lang=uk": {
+   "fields": {
+    "deathPlace": {
+     "city": null,
+     "country": null,
+     "region": null
+    },
+    "notes": null,
+    "patronymic": null
+   },
+   "issues": [],
+   "kind": "details",
+   "language": "uk",
+   "personId": "person_0012",
+   "schema": "familyTree/view@1",
+   "translation": {
+    "missing": [],
+    "pl": {},
+    "stale": []
+   },
+   "treeId": "main",
+   "version": "7ef57a3023c778c046c0c880c71d6ab1c988a0cd42feb16f36875091bc6bc6f1"
+  },
+  "/v1/family-tree/people?lang=en": {
+   "kind": "people",
+   "language": "en",
+   "people": {
+    "person_0001": {
+     "birthDate": "2010-05-14",
+     "birthPlace": {
+      "city": "Gdańsk",
+      "country": "Polska",
+      "region": null
+     },
+     "birthYear": 2010,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Sophie",
+     "formerLastNames": [],
+     "isLiving": true,
+     "lastName": "Testowa",
+     "maidenName": null,
+     "translation": {
+      "missing": [
+       "birthPlace"
+      ],
+      "pl": {
+       "firstName": "Zofia"
+      },
+      "stale": []
+     }
+    },
+    "person_0002": {
+     "birthDate": "1980",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 1980,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Jan",
+     "formerLastNames": [],
+     "isLiving": true,
+     "lastName": "Testowy",
+     "maidenName": null,
+     "occupation": "Inżynier testów",
+     "translation": {
+      "missing": [
+       "occupation"
+      ],
+      "pl": {},
+      "stale": []
+     }
+    },
+    "person_0003": {
+     "birthDate": "1982-03-01",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 1982,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Anna",
+     "formerLastNames": [],
+     "isLiving": null,
+     "lastName": "Testowa",
+     "maidenName": "Łódzka",
+     "translation": {
+      "missing": [],
+      "pl": {},
+      "stale": []
+     }
+    },
+    "person_0004": {
+     "birthDate": "2013",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 2013,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Piotr",
+     "formerLastNames": [],
+     "isLiving": true,
+     "lastName": "Testowy",
+     "maidenName": null,
+     "translation": {
+      "missing": [],
+      "pl": {},
+      "stale": []
+     }
+    },
+    "person_0005": {
+     "birthDate": "1950",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 1950,
+     "deathDate": "2015-11-02",
+     "deathYear": 2015,
+     "firstName": "Maria",
+     "formerLastNames": [],
+     "isLiving": false,
+     "lastName": "Łódzka",
+     "maidenName": null,
+     "translation": {
+      "missing": [],
+      "pl": {},
+      "stale": []
+     }
+    },
+    "person_0006": {
+     "birthDate": null,
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": null,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Stanisław",
+     "formerLastNames": [],
+     "isLiving": null,
+     "lastName": "Łódzki",
+     "maidenName": null,
+     "translation": {
+      "missing": [],
+      "pl": {},
+      "stale": []
+     }
+    },
+    "person_0007": {
+     "birthDate": "1955",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 1955,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Ewa",
+     "formerLastNames": [],
+     "isLiving": true,
+     "lastName": "Testowa",
+     "maidenName": null,
+     "translation": {
+      "missing": [],
+      "pl": {},
+      "stale": []
+     }
+    },
+    "person_0008": {
+     "birthDate": "1952",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 1952,
+     "deathDate": "2001",
+     "deathYear": 2001,
+     "firstName": "Adam",
+     "formerLastNames": [],
+     "isLiving": false,
+     "lastName": "Testowy",
+     "maidenName": null,
+     "translation": {
+      "missing": [],
+      "pl": {},
+      "stale": []
+     }
+    },
+    "person_0009": {
+     "birthDate": "1978",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 1978,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Krystyna",
+     "formerLastNames": [],
+     "isLiving": true,
+     "lastName": "Obca",
+     "maidenName": "Łódzka",
+     "translation": {
+      "missing": [],
+      "pl": {},
+      "stale": []
+     }
+    },
+    "person_0010": {
+     "birthDate": "2005",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 2005,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Tomasz",
+     "formerLastNames": [],
+     "isLiving": true,
+     "lastName": "Obcy",
+     "maidenName": null,
+     "translation": {
+      "missing": [],
+      "pl": {},
+      "stale": []
+     }
+    },
+    "person_0011": {
+     "birthDate": "1976",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 1976,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Michał",
+     "formerLastNames": [],
+     "isLiving": true,
+     "lastName": "Obcy",
+     "maidenName": null,
+     "translation": {
+      "missing": [],
+      "pl": {},
+      "stale": []
+     }
+    },
+    "person_0012": {
+     "birthDate": null,
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": null,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": null,
+     "formerLastNames": [],
+     "isLiving": null,
+     "lastName": "Dawny",
+     "maidenName": null,
+     "translation": {
+      "missing": [],
+      "pl": {},
+      "stale": []
+     }
+    }
+   },
+   "schema": "familyTree/view@1",
+   "treeId": "main",
+   "version": "589eda51e580fa7b1185e43095caf5638307bd4dbe4225ce207ab7a2b5936b8f"
+  },
+  "/v1/family-tree/people?lang=pl": {
+   "kind": "people",
+   "language": "pl",
+   "people": {
+    "person_0001": {
+     "birthDate": "2010-05-14",
+     "birthPlace": {
+      "city": "Gdańsk",
+      "country": "Polska",
+      "region": null
+     },
+     "birthYear": 2010,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Zofia",
+     "formerLastNames": [],
+     "isLiving": true,
+     "lastName": "Testowa",
+     "maidenName": null
+    },
+    "person_0002": {
+     "birthDate": "1980",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 1980,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Jan",
+     "formerLastNames": [],
+     "isLiving": true,
+     "lastName": "Testowy",
+     "maidenName": null,
+     "occupation": "Inżynier testów"
+    },
+    "person_0003": {
+     "birthDate": "1982-03-01",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 1982,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Anna",
+     "formerLastNames": [],
+     "isLiving": null,
+     "lastName": "Testowa",
+     "maidenName": "Łódzka"
+    },
+    "person_0004": {
+     "birthDate": "2013",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 2013,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Piotr",
+     "formerLastNames": [],
+     "isLiving": true,
+     "lastName": "Testowy",
+     "maidenName": null
+    },
+    "person_0005": {
+     "birthDate": "1950",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 1950,
+     "deathDate": "2015-11-02",
+     "deathYear": 2015,
+     "firstName": "Maria",
+     "formerLastNames": [],
+     "isLiving": false,
+     "lastName": "Łódzka",
+     "maidenName": null
+    },
+    "person_0006": {
+     "birthDate": null,
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": null,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Stanisław",
+     "formerLastNames": [],
+     "isLiving": null,
+     "lastName": "Łódzki",
+     "maidenName": null
+    },
+    "person_0007": {
+     "birthDate": "1955",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 1955,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Ewa",
+     "formerLastNames": [],
+     "isLiving": true,
+     "lastName": "Testowa",
+     "maidenName": null
+    },
+    "person_0008": {
+     "birthDate": "1952",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 1952,
+     "deathDate": "2001",
+     "deathYear": 2001,
+     "firstName": "Adam",
+     "formerLastNames": [],
+     "isLiving": false,
+     "lastName": "Testowy",
+     "maidenName": null
+    },
+    "person_0009": {
+     "birthDate": "1978",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 1978,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Krystyna",
+     "formerLastNames": [],
+     "isLiving": true,
+     "lastName": "Obca",
+     "maidenName": "Łódzka"
+    },
+    "person_0010": {
+     "birthDate": "2005",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 2005,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Tomasz",
+     "formerLastNames": [],
+     "isLiving": true,
+     "lastName": "Obcy",
+     "maidenName": null
+    },
+    "person_0011": {
+     "birthDate": "1976",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 1976,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Michał",
+     "formerLastNames": [],
+     "isLiving": true,
+     "lastName": "Obcy",
+     "maidenName": null
+    },
+    "person_0012": {
+     "birthDate": null,
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": null,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": null,
+     "formerLastNames": [],
+     "isLiving": null,
+     "lastName": "Dawny",
+     "maidenName": null
+    }
+   },
+   "schema": "familyTree/view@1",
+   "treeId": "main",
+   "version": "19b27dc26dcf93c99c6e56b5fab9b68efcfdf0c8f8af2bd904ed906b709b6f3e"
+  },
+  "/v1/family-tree/people?lang=ru": {
+   "kind": "people",
+   "language": "ru",
+   "people": {
+    "person_0001": {
+     "birthDate": "2010-05-14",
+     "birthPlace": {
+      "city": "Гданьск",
+      "country": "Польша",
+      "region": null
+     },
+     "birthYear": 2010,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Софья",
+     "formerLastNames": [],
+     "isLiving": true,
+     "lastName": "Testowa",
+     "maidenName": null,
+     "translation": {
+      "missing": [],
+      "pl": {
+       "birthPlace": {
+        "city": "Gdańsk",
+        "country": "Polska",
+        "region": null
+       },
+       "firstName": "Zofia"
+      },
+      "stale": []
+     }
+    },
+    "person_0002": {
+     "birthDate": "1980",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 1980,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Jan",
+     "formerLastNames": [],
+     "isLiving": true,
+     "lastName": "Testowy",
+     "maidenName": null,
+     "occupation": "Inżynier testów",
+     "translation": {
+      "missing": [],
+      "pl": {},
+      "stale": [
+       "occupation"
+      ]
+     }
+    },
+    "person_0003": {
+     "birthDate": "1982-03-01",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 1982,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Anna",
+     "formerLastNames": [],
+     "isLiving": null,
+     "lastName": "Testowa",
+     "maidenName": "Лодзкая",
+     "translation": {
+      "missing": [],
+      "pl": {
+       "maidenName": "Łódzka"
+      },
+      "stale": []
+     }
+    },
+    "person_0004": {
+     "birthDate": "2013",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 2013,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Piotr",
+     "formerLastNames": [],
+     "isLiving": true,
+     "lastName": "Testowy",
+     "maidenName": null,
+     "translation": {
+      "missing": [],
+      "pl": {},
+      "stale": []
+     }
+    },
+    "person_0005": {
+     "birthDate": "1950",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 1950,
+     "deathDate": "2015-11-02",
+     "deathYear": 2015,
+     "firstName": "Maria",
+     "formerLastNames": [],
+     "isLiving": false,
+     "lastName": "Łódzka",
+     "maidenName": null,
+     "translation": {
+      "missing": [],
+      "pl": {},
+      "stale": []
+     }
+    },
+    "person_0006": {
+     "birthDate": null,
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": null,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Stanisław",
+     "formerLastNames": [],
+     "isLiving": null,
+     "lastName": "Łódzki",
+     "maidenName": null,
+     "translation": {
+      "missing": [],
+      "pl": {},
+      "stale": []
+     }
+    },
+    "person_0007": {
+     "birthDate": "1955",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 1955,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Ewa",
+     "formerLastNames": [],
+     "isLiving": true,
+     "lastName": "Testowa",
+     "maidenName": null,
+     "translation": {
+      "missing": [],
+      "pl": {},
+      "stale": []
+     }
+    },
+    "person_0008": {
+     "birthDate": "1952",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 1952,
+     "deathDate": "2001",
+     "deathYear": 2001,
+     "firstName": "Adam",
+     "formerLastNames": [],
+     "isLiving": false,
+     "lastName": "Testowy",
+     "maidenName": null,
+     "translation": {
+      "missing": [],
+      "pl": {},
+      "stale": []
+     }
+    },
+    "person_0009": {
+     "birthDate": "1978",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 1978,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Krystyna",
+     "formerLastNames": [],
+     "isLiving": true,
+     "lastName": "Obca",
+     "maidenName": "Łódzka",
+     "translation": {
+      "missing": [],
+      "pl": {},
+      "stale": []
+     }
+    },
+    "person_0010": {
+     "birthDate": "2005",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 2005,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Tomasz",
+     "formerLastNames": [],
+     "isLiving": true,
+     "lastName": "Obcy",
+     "maidenName": null,
+     "translation": {
+      "missing": [],
+      "pl": {},
+      "stale": []
+     }
+    },
+    "person_0011": {
+     "birthDate": "1976",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 1976,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Michał",
+     "formerLastNames": [],
+     "isLiving": true,
+     "lastName": "Obcy",
+     "maidenName": null,
+     "translation": {
+      "missing": [],
+      "pl": {},
+      "stale": []
+     }
+    },
+    "person_0012": {
+     "birthDate": null,
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": null,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": null,
+     "formerLastNames": [],
+     "isLiving": null,
+     "lastName": "Dawny",
+     "maidenName": null,
+     "translation": {
+      "missing": [],
+      "pl": {},
+      "stale": []
+     }
+    }
+   },
+   "schema": "familyTree/view@1",
+   "treeId": "main",
+   "version": "2573257c74bfbc16aeb1110bd86a9bf942c53a913bbce6ddd71b421dff7334d1"
+  },
+  "/v1/family-tree/people?lang=uk": {
+   "kind": "people",
+   "language": "uk",
+   "people": {
+    "person_0001": {
+     "birthDate": "2010-05-14",
+     "birthPlace": {
+      "city": "Gdańsk",
+      "country": "Polska",
+      "region": null
+     },
+     "birthYear": 2010,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Софія",
+     "formerLastNames": [],
+     "isLiving": true,
+     "lastName": "Testowa",
+     "maidenName": null,
+     "translation": {
+      "missing": [
+       "birthPlace"
+      ],
+      "pl": {
+       "firstName": "Zofia"
+      },
+      "stale": []
+     }
+    },
+    "person_0002": {
+     "birthDate": "1980",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 1980,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Jan",
+     "formerLastNames": [],
+     "isLiving": true,
+     "lastName": "Testowy",
+     "maidenName": null,
+     "occupation": "Inżynier testów",
+     "translation": {
+      "missing": [
+       "occupation"
+      ],
+      "pl": {},
+      "stale": []
+     }
+    },
+    "person_0003": {
+     "birthDate": "1982-03-01",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 1982,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Anna",
+     "formerLastNames": [],
+     "isLiving": null,
+     "lastName": "Testowa",
+     "maidenName": "Łódzka",
+     "translation": {
+      "missing": [],
+      "pl": {},
+      "stale": []
+     }
+    },
+    "person_0004": {
+     "birthDate": "2013",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 2013,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Piotr",
+     "formerLastNames": [],
+     "isLiving": true,
+     "lastName": "Testowy",
+     "maidenName": null,
+     "translation": {
+      "missing": [],
+      "pl": {},
+      "stale": []
+     }
+    },
+    "person_0005": {
+     "birthDate": "1950",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 1950,
+     "deathDate": "2015-11-02",
+     "deathYear": 2015,
+     "firstName": "Maria",
+     "formerLastNames": [],
+     "isLiving": false,
+     "lastName": "Łódzka",
+     "maidenName": null,
+     "translation": {
+      "missing": [],
+      "pl": {},
+      "stale": []
+     }
+    },
+    "person_0006": {
+     "birthDate": null,
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": null,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Stanisław",
+     "formerLastNames": [],
+     "isLiving": null,
+     "lastName": "Łódzki",
+     "maidenName": null,
+     "translation": {
+      "missing": [],
+      "pl": {},
+      "stale": []
+     }
+    },
+    "person_0007": {
+     "birthDate": "1955",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 1955,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Ewa",
+     "formerLastNames": [],
+     "isLiving": true,
+     "lastName": "Testowa",
+     "maidenName": null,
+     "translation": {
+      "missing": [],
+      "pl": {},
+      "stale": []
+     }
+    },
+    "person_0008": {
+     "birthDate": "1952",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 1952,
+     "deathDate": "2001",
+     "deathYear": 2001,
+     "firstName": "Adam",
+     "formerLastNames": [],
+     "isLiving": false,
+     "lastName": "Testowy",
+     "maidenName": null,
+     "translation": {
+      "missing": [],
+      "pl": {},
+      "stale": []
+     }
+    },
+    "person_0009": {
+     "birthDate": "1978",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 1978,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Krystyna",
+     "formerLastNames": [],
+     "isLiving": true,
+     "lastName": "Obca",
+     "maidenName": "Łódzka",
+     "translation": {
+      "missing": [],
+      "pl": {},
+      "stale": []
+     }
+    },
+    "person_0010": {
+     "birthDate": "2005",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 2005,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Tomasz",
+     "formerLastNames": [],
+     "isLiving": true,
+     "lastName": "Obcy",
+     "maidenName": null,
+     "translation": {
+      "missing": [],
+      "pl": {},
+      "stale": []
+     }
+    },
+    "person_0011": {
+     "birthDate": "1976",
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": 1976,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": "Michał",
+     "formerLastNames": [],
+     "isLiving": true,
+     "lastName": "Obcy",
+     "maidenName": null,
+     "translation": {
+      "missing": [],
+      "pl": {},
+      "stale": []
+     }
+    },
+    "person_0012": {
+     "birthDate": null,
+     "birthPlace": {
+      "city": null,
+      "country": null,
+      "region": null
+     },
+     "birthYear": null,
+     "deathDate": null,
+     "deathYear": null,
+     "firstName": null,
+     "formerLastNames": [],
+     "isLiving": null,
+     "lastName": "Dawny",
+     "maidenName": null,
+     "translation": {
+      "missing": [],
+      "pl": {},
+      "stale": []
+     }
+    }
+   },
+   "schema": "familyTree/view@1",
+   "treeId": "main",
+   "version": "eba23737d8e2aa8e29fc8cecdb0c91d518c9dccd1b79e432a7fd0c8fb4aafb35"
+  },
+  "/v1/family-tree/tree": {
+   "kind": "tree",
+   "languages": [
+    "pl",
+    "ru",
+    "en",
+    "uk"
+   ],
+   "people": {
+    "person_0001": {
+     "Daddy": "person_0002",
+     "Mommy": "person_0003",
+     "hasPortrait": true,
+     "siblings": []
+    },
+    "person_0002": {
+     "Daddy": "person_0008",
+     "Mommy": "person_0007",
+     "hasPortrait": false,
+     "siblings": []
+    },
+    "person_0003": {
+     "Daddy": "person_0006",
+     "Mommy": "person_0005",
+     "hasPortrait": false,
+     "siblings": [
+      "person_0009"
+     ]
+    },
+    "person_0004": {
+     "Daddy": "person_0002",
+     "Mommy": "person_0003",
+     "hasPortrait": false,
+     "siblings": []
+    },
+    "person_0005": {
+     "Daddy": null,
+     "Mommy": null,
+     "hasPortrait": false,
+     "siblings": []
+    },
+    "person_0006": {
+     "Daddy": null,
+     "Mommy": null,
+     "hasPortrait": false,
+     "siblings": []
+    },
+    "person_0007": {
+     "Daddy": null,
+     "Mommy": null,
+     "hasPortrait": false,
+     "siblings": []
+    },
+    "person_0008": {
+     "Daddy": null,
+     "Mommy": null,
+     "hasPortrait": false,
+     "siblings": []
+    },
+    "person_0009": {
+     "Daddy": "person_0006",
+     "Mommy": "person_0005",
+     "hasPortrait": false,
+     "siblings": [
+      "person_0003"
+     ]
+    },
+    "person_0010": {
+     "Daddy": "person_0011",
+     "Mommy": "person_0009",
+     "hasPortrait": false,
+     "siblings": []
+    },
+    "person_0011": {
+     "Daddy": null,
+     "Mommy": null,
+     "hasPortrait": false,
+     "siblings": []
+    },
+    "person_0012": {
+     "Daddy": null,
+     "Mommy": null,
+     "hasPortrait": false,
+     "siblings": []
+    }
+   },
+   "personOrder": [
+    "person_0001",
+    "person_0002",
+    "person_0003",
+    "person_0004",
+    "person_0005",
+    "person_0006",
+    "person_0007",
+    "person_0008",
+    "person_0009",
+    "person_0010",
+    "person_0011",
+    "person_0012"
+   ],
+   "relationships": [
+    {
+     "endYear": null,
+     "id": "relation_0001",
+     "personIds": [
+      "person_0003",
+      "person_0002"
+     ],
+     "previousRelationshipId": null,
+     "startYear": null,
+     "status": "trwa",
+     "type": "małżeństwo"
+    },
+    {
+     "endYear": null,
+     "id": "relation_0002",
+     "personIds": [
+      "person_0009",
+      "person_0011"
+     ],
+     "previousRelationshipId": null,
+     "startYear": null,
+     "status": "trwa",
+     "type": "małżeństwo"
+    },
+    {
+     "endYear": null,
+     "id": "relation_0003",
+     "personIds": [
+      "person_0003",
+      "person_0012"
+     ],
+     "previousRelationshipId": null,
+     "startYear": null,
+     "status": "rozwiedzeni",
+     "type": "małżeństwo"
+    },
+    {
+     "endYear": null,
+     "id": "relation_0004",
+     "personIds": [
+      "person_0005",
+      "person_0006"
+     ],
+     "previousRelationshipId": null,
+     "startYear": null,
+     "status": "trwa",
+     "type": "małżeństwo"
+    },
+    {
+     "endYear": null,
+     "id": "relation_0005",
+     "personIds": [
+      "person_0007",
+      "person_0008"
+     ],
+     "previousRelationshipId": null,
+     "startYear": null,
+     "status": "zakończone",
+     "type": "małżeństwo"
+    }
+   ],
+   "rootPersonId": "person_0001",
+   "schema": "familyTree/view@1",
+   "sourceVersion": "1.2",
+   "treeId": "main",
+   "version": "6d1b60f369a2846fbe7462a6e5208cced880d9408aac49c29492e41539f35c27"
+  }
+ }
+}

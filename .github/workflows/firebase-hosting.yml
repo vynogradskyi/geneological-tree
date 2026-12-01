@@ -26,6 +26,7 @@ jobs:
           node tests/check_viewer.cjs
           python3 tests/test_family_store.py
           python3 tests/test_firestore_model.py
+          python3 tests/test_view_model.py
           python3 tests/test_hosted_build.py
       - name: Editor and browser regression tests (synthetic data only)
         run: |

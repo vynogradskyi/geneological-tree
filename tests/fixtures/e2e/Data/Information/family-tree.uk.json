@@ -417,6 +417,11 @@
         "firstName": "Zofia"
       }
     },
-    "issues": {}
+    "issues": {
+      "issue_0001": {
+        "source": "Syntetyczne pytanie testowe: data urodzenia?",
+        "value": "Синтетичне тестове питання: дата народження?"
+      }
+    }
   }
 }
