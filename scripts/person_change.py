@@ -32,6 +32,7 @@ PHOTO_UNSUPPORTED = ('Zmiana zdjęć jest na razie wyłączona: zdjęcia trafią
 
 
 def changed_fields(person, original):
+    """Keys of the edited person whose value differs; an absent key equals null (the API audit does the same)."""
     return [key for key in person if person.get(key) != original.get(key)]
 
 

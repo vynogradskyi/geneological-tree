@@ -203,11 +203,12 @@ def atomic_write(files):
 
 
 class LocalWritesLocked(RuntimeError):
-    """Data/ is no longer the source of truth (STORY-011): Firestore is, until writes go through the API (STORY-024)."""
+    """Data/ is no longer the source of truth (STORY-011): Firestore is; the editor saves only through the API (STORY-024)."""
 
 
-LOCK_MESSAGE = ('Edycja zablokowana: źródłem danych jest teraz Firestore. Zapis zmian zostanie przywrócony '
-                'przez API (STORY-024); pliki w Data/ nie zostały zmienione.')
+LOCK_MESSAGE = ('Edycja zablokowana: źródłem danych jest teraz baza Firestore. Zmiany zapisuje się przez API po '
+                'zalogowaniu kontem Google (wymaga Data/Project/platform-web.json i włączonego zapisu); pliki w Data/ '
+                'nie zostały zmienione.')
 
 
 def source_of_truth_path(root):

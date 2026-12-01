@@ -5821,6 +5821,87 @@
         "ok": false,
         "error": "translation_invalid"
       }
+    },
+    {
+      "name": "pl-absent-fields-sent-as-null",
+      "testCase": "TC-STORY-024-01",
+      "request": {
+        "person": {
+          "id": "person_0001",
+          "firstName": "Zofia",
+          "lastName": "Testowa",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 2010,
+          "deathYear": null,
+          "birthDate": "2010-05-14",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": "Gdańsk",
+            "country": "Polska",
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0003",
+          "Daddy": "person_0002",
+          "siblings": [],
+          "photo": "photos/person_0001.png",
+          "notes": "Syntetyczna notatka.",
+          "occupation": null,
+          "deathDateNote": null
+        },
+        "basePerson": {
+          "id": "person_0001",
+          "firstName": "Zofia",
+          "lastName": "Testowa",
+          "patronymic": null,
+          "maidenName": null,
+          "formerLastNames": [],
+          "birthYear": 2010,
+          "deathYear": null,
+          "birthDate": "2010-05-14",
+          "deathDate": null,
+          "isLiving": true,
+          "birthPlace": {
+            "city": "Gdańsk",
+            "country": "Polska",
+            "region": null
+          },
+          "deathPlace": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "Mommy": "person_0003",
+          "Daddy": "person_0002",
+          "siblings": [],
+          "photo": "photos/person_0001.png",
+          "notes": "Notatka testowa <img src=x onerror=\"window.__xss=1\"> pozostaje zwykłym tekstem."
+        },
+        "baseMarriages": [],
+        "marriages": [],
+        "photo": null,
+        "removePhoto": false,
+        "translation": null,
+        "baseTranslation": null
+      },
+      "expect": {
+        "ok": true,
+        "changed": {
+          "apps/familyTree/trees/main/cards/pl": "1cece44c4976aacc2bfdbf619c36e9fcd7d3968036b6d18df518f88b13d18e18",
+          "apps/familyTree/trees/main/details/person_0001_pl": "f360f4a6ec722b5ae4575372b012f70804eb53425cf4e2b1234d2023d80a7f4a"
+        },
+        "changedFields": [
+          "notes"
+        ],
+        "translatedFields": []
+      }
     }
   ]
 }

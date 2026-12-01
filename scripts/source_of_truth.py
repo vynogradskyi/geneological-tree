@@ -1,7 +1,8 @@
 """Source-of-truth flag of the local records (STORY-011). Never switched automatically.
 
 After a verified Firestore migration the owner records the switch; from then on the local editor and
-family_store.save_information refuse to write Data/Information until writes go through the API (STORY-024).
+family_store.save_information refuse to write Data/Information; the editor saves through the platform API after a Google
+sign-in (STORY-024), or Data/ is edited through import_firestore_bundle.py --checkout.
 
     python3 scripts/source_of_truth.py --status
     python3 scripts/source_of_truth.py --switch --project vynogradskyi-platform --report <verify report>
@@ -78,8 +79,8 @@ def main(argv=None):
         if not args.project or not args.report:
             parser.error('--switch требует --project и --report.')
         flag = switch(args.root, args.project, args.report)
-        print(f"Источник истины: Firestore ({flag['project']}, {flag['path']}). Локальный редактор не сохраняет "
-              f'правки до STORY-024. Флаг: {path}')
+        print(f"Источник истины: Firestore ({flag['project']}, {flag['path']}). Редактор сохраняет "
+              f'правки только через API после входа (Data/Project/platform-web.json, FAMILY_TREE_WRITE_ENABLED). Флаг: {path}')
         return 0
     lock = family_store.local_writes_lock(args.root)
     checkout = family_store.firestore_checkout(args.root) if family_store.firestore_is_source(args.root) else None
@@ -91,7 +92,8 @@ def main(argv=None):
         print('Источник истины: Data/ (локальные файлы). Редактор сохраняет правки.')
     else:
         print(f"Источник истины: {lock.get('source')} ({lock.get('project')}, {lock.get('path')}), с {lock.get('switchedAt')}. "
-              f'Редактор только читает. Флаг: {path} (удаление флага вернёт запись в Data/).')
+              f'Data/ только для чтения; редактор сохраняет через API после входа (без конфига или при выключенной записи — только чтение). '
+              f'Флаг: {path} (удаление флага вернёт запись в Data/).')
     return 0
 
 

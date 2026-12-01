@@ -164,6 +164,10 @@ CASE_LIST = [
     ('refuse-unknown-language-before-conflict', 'TC-STORY-024-06',
         change(translate('person_0002', 'de', {'notes': 'Notiz.'}),
                lambda r: r.update(baseTranslation={'source': {'notes': None}, 'values': {'notes': 'Alt.'}}))),
+    # The editor form sends every optional field; keys absent in the base that arrive as null are no change for the
+    # audit (changedFields lists only notes), although the stored document gains the null keys.
+    ('pl-absent-fields-sent-as-null', 'TC-STORY-024-01',
+        edit('person_0001', notes='Syntetyczna notatka.', occupation=None, deathDateNote=None)),
 ]
 
 
