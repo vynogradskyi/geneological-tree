@@ -178,7 +178,7 @@ class EditorHandler(SimpleHTTPRequestHandler):
             if not overlay['issues']:
                 overlay['issues'] = local.get(lang, {}).get('issues', {})
         try:
-            payload = build_payload(self.root, data, translations=translations, missing_photos=True)
+            payload = build_payload(self.root, data, translations=translations, missing_photos=True, layout=False)
         except (AssertionError, KeyError, TypeError, ValueError, OSError):
             raise PlatformError(503, platform_proxy.UNAVAILABLE, 'source_invalid') from None
         payload['source'] = {'kind': 'firestore', 'project': config['projectId'], 'documentsVersion': version}

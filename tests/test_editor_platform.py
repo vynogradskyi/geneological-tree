@@ -145,7 +145,7 @@ class EditorPlatformTest(unittest.TestCase):
         state = answer['state']
         self.assertEqual(state['source']['kind'], 'firestore')
         self.assertEqual(state['source']['documentsVersion'], model.documents_version(self.platform.documents))
-        self.assertEqual(len(state['nodes']), len(family_store.load_data(self.root)['people']))
+        self.assertEqual(len(state['data']['people']), len(family_store.load_data(self.root)['people']))
         self.assertTrue(state['thumbnails'], 'Portraits come from the local Data/Photos')
         forwarded = [r for r in self.platform.requests if r[2].get('Authorization') == EDITOR]
         self.assertTrue(forwarded and all('Origin' not in r[2] for r in self.platform.requests),
@@ -157,6 +157,15 @@ class EditorPlatformTest(unittest.TestCase):
         self.assertEqual(self.platform.requests[-1][2]['Authorization'], VIEWER, 'The API itself refuses the viewer')
         self.assertEqual(self.puts(), [])
         self.assert_data_unchanged()
+
+    def test_source_state_skips_the_server_layout(self):
+        from unittest.mock import patch
+        import build_html
+        with patch.object(build_html, 'create_layout', side_effect=AssertionError('layout in the Firestore state')) as layout:
+            status, answer = self.call('/api/platform/source')
+        self.assertEqual(status, 200, answer)
+        self.assertEqual(layout.call_count, 0, 'The browser computes the layout; the server does not (≈8 s for 133 people)')
+        self.assertNotIn('nodes', answer['state'])
 
     def test_save_goes_to_firestore_and_not_to_data(self):  # TC-STORY-024-01
         request = self.request()

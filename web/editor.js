@@ -39,14 +39,20 @@ window.GenealogyEditor = (() => {
       box.id='platform-account';note.id='platform-note';note.className='edit-locked';who.id='platform-email';who.dataset.i18nIgnore='';
       const button=(id,label,onclick)=>{const b=document.createElement('button');b.type='button';b.id=id;b.textContent=label;b.onclick=onclick;box.append(b);return b;};
       const fail=error=>{note.textContent=error;note.hidden=false;I.dom(note);api.message(error);};
-      const signIn=button('platform-sign-in','Zaloguj się przez Google',async()=>{signIn.disabled=true;try{await storage.signIn();}catch(e){fail(t('Logowanie nie powiodło się. Spróbuj ponownie.'));}finally{signIn.disabled=false;}});
+      let loading=false;  // the records of the signed-in account are being loaded: no second sign-in meanwhile
+      const signIn=button('platform-sign-in','Zaloguj się przez Google',async()=>{signIn.disabled=true;try{await storage.signIn();}catch(e){fail(t('Logowanie nie powiodło się. Spróbuj ponownie.'));}finally{signIn.disabled=loading;}});
       const signOut=button('platform-sign-out','Wyloguj',async()=>{if(editing&&dirty){api.message('Masz niezapisane zmiany. Użyj „Zapisz” albo „Anuluj”.');return;}await storage.signOut();location.reload();});
       const local=button('platform-localhost','Otwórz na localhost',()=>{location.href=storage.platform.loginUrl;});
       status.append(who,box,note);
       note.hidden=!storage.platform.error;note.textContent=storage.platform.error||'';
       if(storage.onAccount){
         storage.onAccount(event=>{
-          if(event.state){api.replace(event.state);if(!editing)api.message('Wczytano dane z bazy Firestore. Zmiany zapisują się przez API platformy.');}
+          loading=!!event.loading;signIn.disabled=loading;
+          if(loading){refresh();mode.textContent=t('Wczytywanie danych z bazy Firestore…');return;}
+          if(event.state){
+            try{api.replace(event.state);if(!editing)api.message('Wczytano dane z bazy Firestore. Zmiany zapisują się przez API platformy.');}
+            catch(error){storage.account=null;storage.editLocked={message:error.message};event={...event,error:error.message};}
+          }
           // A refusal that already is the lock message (status line) is only announced, not repeated in the note.
           if(event.error&&storage.editLocked?.message===event.error){note.hidden=true;api.message(event.error);}
           else if(event.error)fail(event.error);else{note.hidden=true;}
@@ -57,7 +63,7 @@ window.GenealogyEditor = (() => {
       return {refresh(){
         const configured=!!storage.onAccount;
         signIn.hidden=!configured||!storage.localhost||!!storage.signedIn;signOut.hidden=!storage.signedIn;local.hidden=!configured||storage.localhost;
-        who.textContent=storage.account?.email||'';who.hidden=!storage.account;
+        who.textContent=storage.signedIn?storage.email||'':'';who.hidden=!storage.signedIn;
       }};
     }
     function stop(){if(editing){dialog.classList.toggle('sheet-expanded',wasExpanded);const expand=document.getElementById('toggle-person-size');expand.disabled=false;expand.setAttribute('aria-expanded',String(wasExpanded));expand.textContent=t(wasExpanded?'Zwiń':'Rozwiń');}editing=false;dirty=false;refresh();}

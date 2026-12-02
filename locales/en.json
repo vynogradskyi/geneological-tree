@@ -226,5 +226,7 @@
   "To konto Google nie ma prawa edycji drzewa. Nie wczytano danych z bazy.": "This Google account may not edit the tree. The data was not loaded from the database.",
   "Zapis przez API jest wyłączony na serwerze platformy. Nie wczytano danych z bazy.": "Writing through the API is disabled on the platform server. The data was not loaded from the database.",
   "Brak połączenia z API platformy. Nie wczytano danych z bazy; spróbuj ponownie.": "No connection to the platform API. The data was not loaded from the database; try again.",
-  "Baza jest chwilowo niedostępna. Nie wczytano danych; spróbuj ponownie.": "The database is temporarily unavailable. The data was not loaded; try again."
+  "Baza jest chwilowo niedostępna. Nie wczytano danych; spróbuj ponownie.": "The database is temporarily unavailable. The data was not loaded; try again.",
+  "Wczytywanie danych z bazy Firestore…": "Loading data from the Firestore database…",
+  "Nie udało się ułożyć drzewa z danych bazy: {value}": "Could not lay out the tree from the database data: {value}"
 }

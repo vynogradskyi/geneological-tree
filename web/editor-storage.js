@@ -28,7 +28,7 @@ window.GenealogyStorage = (() => {
   /* Google sign-in through the Firebase Web app of the platform; only on localhost (Firebase authorized domain).
      The ID token goes to the local server, which forwards it to the platform API: the API alone checks the rights. */
   function firestoreSession(storage,platform,token){
-    let auth=null,sdk=null,listener=()=>{};
+    let auth=null,sdk=null,listener=()=>{},attempt=0,loaded=null,pending=null;  // uid whose records are shown / loading
     const localhost=location.hostname==='localhost';
     async function load(){
       if(auth)return auth;
@@ -38,19 +38,31 @@ window.GenealogyStorage = (() => {
       return auth;
     }
     async function source(user){
-      const response=await fetch('api/platform/source',{cache:'no-store',headers:{'X-Editor-Token':token,Authorization:'Bearer '+await user.getIdToken()}});
-      const result=await response.json();
+      let response,result;
+      try{  // the local editor server is gone or answered no JSON: a translated message, not «Failed to fetch»
+        response=await fetch('api/platform/source',{cache:'no-store',headers:{'X-Editor-Token':token,Authorization:'Bearer '+await user.getIdToken()}});
+        result=await response.json();
+      }catch{throw Error(platform.loadNetwork);}
       if(!response.ok)throw Error(result.error||'Nie udało się wczytać danych z bazy.');
       return result.state;
     }
+    /* One load per signed-in account: a repeated auth event of the same user does not fetch and redraw again, and the
+       answer of an older attempt (sign-out or another account meanwhile) is dropped. */
     async function changed(user){
-      storage.signedIn=!!user;
-      if(!user){storage.account=null;storage.editLocked={message:platform.signIn};listener({signedIn:false});return;}
+      storage.signedIn=!!user;storage.email=user?.email||'';
+      if(user&&(pending===user.uid||loaded===user.uid&&storage.account))return;
+      const current=++attempt;
+      if(!user){loaded=pending=null;storage.account=null;storage.editLocked={message:platform.signIn};listener({signedIn:false});return;}
+      pending=user.uid;listener({signedIn:true,loading:true});
       try{
         const state=await source(user);
-        storage.state=state;storage.editLocked=null;storage.account={email:user.email||'',token:()=>user.getIdToken()};
+        if(current!==attempt)return;
+        pending=null;loaded=user.uid;storage.state=state;storage.editLocked=null;storage.account={email:user.email||'',token:()=>user.getIdToken()};
         listener({signedIn:true,state});
-      }catch(error){storage.account=null;storage.editLocked={message:error.message};listener({signedIn:true,error:error.message});}
+      }catch(error){
+        if(current!==attempt)return;
+        pending=null;storage.account=null;storage.editLocked={message:error.message};listener({signedIn:true,error:error.message});
+      }
     }
     return {
       localhost,

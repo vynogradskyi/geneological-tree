@@ -140,3 +140,66 @@ def project_documents(root):
     """The Firestore documents of a synthetic project, as family:sync would write them."""
     data = family_store.load_data(root)
     return model.to_documents(data, family_store.load_translations(root, data), family_store.load_review(root))
+
+
+def synthetic_family(root, depth=4, aunts=2, cousins=2):
+    """A synthetic project in root/Data shaped like a real family tree, by default 151 people.
+
+    The root person's ancestors up to `depth` generations; every ancestor couple also has `aunts` more children,
+    each married and with `cousins` children of their own. Names and dates are placeholders.
+    Returns the number of people."""
+    import shutil
+    fixture = family_store.load_data(ROOT / 'tests/fixtures/e2e')
+    template, relation_template = fixture['people'][0], fixture['relationships'][0]
+    people, relationships = [], []
+
+    def person(year, mother=None, father=None):
+        item = copy.deepcopy(template)
+        number = len(people) + 1
+        for key in item:
+            if key not in ('id', 'birthPlace', 'deathPlace', 'formerLastNames', 'siblings'):
+                item[key] = None
+        item.update(id=f'person_{number:04d}', firstName=f'Osoba {number}', lastName='Syntetyczna', formerLastNames=[],
+                    siblings=[], birthYear=year, birthDate=str(year), Mommy=mother, Daddy=father,
+                    birthPlace={'city': None, 'country': None, 'region': None},
+                    deathPlace={'city': None, 'country': None, 'region': None})
+        people.append(item)
+        return item
+
+    def marry(a, b):
+        relation = copy.deepcopy(relation_template)
+        relation.update(id=f'relation_{len(relationships) + 1:04d}', personIds=[a, b], status=None, startYear=None,
+                        endYear=None, previousRelationshipId=None)
+        relationships.append(relation)
+
+    root_person = person(2010)
+
+    def ancestors(child, level):
+        if level == depth:
+            return
+        year = child['birthYear'] - 28
+        mother, father = person(year + 2), person(year)
+        child['Mommy'], child['Daddy'] = mother['id'], father['id']
+        marry(father['id'], mother['id'])
+        for extra in range(aunts):
+            aunt = person(child['birthYear'] + 3 + extra, mother['id'], father['id'])
+            spouse = person(child['birthYear'] + 2 + extra)
+            marry(aunt['id'], spouse['id'])
+            for _ in range(cousins):
+                person(child['birthYear'] + 30, aunt['id'], spouse['id'])
+        ancestors(mother, level + 1)
+        ancestors(father, level + 1)
+
+    ancestors(root_person, 0)
+    data = copy.deepcopy(fixture)
+    data.update(rootPersonId=root_person['id'], people=people, relationships=relationships)
+    information = root / family_store.INFORMATION
+    information.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(family_store.schema_path(ROOT), family_store.schema_path(root))
+    family_store.information_path(root).write_text(family_store.dumps(data))
+    review = family_store.load_review(ROOT / 'tests/fixtures/e2e')
+    review['issues'] = []
+    family_store.review_path(root).parent.mkdir(parents=True, exist_ok=True)
+    family_store.review_path(root).write_text(family_store.dumps(review))
+    (root / family_store.PHOTOS).mkdir(parents=True, exist_ok=True)
+    return len(people)

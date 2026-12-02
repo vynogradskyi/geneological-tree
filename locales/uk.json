@@ -226,5 +226,7 @@
   "To konto Google nie ma prawa edycji drzewa. Nie wczytano danych z bazy.": "Цей обліковий запис Google не має права редагувати дерево. Дані з бази не завантажено.",
   "Zapis przez API jest wyłączony na serwerze platformy. Nie wczytano danych z bazy.": "Запис через API вимкнено на сервері платформи. Дані з бази не завантажено.",
   "Brak połączenia z API platformy. Nie wczytano danych z bazy; spróbuj ponownie.": "Немає з’єднання з API платформи. Дані з бази не завантажено; спробуйте ще раз.",
-  "Baza jest chwilowo niedostępna. Nie wczytano danych; spróbuj ponownie.": "База тимчасово недоступна. Дані не завантажено; спробуйте ще раз."
+  "Baza jest chwilowo niedostępna. Nie wczytano danych; spróbuj ponownie.": "База тимчасово недоступна. Дані не завантажено; спробуйте ще раз.",
+  "Wczytywanie danych z bazy Firestore…": "Завантаження даних з бази Firestore…",
+  "Nie udało się ułożyć drzewa z danych bazy: {value}": "Не вдалося побудувати дерево з даних бази: {value}"
 }

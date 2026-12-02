@@ -6,7 +6,11 @@
   const seed = await (window.GENEALOGY_READY || Promise.resolve(window.GENEALOGY));
   const storage=await GenealogyStorage.open(seed);
   const G = structuredClone(storage.state);
-  Object.assign(G,GenealogyFamilyLayout.create(G.data,G.presentation));GenealogyCardView.normalize(G);
+  let layoutKeys=[];  // keys the layout adds to the model (nodes, edges, sizes…), kept for reuse by replace()
+  // JSON without key order: Firestore returns map keys in its own order, the local copy in the file order.
+  const canonical=value=>JSON.stringify(value,(key,item)=>item&&typeof item==='object'&&!Array.isArray(item)?Object.fromEntries(Object.keys(item).sort().map(name=>[name,item[name]])):item);
+  const layOut=()=>{const layout=GenealogyFamilyLayout.create(G.data,G.presentation);layoutKeys=Object.keys(layout);Object.assign(G,layout);};
+  layOut();GenealogyCardView.normalize(G);
   window.GENEALOGY = G;
   const metrics=window.GenealogyCardMetrics;
   document.documentElement.style.setProperty('--card-width',metrics.width+'px');
@@ -205,7 +209,21 @@
   if(storage.mode==='project')editor=GenealogyEditor.mount({storage,display,state:()=>G,selected:()=>state.selected,name:fullName,open:openPerson,message,onView:callback=>{onPersonView=callback;},apply:(next,id)=>{
     Object.assign(G,structuredClone(next));Object.assign(G,GenealogyFamilyLayout.create(G.data,G.presentation));GenealogyCardView.normalize(G);people.clear();G.data.people.forEach(p=>people.set(p.id,p));drawTree();focusPerson(id,state.scale);openPerson(id);
   },replace:next=>{  // records loaded from Firestore after the sign-in (STORY-024): redraw, keep the view and the open card
-    Object.assign(G,structuredClone(next));Object.assign(G,GenealogyFamilyLayout.create(G.data,G.presentation));GenealogyCardView.normalize(G);people.clear();G.data.people.forEach(p=>people.set(p.id,p));drawTree();transform();
+    // The layout (~1.7 s for 130+ people, main thread) is recomputed only when what web/family-layout.js reads differs
+    // from the shown tree; names, dates, notes and photos always come from `next`.
+    const layoutInputs=model=>JSON.stringify([model.data.rootPersonId,
+      model.data.people.map(p=>[p.id,p.Mommy??null,p.Daddy??null,p.siblings||[]]),
+      model.data.relationships.map(r=>[r.id,r.personIds,r.status??null,r.previousRelationshipId??null]),
+      canonical(model.presentation??null)]);
+    const previous={...G},kept=layoutInputs(next)===layoutInputs(G)?Object.fromEntries(layoutKeys.map(key=>[key,G[key]])):null;
+    try{
+      Object.assign(G,structuredClone(next));if(kept)Object.assign(G,kept);else layOut();
+    }catch(error){  // the shown tree stays as it was: no new records with the old card positions
+      for(const key of Object.keys(G))if(!Object.hasOwn(previous,key))delete G[key];
+      Object.assign(G,previous);
+      throw Error(t('Nie udało się ułożyć drzewa z danych bazy: {value}',{value:I.translate(error.message)}));
+    }
+    GenealogyCardView.normalize(G);people.clear();G.data.people.forEach(p=>people.set(p.id,p));drawTree();transform();
     if(personDialog.open&&state.selected&&people.has(state.selected)&&!editor?.isDirty())openPerson(state.selected,{preserveView:true});
   }});
   else{$('edit-person').remove();$('save-mode').textContent='Wersja tylko do odczytu';}

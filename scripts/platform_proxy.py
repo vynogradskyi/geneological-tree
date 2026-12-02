@@ -119,7 +119,7 @@ def public_config(mode, port):
     config = mode['config']
     return {'project': config['projectId'], 'firebase': {key: config[key] for key in FIREBASE_KEYS},
             'authEmulator': config.get('authEmulator'), 'loginUrl': f'http://localhost:{port}/',
-            'signIn': SIGN_IN, 'localhostOnly': LOCALHOST_ONLY}
+            'signIn': SIGN_IN, 'localhostOnly': LOCALHOST_ONLY, 'loadNetwork': LOAD_NETWORK}
 
 
 def call(config, method, path, authorization, body=None, opener=urlopen):

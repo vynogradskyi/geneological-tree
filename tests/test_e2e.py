@@ -670,12 +670,14 @@ class EditorLock(unittest.TestCase):
 FIREBASE_APP_STUB = 'export function initializeApp(config, name) { return {config, name}; }'
 FIREBASE_AUTH_STUB = """
 let listener = null, user = null;
-const signedIn = {email: 'editor@example.test', getIdToken: async () => 'synthetic-editor-token'};
+const signedIn = {uid: 'synthetic-uid', email: 'editor@example.test', getIdToken: async () => 'synthetic-editor-token'};
 export function getAuth(app) { return {app}; }
 export function connectAuthEmulator() {}
 export class GoogleAuthProvider {}
 export function onAuthStateChanged(auth, callback) { listener = callback; setTimeout(() => callback(user)); return () => {}; }
-export async function signInWithPopup() { user = signedIn; listener?.(user); return {user}; }
+// Defensive case: the real SDK reports a sign-in once, but a repeated report of the same user (e.g. a second
+// listener or a reload race) must not load and redraw the records again.
+export async function signInWithPopup() { user = signedIn; listener?.(user); setTimeout(() => listener?.(user), 50); return {user}; }
 export async function signOut() { user = null; listener?.(null); }
 """
 
@@ -812,6 +814,209 @@ class EditorFirestore(unittest.TestCase):
             page.click('#platform-localhost')
             page.wait_for_url(f'http://localhost:{self.port}/')
             page.wait_for_selector('.person-node')
+            self.assertEqual(ui.errors, [], 'В консоли браузера есть ошибки JavaScript/HTTP')
+        finally:
+            ui.close()
+        self.assert_data_unchanged()
+
+
+COUNTERS_SCRIPT = """
+window.__layoutCalls = 0; window.__draws = 0; window.__longTasks = [];
+let layoutModule;
+Object.defineProperty(window, 'GenealogyFamilyLayout', {configurable: true, get: () => layoutModule, set(value) {
+  layoutModule = {...value, create: (...args) => { window.__layoutCalls++; return value.create(...args); }};
+}});
+document.addEventListener('DOMContentLoaded', () => new MutationObserver(() => window.__draws++)
+  .observe(document.getElementById('people'), {childList: true}));
+try { new PerformanceObserver(list => { for (const e of list.getEntries()) window.__longTasks.push(Math.round(e.duration)); })
+  .observe({type: 'longtask', buffered: true}); } catch {}
+"""
+
+
+class EditorFirestoreLarge(EditorFirestore):
+    """Regression of the sign-in on a larger synthetic tree (151 people): after the sign-in the records are loaded
+    once, the layout is not recomputed for the same records and the tree is redrawn once; zoom and clicks after
+    that cost the same as before the sign-in (no repeated layout or redraw)."""
+
+    @classmethod
+    def setUpClass(cls):
+        import json, threading
+        from functools import partial
+        from http.server import ThreadingHTTPServer
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import family_store
+        import platform_proxy
+        from build_html import build_payload
+        from editor_server import EditorHandler
+        from readonly_assets import prepare_viewer
+        from platform_mock import MockPlatform, project_documents, synthetic_family
+        cls.temp = tempfile.TemporaryDirectory(prefix='e2e-firestore-large-')
+        project = Path(cls.temp.name)
+        prepare_viewer(Path(__file__).resolve().parents[1], project)
+        cls.count = synthetic_family(project)
+        cls.schema = family_store.read_json(family_store.schema_path(project))
+        cls.documents = project_documents(project)
+        cls.platform = MockPlatform(cls.documents, cls.schema)
+        family_store.source_of_truth_path(project).write_text(json.dumps({
+            'source': 'firestore', 'project': 'demo-platform', 'path': 'apps/familyTree/trees/main',
+            'switchedAt': '2026-12-01T00:00:00+00:00', 'report': 'synthetic-verify.json'}))
+        platform_proxy.config_path(project).write_text(json.dumps({
+            'apiKey': 'synthetic-api-key', 'authDomain': 'demo-platform.firebaseapp.com', 'projectId': 'demo-platform',
+            'appId': 'synthetic-app', 'apiBase': cls.platform.url}))
+        cls.before = {p: p.read_bytes() for p in (project / 'Data').rglob('*') if p.is_file()}
+        cls.project = project
+        class QuietEditor(EditorHandler):
+            def log_message(self, *args):
+                pass
+        cls.server = ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietEditor, directory=str(project)))
+        cls.server.edit_lock = threading.Lock()
+        cls.server.edit_token = 'synthetic-token'
+        cls.server.payload = build_payload(project)
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        cls.port = cls.server.server_port
+
+    test_TC_STORY_024_01_sign_in_save_and_conflict = None
+    test_TC_STORY_024_01b_sign_in_only_on_localhost = None
+
+    def setUp(self):
+        import copy
+        self.platform.documents = copy.deepcopy(self.documents)
+        self.platform.requests.clear()
+
+    def counters(self, page):
+        return page.evaluate('({layout: window.__layoutCalls, draws: window.__draws})')
+
+    def database_differs(self, change):
+        """Firestore records = the local copy with `change(data)` applied (the Data/ copy is not touched)."""
+        import family_store
+        from platform_mock import project_documents
+        with tempfile.TemporaryDirectory() as temp:
+            import shutil
+            shutil.copytree(self.project / 'Data', Path(temp) / 'Data')
+            data = family_store.load_data(Path(temp))
+            change(data)
+            family_store.information_path(Path(temp)).write_text(family_store.dumps(data))
+            self.platform.documents = project_documents(Path(temp))
+
+    def sign_in(self, page):
+        page.add_init_script(COUNTERS_SCRIPT)
+        page.goto(f'http://localhost:{self.port}/')
+        page.wait_for_selector('.person-node')
+        page.wait_for_timeout(300)
+        before = self.counters(page)
+        page.click('#open-mobile-menu')
+        page.click('#platform-sign-in')
+        expect(page.locator('#platform-email')).to_have_text('editor@example.test')
+        return before
+
+    def position(self, page, person_id):
+        return page.eval_on_selector(f'.person-node[data-person="{person_id}"]', 'e => [e.style.left, e.style.top]')
+
+    def test_TC_STORY_024_08_layout_recomputed_only_for_layout_inputs(self):
+        leaf = 'person_0006'  # a cousin: child of the root's aunt (person_0004) and her spouse
+        ui = self.page()
+        try:  # 1) only card texts differ: the layout is reused, the new name is shown
+            def rename(data):
+                next(p for p in data['people'] if p['id'] == 'person_0001')['firstName'] = 'Nowe imię z bazy'
+            self.database_differs(rename)
+            page = ui.page
+            before = self.sign_in(page)
+            expect(page.locator('#save-mode')).to_contain_text('bazie Firestore przez API')
+            expect(ui.card('person_0001')).to_contain_text('Nowe imię z bazy')
+            self.assertEqual(self.counters(page)['layout'], before['layout'], 'Card texts never recompute the layout')
+            self.assertEqual(ui.errors, [], 'В консоли браузера есть ошибки JavaScript/HTTP')
+        finally:
+            ui.close()
+        self.setUp()
+        ui = self.page()
+        try:  # 2) a parent differs: the layout is recomputed and the card moves
+            import family_store
+            mother = next(p for p in family_store.load_data(self.project)['people'] if p['id'] == leaf)['Mommy']
+            self.assertTrue(mother)
+            def orphan(data):
+                next(p for p in data['people'] if p['id'] == leaf)['Mommy'] = None
+            self.database_differs(orphan)
+            page = ui.page
+            page.add_init_script(COUNTERS_SCRIPT)
+            page.goto(f'http://localhost:{self.port}/')
+            page.wait_for_selector('.person-node')
+            page.wait_for_timeout(300)
+            lines = 'Array.from(document.querySelectorAll("#connections path"), e => e.getAttribute("d")).join("|")'
+            before, old, old_lines = self.counters(page), self.position(page, leaf), page.evaluate(lines)
+            page.click('#open-mobile-menu')
+            page.click('#platform-sign-in')
+            expect(page.locator('#platform-email')).to_have_text('editor@example.test')
+            page.wait_for_function(f'window.__layoutCalls > {before["layout"]}')
+            self.assertEqual(self.counters(page)['layout'], before['layout'] + 1)
+            self.assertNotEqual((self.position(page, leaf), page.evaluate(lines)), (old, old_lines),
+                                'The tree is drawn from the new layout (the cousin hangs from one parent now)')
+            self.assertEqual(ui.errors, [], 'В консоли браузера есть ошибки JavaScript/HTTP')
+        finally:
+            ui.close()
+        self.assert_data_unchanged()
+
+    def test_TC_STORY_024_09_layout_failure_keeps_the_shown_tree(self):
+        def two_current_marriages(data):
+            first, second = data['relationships'][:2]
+            person = first['personIds'][0]
+            second['personIds'] = [person, second['personIds'][1] if second['personIds'][1] != person else second['personIds'][0]]
+            first['status'] = second['status'] = 'trwa'
+        self.database_differs(two_current_marriages)
+        ui = self.page()
+        try:
+            page = ui.page
+            page.add_init_script(COUNTERS_SCRIPT)
+            page.goto(f'http://localhost:{self.port}/')
+            page.wait_for_selector('.person-node')
+            page.wait_for_timeout(300)
+            before = self.counters(page)
+            positions = page.eval_on_selector_all('.person-node', 'els => els.map(e => [e.dataset.person, e.style.left, e.style.top])')
+            page.click('#open-mobile-menu')
+            page.click('#platform-sign-in')
+            expect(page.locator('#save-mode')).to_contain_text('Nie udało się ułożyć drzewa z danych bazy')
+            self.assertEqual(self.counters(page)['draws'], before['draws'], 'No half-updated redraw')
+            self.assertEqual(page.eval_on_selector_all('.person-node', 'els => els.map(e => [e.dataset.person, e.style.left, e.style.top])'), positions)
+            expect(page.locator('#platform-sign-out')).to_be_visible()
+            page.click('#close-mobile-menu')
+            ui.open_details('person_0001')
+            expect(page.locator('#edit-person')).to_be_hidden()
+            self.assertEqual(ui.errors, [], 'В консоли браузера есть ошибки JavaScript/HTTP')
+        finally:
+            ui.close()
+        self.assert_data_unchanged()
+
+    def test_TC_STORY_024_07_sign_in_loads_once_without_extra_layout(self):
+        import time
+        ui = self.page()
+        try:
+            page = ui.page
+            page.add_init_script(COUNTERS_SCRIPT)
+            page.goto(f'http://localhost:{self.port}/')
+            page.wait_for_selector('.person-node')
+            self.assertEqual(page.locator('.person-node').count(), self.count)
+            self.assertGreaterEqual(self.count, 150)
+            page.wait_for_timeout(300)
+            before = self.counters(page)
+            self.assertEqual(before['layout'], 1, 'One layout when the page opens')
+            page.click('#open-mobile-menu')
+            page.click('#platform-sign-in')
+            expect(page.locator('#platform-email')).to_have_text('editor@example.test')
+            page.wait_for_timeout(400)  # the stub reports the same user a second time
+            sources = [r for r in self.platform.requests if r[0] == 'GET' and r[1].endswith('/source')]
+            self.assertEqual(len(sources), 1, 'The records are loaded once per signed-in account')
+            after = self.counters(page)
+            self.assertEqual(after['layout'], before['layout'], 'Same records: the layout is reused, not recomputed')
+            self.assertEqual(after['draws'], before['draws'] + 1, 'One redraw after the sign-in')
+            page.click('#close-mobile-menu')
+            for button in ('#zoom-in', '#zoom-out', '#zoom-in'):
+                page.click(button)
+            page.click('#fit-tree')
+            ui.tap_card('person_0001')
+            page.wait_for_timeout(200)
+            final = self.counters(page)
+            self.assertEqual(final['layout'], before['layout'], 'Zoom and clicks never recompute the layout')
+            self.assertEqual(final['draws'], after['draws'], 'Zoom and clicks never rebuild the cards')
             self.assertEqual(ui.errors, [], 'В консоли браузера есть ошибки JavaScript/HTTP')
         finally:
             ui.close()

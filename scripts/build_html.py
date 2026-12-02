@@ -45,15 +45,20 @@ def disconnected_people(data):
     return sorted(set(adjacency) - connected)
 
 
-def build_payload(root=ROOT, data=None, review=None, translations=None, missing_photos=False):
-    """missing_photos=True skips portraits whose file is not in Data/Photos (records read from Firestore, STORY-024)."""
+def build_payload(root=ROOT, data=None, review=None, translations=None, missing_photos=False, layout=True):
+    """missing_photos=True skips portraits whose file is not in Data/Photos (records read from Firestore, STORY-024).
+    layout=False leaves out the layout (nodes, edges, sizes): the browser computes it with the same web/family-layout.js
+    anyway; running it in Node here took ~8 s for 133 people and only delayed the editor after the sign-in."""
     root = Path(root)
     data = data if data is not None else family_store.load_data(root)
     review = review if review is not None else family_store.load_review(root)
     translations = translations if translations is not None else family_store.load_translations(root, data)
     presentation = load_presentation(root, data)
-    layout = create_layout(data, presentation=presentation)
-    assert len(layout['nodes']) == len(data['people'])
+    if layout:
+        layout = create_layout(data, presentation=presentation)
+        assert len(layout['nodes']) == len(data['people'])
+    else:
+        layout = {}
     return {
         'translations': translations,
         'translationSha256': translation_digest(translations),

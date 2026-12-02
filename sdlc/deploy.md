@@ -130,6 +130,12 @@ Rules не действуют на Admin SDK, через который рабо
 
 ### Шаг 6. Запись через API (STORY-024)
 
+0. Выдать сервисному аккаунту `platform-api` право записи в Firestore. Без него транзакция `PUT` падает с 503 (`family-tree write unavailable`), а эмуляторные тесты этого не ловят, потому что IAM там нет:
+   ```sh
+   gcloud projects add-iam-policy-binding vynogradskyi-platform --member=serviceAccount:platform-api@vynogradskyi-platform.iam.gserviceaccount.com --role=roles/datastore.user --condition=None
+   ```
+   Роль `roles/datastore.viewer`, выданную для чтения, после этого можно снять. Право на запись действует на весь Firestore проекта; кто и что пишет, ограничивают ACL API и Rules (клиентская запись закрыта). Откат: `remove-iam-policy-binding` с той же ролью и возврат `roles/datastore.viewer`.
+
 `gcloud run services update platform-api --region europe-west1 --update-env-vars FAMILY_TREE_WRITE_ENABLED=true`.
 
 Проверка:
