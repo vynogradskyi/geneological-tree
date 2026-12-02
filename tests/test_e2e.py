@@ -998,7 +998,15 @@ class EditorFirestoreLarge(EditorFirestore):
             self.assertGreaterEqual(self.count, 150)
             page.wait_for_timeout(300)
             before = self.counters(page)
-            self.assertEqual(before['layout'], 1, 'One layout when the page opens')
+            self.assertEqual(before['layout'], 0, 'The editor uses the layout its server computed (no 1.7-4 s recompute)')
+            same = page.evaluate('''() => {
+              const G = window.GENEALOGY, L = GenealogyFamilyLayout.create(G.data, G.presentation);
+              const r = v => JSON.stringify(v, (k, x) => typeof x === 'number' ? Math.round(x * 1e4) / 1e4 : x);
+              return ['nodes', 'edges', 'ranks', 'branches', 'direct', 'generations', 'width', 'height', 'layoutPolicy']
+                .filter(k => r(L[k]) !== r(G[k]));
+            }''')
+            self.assertEqual(same, [], 'The server layout equals the browser layout of the same records')
+            page.evaluate('window.__layoutCalls = 0')
             page.click('#open-mobile-menu')
             page.click('#platform-sign-in')
             expect(page.locator('#platform-email')).to_have_text('editor@example.test')
@@ -1021,6 +1029,96 @@ class EditorFirestoreLarge(EditorFirestore):
         finally:
             ui.close()
         self.assert_data_unchanged()
+
+
+
+class EditorDataLayout(unittest.TestCase):
+    """The local editor in the Data/ mode reuses the layout its server computed (layoutCode, layoutPolicy.version)
+    on open and after a save; any mismatch falls back to the browser layout."""
+
+    @classmethod
+    def setUpClass(cls):
+        import shutil, threading
+        from functools import partial
+        from http.server import ThreadingHTTPServer
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+        import family_store
+        from editor_server import EditorHandler, editor_payload
+        from readonly_assets import prepare_viewer
+        root = Path(__file__).resolve().parents[1]
+        cls.temp = tempfile.TemporaryDirectory(prefix='e2e-data-layout-')
+        project = Path(cls.temp.name)
+        prepare_viewer(root, project)
+        shutil.copytree(root / 'tests/fixtures/e2e/Data', project / 'Data')
+        shutil.copyfile(family_store.schema_path(root), family_store.schema_path(project))
+        (project / family_store.PHOTOS).mkdir()
+        from PIL import Image
+        for person in family_store.load_data(project)['people']:
+            if person['photo']:
+                Image.new('RGB', (300, 400), '#6e8a74').save(family_store.photo_file(project, person['photo']))
+        class QuietEditor(EditorHandler):
+            def log_message(self, *args):
+                pass
+        cls.server = ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietEditor, directory=str(project)))
+        cls.server.edit_lock = threading.Lock()
+        cls.server.edit_token = 'synthetic-token'
+        cls.server.payload = editor_payload(project)
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        cls.url = f'http://127.0.0.1:{cls.server.server_port}/'
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.temp.cleanup()
+
+    def open(self, change_state=None):
+        ui = Page()
+        page = ui.page
+        page.add_init_script(COUNTERS_SCRIPT)
+        if change_state:
+            def handle(route, request):
+                response = route.fetch()
+                body = response.json()
+                change_state(body['state'])
+                route.fulfill(response=response, json=body)
+            page.route('**/api/state', handle)
+        page.goto(self.url)
+        page.wait_for_selector('.person-node')
+        page.wait_for_timeout(200)
+        return ui
+
+    def layout_calls(self, page):
+        return page.evaluate('window.__layoutCalls')
+
+    def test_open_and_save_reuse_the_server_layout(self):
+        ui = self.open()
+        try:
+            page = ui.page
+            self.assertEqual(self.layout_calls(page), 0, 'Open: the server layout is reused')
+            ui.open_details(MOTHER)
+            page.click('#edit-person')
+            page.fill('#person-edit-form [name="notes"]', 'Syntetyczna notatka zapisana w Data/.')
+            page.click('#save-person')
+            expect(page.locator('#export-message')).to_have_text('Zapisano dane i zdjęcie w folderze projektu.')
+            self.assertEqual(self.layout_calls(page), 0, 'Save in Data/: the layout of the save answer is reused')
+            self.assertEqual(ui.errors, [], 'В консоли браузера есть ошибки JavaScript/HTTP')
+        finally:
+            ui.close()
+
+    def test_mismatch_falls_back_to_the_browser_layout(self):
+        def other_version(state):
+            state['layoutPolicy']['version'] += 1
+        def no_code(state):
+            state.pop('layoutCode', None)
+        for change in (other_version, no_code):
+            ui = self.open(change)
+            try:
+                self.assertEqual(self.layout_calls(ui.page), 1, change.__name__)
+                self.assertGreater(ui.page.locator('.person-node').count(), 0)
+                self.assertEqual(ui.errors, [], 'В консоли браузера есть ошибки JavaScript/HTTP')
+            finally:
+                ui.close()
 
 
 if __name__ == '__main__':

@@ -14,6 +14,7 @@ import shutil
 import sys
 import tempfile
 import threading
+import types
 import unittest
 import urllib.error
 import urllib.request
@@ -26,7 +27,7 @@ from family_store import FIELDS
 import firestore_model as model
 import platform_proxy
 from build_html import build_payload
-from editor_server import EditorHandler
+from editor_server import EditorHandler, editor_payload
 from platform_mock import EDITOR, VIEWER, MockPlatform, project_documents
 
 PERSON = 'person_0003'
@@ -324,6 +325,55 @@ class EditorPlatformTest(unittest.TestCase):
         self.assertEqual(next(p for p in family_store.load_data(self.root)['people'] if p['id'] == PERSON)['notes'],
                          'Zapis lokalny jak dotąd.')
         self.assertEqual(self.platform.requests, [], 'The Data/ mode never calls the platform')
+
+
+
+class LayoutCodeTest(unittest.TestCase):
+    """The browser reuses the server layout only for the layout code it loads (web/app.js serverLayout)."""
+
+    def setUp(self):
+        from readonly_assets import prepare_viewer
+        self.temp = tempfile.TemporaryDirectory(prefix='editor-layout-code-')
+        self.root = Path(self.temp.name)
+        make_project(self.root)
+        prepare_viewer(ROOT, self.root)
+        self.handler = object.__new__(EditorHandler)
+        self.handler.root = self.root
+        self.handler.server = types.SimpleNamespace(payload=editor_payload(self.root))
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_payload_names_the_layout_code(self):
+        import genealogy_layout
+        payload = self.handler.server.payload
+        self.assertEqual(payload['layoutCode'], genealogy_layout.code_digest(genealogy_layout.RUNNER_WEB))
+        self.assertIs(self.handler.current_payload(), payload, 'Nothing changed: no rebuild')
+
+    def test_changed_served_layout_code_rebuilds_without_reuse(self):
+        before = self.handler.server.payload
+        path = self.root / 'web/family-layout.js'
+        path.write_text(path.read_text() + '\n// synthetic change\n')
+        after = self.handler.current_payload()
+        self.assertIsNot(after, before, 'The cached payload is rebuilt')
+        self.assertIsNone(after['layoutCode'], 'Served code differs from the code that laid out: the browser recomputes')
+
+    def test_changed_runner_code_rebuilds(self):
+        from unittest import mock
+        import genealogy_layout
+        with tempfile.TemporaryDirectory() as temp:
+            web = Path(temp)
+            for name in genealogy_layout.LAYOUT_FILES:
+                shutil.copyfile(ROOT / 'web' / name, web / name)
+            (web / 'line-routing.js').write_text((web / 'line-routing.js').read_text() + '\n// synthetic change\n')
+            before = self.handler.server.payload
+            with mock.patch.object(genealogy_layout, 'RUNNER_WEB', web):
+                after = self.handler.current_payload()
+            self.assertIsNot(after, before)
+            self.assertIsNone(after['layoutCode'])
+
+    def test_site_payload_has_no_layout_code(self):
+        self.assertNotIn('layoutCode', build_payload(self.root), 'The published site always computes the layout')
 
 
 if __name__ == '__main__':

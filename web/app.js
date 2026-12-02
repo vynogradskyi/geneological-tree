@@ -10,7 +10,15 @@
   // JSON without key order: Firestore returns map keys in its own order, the local copy in the file order.
   const canonical=value=>JSON.stringify(value,(key,item)=>item&&typeof item==='object'&&!Array.isArray(item)?Object.fromEntries(Object.keys(item).sort().map(name=>[name,item[name]])):item);
   const layOut=()=>{const layout=GenealogyFamilyLayout.create(G.data,G.presentation);layoutKeys=Object.keys(layout);Object.assign(G,layout);};
-  layOut();GenealogyCardView.normalize(G);
+  /* The local editor server computes the layout with this same web/family-layout.js (scripts/layout_runner.cjs) for
+     the records it sends; recomputing it here cost 1.7 s in Chrome and 4+ s in WebKit for 133 people. The published
+     site keeps computing it: its data snapshot may be older than the deployed layout code. */
+  const LAYOUT_KEYS=['nodes','edges','ranks','branches','direct','generations','width','height','disconnectedPeople','layoutPolicy','layoutWarnings'];
+  // layoutCode: the editor server states that this layout comes from the layout code it serves (scripts/editor_server).
+  const serverLayout=model=>storage.mode==='project'&&typeof model.layoutCode==='string'&&model.layoutPolicy?.version===GenealogyFamilyLayout.version&&model.nodes&&Array.isArray(model.edges)
+    &&Object.keys(model.nodes).length===model.data.people.length&&model.data.people.every(p=>model.nodes[p.id]);
+  if(serverLayout(G))layoutKeys=LAYOUT_KEYS.filter(key=>Object.hasOwn(G,key));else layOut();
+  GenealogyCardView.normalize(G);
   window.GENEALOGY = G;
   const metrics=window.GenealogyCardMetrics;
   document.documentElement.style.setProperty('--card-width',metrics.width+'px');
@@ -207,7 +215,7 @@
   function message(text){text=I.translate(text);clearTimeout(toastTimer);const box=$('export-message');box.textContent=text;box.hidden=false;const status=$('person-status');if(personDialog.open){status.textContent=text;status.hidden=false;}toastTimer=setTimeout(()=>{box.hidden=true;status.hidden=true;},7000);}
   let editor;
   if(storage.mode==='project')editor=GenealogyEditor.mount({storage,display,state:()=>G,selected:()=>state.selected,name:fullName,open:openPerson,message,onView:callback=>{onPersonView=callback;},apply:(next,id)=>{
-    Object.assign(G,structuredClone(next));Object.assign(G,GenealogyFamilyLayout.create(G.data,G.presentation));GenealogyCardView.normalize(G);people.clear();G.data.people.forEach(p=>people.set(p.id,p));drawTree();focusPerson(id,state.scale);openPerson(id);
+    Object.assign(G,structuredClone(next));if(serverLayout(next))layoutKeys=LAYOUT_KEYS.filter(key=>Object.hasOwn(next,key));else layOut();GenealogyCardView.normalize(G);people.clear();G.data.people.forEach(p=>people.set(p.id,p));drawTree();focusPerson(id,state.scale);openPerson(id);
   },replace:next=>{  // records loaded from Firestore after the sign-in (STORY-024): redraw, keep the view and the open card
     // The layout (~1.7 s for 130+ people, main thread) is recomputed only when what web/family-layout.js reads differs
     // from the shown tree; names, dates, notes and photos always come from `next`.

@@ -26,6 +26,7 @@ from PIL import Image
 import family_store
 from family_store import FIELDS
 from build_html import build_payload, compact, payload_files, write_payload
+from genealogy_layout import served_layout_code
 from tree_json import JSON_FILES, language_payloads, translation_digest
 import person_change
 from person_change import Conflict, PHOTO_UNSUPPORTED
@@ -35,6 +36,16 @@ import platform_proxy
 from platform_proxy import PlatformError
 
 MAX_BODY = 38 * 1024 * 1024
+
+
+def editor_payload(root, *args, **kwargs):
+    """build_payload + layoutCode: the digest of the layout code that computed nodes/edges (scripts/genealogy_layout).
+    web/app.js reuses that layout instead of recomputing it (1.7 s Chrome, 4+ s WebKit for 133 people) only when
+    layoutCode is set; the published site never receives it and always computes the layout itself."""
+    code = served_layout_code(root)  # before the layout runs: a change meanwhile makes the next request rebuild
+    payload = build_payload(root, *args, **kwargs)
+    payload['layoutCode'] = code
+    return payload
 
 
 class EditorHandler(SimpleHTTPRequestHandler):
@@ -62,13 +73,15 @@ class EditorHandler(SimpleHTTPRequestHandler):
         return origin is None or origin in {f'http://127.0.0.1:{self.server.server_port}', f'http://localhost:{self.server.server_port}'}
 
     def current_payload(self):
-        """Rebuild when Data/Information was changed outside the editor."""
+        """Rebuild when Data/Information or the layout code (web/family-layout.js, line-routing, card-metrics) was
+        changed while the server runs: the browser reuses the server layout only for the code it loads."""
         data = family_store.load_data(self.root)
         translations = family_store.load_translations(self.root, data)
         payload = self.server.payload
         if (hashlib.sha256(family_store.dumps(data).encode()).hexdigest() != payload['sourceSha256']
-                or translation_digest(translations) != payload['translationSha256']):
-            payload = self.server.payload = build_payload(self.root, data, translations=translations)
+                or translation_digest(translations) != payload['translationSha256']
+                or payload.get('layoutCode') != served_layout_code(self.root)):
+            payload = self.server.payload = editor_payload(self.root, data, translations=translations)
             write_payload(self.root, payload, snapshots=False)
         return payload
 
@@ -287,7 +300,7 @@ class EditorHandler(SimpleHTTPRequestHandler):
                 photo_target.parent.mkdir(parents=True, exist_ok=True)
                 photo_target.write_bytes(photo_bytes)
             try:
-                payload = build_payload(self.root, data, review, translations)
+                payload = editor_payload(self.root, data, review, translations)
             except AssertionError:
                 raise ValueError('Powiązania wskazują sprzeczne pokolenia. Sprawdź rodziców, rodzeństwo i małżeństwa.')
             review['disconnectedPeople'] = payload['disconnectedPeople']
@@ -329,7 +342,7 @@ def main():
     server = ThreadingHTTPServer(('127.0.0.1', args.port), handler)
     server.edit_lock = threading.Lock()
     server.edit_token = secrets.token_urlsafe(32)
-    server.payload = build_payload(args.root)
+    server.payload = editor_payload(args.root)
     write_payload(args.root, server.payload, snapshots=False)
     url = f'http://127.0.0.1:{server.server_port}/'
     lock = family_store.local_writes_lock(args.root)
