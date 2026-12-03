@@ -175,3 +175,45 @@ const crossedRows={rootPersonId:'f0',people:[
 layout=check(crossedRows);
 assert.equal(JSON.stringify(create(crossedRows)),JSON.stringify(layout),'Cross-row consistent order is deterministic');
 console.log('STORY-025 rows consistent across exact child axes: generated tree that the previous solver rejected now fits.');
+
+// STORY-025 QA: a relative moved to the outer side by a saved preference (rightBranches) takes along the
+// other parent of his descendants. Two siblings, each with a spouse, one couple with a child; the couple
+// must stay side by side instead of the partner remaining in the sibling's region (another couple between).
+for(const status of [null,'trwa']){
+ const siblingsWithSpouses={rootPersonId:'kid',people:[
+  person('kid','sister','sister-husband'),person('sister','gm','gf',['brother']),person('brother','gm','gf',['sister']),
+  person('gm'),person('gf'),person('sister-husband'),person('brother-wife','bw-mother','bw-father'),person('bw-mother'),person('bw-father'),
+  person('nephew','brother-wife','brother')],
+  relationships:[relationship('s','sister','sister-husband',status),relationship('b','brother','brother-wife',status)]};
+ const presentation={layout:{adjacentParents:[['sister','sister-husband']],rightBranches:[{person:'brother',after:['sister','sister-husband']}]}};
+ const result=create(siblingsWithSpouses,presentation),row=result.layoutPolicy.rowOrder[result.ranks.brother];
+ for(const [a,b] of [['sister','sister-husband'],['brother-wife','brother']])assert.equal(row.indexOf(b)-row.indexOf(a),1,`Couple ${a}+${b} side by side (${status})`);
+ assert(row.indexOf('sister-husband')<row.indexOf('brother-wife'),'The moved couple is outside the other couple');
+ for(const ids of Object.values(result.layoutPolicy.rowOrder))for(let i=1;i<ids.length;i++)assert(result.nodes[ids[i]].x>=result.nodes[ids[i-1]].x+224-1e-5,'No overlap');
+}
+console.log('STORY-025 moved relative keeps the other parent of the descendants: couples stay adjacent.');
+
+// STORY-025 review: a moved partner never makes the tree fail. The partner stays put when he or she has
+// children outside the moved branch (B, B2, F, G) or when the moved descendants' other parent has parents in a
+// row of the family the branch moves past (D); if the rows still cannot hold the partner, the layout repeats
+// without moving partners. Unknown marriage status (null), as in the data.
+{
+ const base=()=>({rootPersonId:'kid',people:[person('kid','sister','sister-husband'),person('sister','gm','gf',['brother']),person('brother','gm','gf',['sister']),person('gm'),person('gf'),person('sister-husband'),person('brother-wife','bw-mother','bw-father'),person('bw-mother'),person('bw-father'),person('nephew','brother-wife','brother')],relationships:[relationship('s','sister','sister-husband'),relationship('b','brother','brother-wife')]});
+ const at=(d,id)=>d.people.find(p=>p.id===id);
+ const scenarios={
+  B:d=>{d.people.push(person('other'),person('half','brother-wife','other'));d.relationships.push(relationship('o','brother-wife','other'));},
+  B2:d=>{d.people.push(person('om'),person('of'),person('other','om','of'),person('half','brother-wife','other'),person('half2','brother-wife','other'));},
+  D:d=>{d.people.push(person('in-law','ilm','ilf'),person('ilm'),person('ilf'),person('grandchild','in-law','nephew'));},
+  F:d=>{d.people.push(person('kid2','brother-wife','sister-husband'));},
+  G:d=>{d.people.push(person('brother2','gm','gf',['sister','brother']),person('n2','brother-wife','brother2'));at(d,'sister').siblings.push('brother2');at(d,'brother').siblings.push('brother2');},
+ };
+ const presentation={layout:{adjacentParents:[['sister','sister-husband']],rightBranches:[{person:'brother',after:['sister','sister-husband']}]}};
+ for(const [name,extend] of Object.entries(scenarios)){
+  const d=base();extend(d);
+  const result=create(d,presentation),n=result.nodes;
+  for(const ids of Object.values(result.layoutPolicy.rowOrder))for(let i=1;i<ids.length;i++)assert(n[ids[i]].x>=n[ids[i-1]].x+224-1e-5,`${name}: no overlap`);
+  for(const p of d.people)if(p.Mommy&&p.Daddy)assert(n[p.Mommy].x<n[p.Daddy].x,`${name}: mother/father ${p.id}`);
+  assert.equal(JSON.stringify(create(d,presentation)),JSON.stringify(result),`${name}: deterministic`);
+ }
+}
+console.log('STORY-025 moved partner with other children, in-law parents or a second sibling: the tree is still laid out.');

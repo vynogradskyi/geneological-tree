@@ -14,7 +14,8 @@ Package (all IDs explicit; nothing is matched by name):
 Operations (an operation with "enabled": false is skipped and reported):
     addPerson     {"id", "useReservedId"?, "fields": {field: value}, "kinds": {field: kind}, "translations": {lang: {field: value}}}
                   Missing fields get null / [] / an empty place; siblings come only from "siblings".
-    updatePerson  {"id", "fields": {field: {"before", "after"}}, "kinds", "translations"}
+    updatePerson  {"id", "fields": {field: {"before", "after"}}, "kinds", "translations",
+                   "translationChanges"?: {lang: {field: {"before", "after"}}}: a translation corrected on its own}
     siblings      {"personIds": [...]}: every pair becomes siblings both ways (a set: existing pairs are kept).
     addMarriage   {"id", "personIds", "status"?, "startYear"?, "endYear"?, "previousRelationshipId"?}
     addIssue      {"issue": {"id", "status", "personIds", "topic", "question", "effect", ...}, "translations": {lang: text}}
@@ -278,6 +279,36 @@ class Applier:
             changed |= self.set_field(pid, field, value)
         done = set(fields) - set(todo)  # applied by an earlier run
         changed |= self.translate(pid, op.get('translations'), [f for f in FIELDS if f in todo], strict=done)
+        changed |= self.change_translations(pid, op.get('translationChanges', {}))
+        return changed
+
+    def change_translations(self, pid, changes):
+        """A correction of a translation alone: {lang: {field: {before, after}}}; "before" is what the language file shows
+        (the translation, or the Polish text when there is no current translation)."""
+        person, changed = self.people[pid], False
+        for lang, fields in changes.items():
+            if lang not in TRANSLATED:
+                raise ChangeError(f'{pid}: unknown translation language "{lang}".')
+            for field, change in fields.items():
+                if field not in FIELDS:
+                    raise ChangeError(f'{pid}: "{field}" is not a translated field.')
+                if is_empty(person.get(field)):
+                    raise ChangeError(f'{pid}.{field}: a translation of an empty Polish field.')
+                if lang in FOREIGN_LETTERS and FOREIGN_LETTERS[lang].search(json.dumps(change['after'], ensure_ascii=False)):
+                    raise ChangeError(f'{pid}.{field}: the {lang} translation contains letters of another alphabet.')
+                entry = self.translations[lang]['people'].get(pid, {'source': {}, 'values': {}})
+                current = (entry['values'][field] if field in entry['values'] and entry['source'].get(field) == person.get(field)
+                           else person.get(field))
+                if current == change['after']:
+                    continue
+                if current != change['before']:
+                    raise ChangeError(f'{pid}.{field} ({lang}): the current translation is neither "before" nor "after".')
+                entry = self.translations[lang]['people'].setdefault(pid, {'source': {}, 'values': {}})
+                entry['source'][field] = copy.deepcopy(person.get(field))
+                entry['values'][field] = copy.deepcopy(change['after'])
+                self.record_change(pid, f'translation.{lang}.{field}', current, change['after'])
+                self.counts['translations'] += 1
+                changed = True
         return changed
 
     def siblings(self, op):
@@ -433,8 +464,8 @@ class Applier:
             raise ChangeError(f'Expected "format": "{FORMAT}".')
         if not isinstance(self.package.get('operations'), list) or not all(isinstance(o, dict) for o in self.package['operations']):
             raise ChangeError('The package needs "operations": a list of objects.')
-        if not re.fullmatch(r'(STORY|BUG)-[0-9]{3,}', str(self.package.get('id'))):
-            raise ChangeError('The package "id" must be a task ID (STORY-NNN or BUG-NNN).')
+        if not re.fullmatch(r'(STORY|BUG)-[0-9]{3,}(-[a-z0-9]+)?', str(self.package.get('id'))):
+            raise ChangeError('The package "id" must be a task ID (STORY-NNN or BUG-NNN, optionally with a suffix such as -fix).')
         for index, op in enumerate(self.package['operations']):
             check_shape(index, op)
         self.enabled_ops = [op for op in self.package['operations'] if op.get('enabled', True)]
@@ -497,6 +528,14 @@ def check_shape(index, op):
                     raise ChangeError(f'Operation {index}: fields.{field} needs exactly "before" and "after".')
         if 'useReservedId' in op:
             need(op['useReservedId'], 'bool', 'useReservedId')
+        need(op.get('translationChanges', {}), 'dict', 'translationChanges')
+        for lang, fields in op.get('translationChanges', {}).items():
+            need(fields, 'dict', f'translationChanges.{lang}')
+            for field, change in fields.items():
+                if kind != 'updatePerson' or not isinstance(change, dict) or set(change) != {'before', 'after'}:
+                    raise ChangeError(f'Operation {index}: translationChanges.{lang}.{field} needs "before" and "after" (updatePerson only).')
+                if field in op.get('translations', {}).get(lang, {}):
+                    raise ChangeError(f'Operation {index}: {lang}.{field} is both in translations and translationChanges.')
         values = op['fields'].values() if kind == 'addPerson' else [c['after'] for c in op['fields'].values()]
         for field, value in zip(op['fields'], values):
             if field in DATE_FIELDS and value is not None and not (isinstance(value, str) and re.fullmatch(r'[0-9]{4}(-[0-9]{2}){0,2}', value)):

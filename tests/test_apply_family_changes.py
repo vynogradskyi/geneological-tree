@@ -360,5 +360,31 @@ class ChangesTest(unittest.TestCase):
             self.assertNotIn('STORY900_Q01', self.doc(lang)['translation']['issues'], lang)
         self.assertFalse(self.apply(package)['changed'])
 
+    def test_translation_correction_alone_and_follow_up_package(self):
+        self.apply()
+        fix = {'format': 'familyTree/changes@1', 'id': 'STORY-900-fix', 'date': '2026-01-02', 'source': 'synthetic',
+               'operations': [
+                   {'op': 'updatePerson', 'id': 'person_0011', 'fields': {}, 'translationChanges': {
+                       'ru': {'notes': {'before': 'По семейному преданию у неё было много детей.', 'after': 'Исправлено.'}}}},
+                   {'op': 'updateReview', 'list': 'updates', 'match': {'id': 'STORY-900'}, 'fields': {'status': {
+                       'before': 'applied locally to Data/ (checkout); not synced to Firestore; not published',
+                       'after': 'synced'}}}]}
+        result = self.apply(fix)
+        self.assertEqual(result['updatedPersonIds'], ['person_0011'])
+        self.assertEqual(self.people('ru')['person_0011']['notes'], 'Исправлено.')
+        self.assertEqual(self.people()['person_0011']['notes'], 'Według rodzinnego przekazu miała wiele dzieci.')
+        updates = {u['id']: u for u in self.review()['updates']}
+        self.assertEqual(updates['STORY-900']['status'], 'synced')
+        self.assertEqual(updates['STORY-900-fix']['changes']['person_0011']['translation.ru.notes']['after'], 'Исправлено.')
+        before = self.files()
+        self.assertFalse(self.apply(fix)['changed'])
+        self.assertEqual(self.files(), before)
+        stale = copy.deepcopy(fix)
+        stale['operations'][0]['translationChanges']['ru']['notes'] = {'before': 'Inny tekst.', 'after': 'Ещё раз.'}
+        self.refused(stale, 'neither "before" nor "after"')
+        both = copy.deepcopy(fix)
+        both['operations'][0]['translations'] = {'ru': {'notes': 'Другое.'}}
+        self.refused(both, 'both in translations and translationChanges')
+
 if __name__ == '__main__':
     unittest.main(verbosity=1)

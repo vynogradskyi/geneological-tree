@@ -5,7 +5,7 @@ window.GenealogyFamilyLayout = (() => {
   // keeps these equations exact; an exact dual active-set solver enforces row gaps.
   // Multi-child families minimize their own parent/child displacement, not
   // distance to a shared row origin. Parents and descendants can both move.
-  function alignChildren(layout, people, width, gap, padding, preferences) {
+  function alignChildren(layout, people, width, gap, padding, preferences, keepPartners = true, report = {}) {
     const ids = Object.keys(layout.nodes).sort();
     const index = new Map(ids.map((id, i) => [id, i]));
     const count = ids.length;
@@ -59,6 +59,18 @@ window.GenealogyFamilyLayout = (() => {
     }
     const outerBranches = (preferences.rightBranches || []).map(({person, after}) => {
       const branch = descendants([person]), family = descendants(after);
+      // The moved relative keeps the other parent of his or her descendants: a
+      // couple with common children moves as one block, never split by the region
+      // the partner was packed into. Only a partner whose children all belong to
+      // the branch and whose own parents share no row with the family it moves
+      // past; create() repeats the layout without partners if the rows still fail.
+      const familyRanks = new Set([...family].map(id => layout.ranks[id]));
+      if (keepPartners) for (const child of [...branch]) if (child !== person) for (const parent of [people.get(child).Mommy, people.get(child).Daddy]) {
+        if (!parent || branch.has(parent) || family.has(parent)) continue;
+        const own = people.get(parent), elders = [own.Mommy, own.Daddy].filter(Boolean);
+        const children = [...people.values()].filter(p => p.Mommy === parent || p.Daddy === parent);
+        if (children.every(p => branch.has(p.id)) && elders.every(id => !familyRanks.has(layout.ranks[id]))) { branch.add(parent); report.partnersMoved = true; }
+      }
       const left = trunks.get(after[0]), right = trunks.get(after[1]); let shared = 0;
       while (shared < Math.min(left.length, right.length) && left[shared] === right[shared]) shared++;
       for (const id of branch) trunks.set(id, left.slice(0, shared) + '1');
@@ -87,7 +99,23 @@ window.GenealogyFamilyLayout = (() => {
     }
     // Ancestor regions and mother/father roles are hard precedence constraints.
     // A prefix is not a competing branch: descendants can share an ancestor axis.
-    function orderedRows(positions) {
+    // Parents of exactly one common child who have no children with anyone else.
+    // The child stands at their mean, so the consistent seed first tries, row by
+    // row and only where the rows still fit, to keep them next to each other: the
+    // joint line then does not pass behind an unrelated card. This is
+    // spatial only: it never turns them into a confirmed current couple.
+    // A child with one listed parent counts as a child with an unknown partner.
+    const coParents = new Map();
+    for (const person of people.values()) for (const [a, b] of [[person.Mommy, person.Daddy], [person.Daddy, person.Mommy]]) if (a) {
+      if (!coParents.has(a)) coParents.set(a, new Set());
+      coParents.get(a).add(b || null);
+    }
+    const singletonParents = new Set([...families.values()].filter(children => children.length === 1 && children[0].Mommy && children[0].Daddy).map(([child]) => child.Mommy + '|' + child.Daddy));
+    const soleCoParent = id => {
+      const other = coParents.get(id)?.size === 1 && [...coParents.get(id)][0];
+      return other && coParents.get(other)?.size === 1 && (singletonParents.has(id + '|' + other) || singletonParents.has(other + '|' + id)) ? other : null;
+    };
+    function orderedRows(positions, keepCoParents = false) {
       const rows = {};
       for (const [rank, row] of Object.entries(policy.rowOrder)) {
         const groups = blocks(row), sorted = [];
@@ -97,7 +125,8 @@ window.GenealogyFamilyLayout = (() => {
           const ready = groups.filter(group => !sorted.includes(group) && predecessors.get(group).every(other => sorted.includes(other)));
           if (!ready.length) throw Error('Nie można zachować kolejności rodzin. Sprawdź powiązania.');
           ready.sort((a, b) => mean(a) - mean(b) || row.indexOf(a[0]) - row.indexOf(b[0]));
-          sorted.push(ready[0]);
+          const partner = keepCoParents && sorted.length && soleCoParent(sorted.at(-1).at(-1));
+          sorted.push(ready.find(group => group.length === 1 && group[0] === partner) || ready[0]);
         }
         rows[rank] = sorted.flat();
       }
@@ -231,7 +260,9 @@ window.GenealogyFamilyLayout = (() => {
     // parents stand the other way round). Solve once with only the hard
     // precedences (mother before father, ancestor regions, saved preferences)
     // and the exact child axes, then read every row order off that solution.
-    function consistentRows() {
+    let consistent;
+    function consistentRows(keepCoParents) {
+      if (consistent !== undefined) return consistent && (keepCoParents ? consistent.keep : consistent.free);
       const hard = outerClauses();
       for (const row of Object.values(projectedRows)) {
         const groups = blocks(row);
@@ -239,11 +270,22 @@ window.GenealogyFamilyLayout = (() => {
           for (const a of left) for (const b of right) hard.push(clause(index.get(a), index.get(b)));
       }
       const solution = nearest(projectedStart, hard);
-      return solution && orderedRows(solution);
+      if (!solution) return consistent = null;
+      const free = orderedRows(solution);
+      // Take the co-parent order row by row, only where the rows still fit.
+      const keep = orderedRows(solution, true), result = {...free};
+      const fits = candidate => nearest(origin, [...Object.values(candidate).flatMap(row => row.slice(1).map((id, j) => clause(index.get(row[j]), index.get(id)))), ...outerClauses()]);
+      let changed = false;
+      for (const rank of Object.keys(keep)) if (JSON.stringify(keep[rank]) !== JSON.stringify(free[rank])) {
+        const candidate = {...result, [rank]: keep[rank]};
+        if (fits(candidate)) { result[rank] = keep[rank]; changed = true; }
+      }
+      consistent = {free, keep: changed ? result : null};
+      return keepCoParents ? consistent.keep : free;
     }
     let maxViolation = Infinity;
     const projectedRows = rows, projectedStart = coordinates.slice();
-    const seeds = [[() => projectedRows, 1], [consistentRows, 20], [() => orderedRows(ids.map(id => layout.nodes[id].x)), 100], [() => projectedRows, 100]];
+    const seeds = [[() => projectedRows, 1], [() => consistentRows(true), 1], [() => consistentRows(false), 20], [() => orderedRows(ids.map(id => layout.nodes[id].x)), 100], [() => projectedRows, 100]];
     // The projected seed is tried first, so trees whose projected order already
     // fits keep their geometry. Then the cross-row consistent order, then the
     // packed areas and the projection again, in the previous order. Each seed
@@ -466,7 +508,17 @@ window.GenealogyFamilyLayout = (() => {
     }
     preferences.adjacentParents=accepted;
     const result={nodes,edges,ranks,branches,direct:[...direct].sort(),generations:max-min+1,width:tree.width+2*PAD,height:(max-min)*LEVEL+H+2*PAD,disconnectedPeople:[...P.keys()].filter(id=>!connected.has(id)),layoutPolicy:{version:VERSION,areas,personAreas,rowOrder,pairs,groups},layoutWarnings:[...new Set(warnings)]};
-    alignChildren(result,P,W,GAP,PAD,preferences);
+    // A moved partner is a display choice: if the rows cannot hold it, lay the
+    // tree out as before without it instead of failing.
+    const saved=JSON.stringify({x:Object.fromEntries(Object.entries(nodes).map(([id,n])=>[id,n.x])),layoutPolicy:result.layoutPolicy,width:result.width});
+    const report={};
+    try{alignChildren(result,P,W,GAP,PAD,preferences,true,report);}
+    catch(error){
+      if(!report.partnersMoved)throw error;
+      const before=JSON.parse(saved);for(const [id,x] of Object.entries(before.x))nodes[id].x=x;
+      result.layoutPolicy=before.layoutPolicy;result.width=before.width;
+      alignChildren(result,P,W,GAP,PAD,preferences,false);
+    }
     result.edges=window.GenealogyRouting.routeEdges(nodes,edges);
     return result;
   }
