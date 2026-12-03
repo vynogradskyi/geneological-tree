@@ -201,7 +201,7 @@ Rules не действуют на Admin SDK, через который рабо
 2. Остановить редактор.
 3. Выгрузить базу: `npm run family:export -- --project vynogradskyi-platform --output <вне Git>`.
 4. Открыть локальную правку: `python3 scripts/import_firestore_bundle.py <выгрузка> --checkout`. Делается резервная копия в `Data/Backups/export/`, блокировка `Data/` снимается.
-5. Править `Data/`: редактором в режиме `Data/` или задачей по данным.
+5. Править `Data/`: редактором в режиме `Data/` или задачей по данным. Пакетная правка — `python3 scripts/apply_family_changes.py <пакет> --dry-run`, затем без `--dry-run`. Пакет `familyTree/changes@1` с явными ID и before/after лежит вне Git, например `Data/Project/changes/<ID>.json`. Скрипт пишет только при открытой правке: делает бэкап в `Data/Backups/changes/` и записывает diff в `updates` журнала вопросов. Повторный запуск ничего не меняет.
 6. Собрать пакет возврата: `python3 scripts/export_firestore_bundle.py --restore`. В пакете `source.restore` и `base` — версии выгрузки.
 7. В platform: `npm run family:sync -- --input <пакет> --project vynogradskyi-platform`, затем `--apply`, затем `--verify`. Если база изменилась после выгрузки, команда отказывает без записи. Лимит — 400 операций или 4 MB.
 8. Закрыть правку: новая `family:export`, затем `python3 scripts/import_firestore_bundle.py <новая выгрузка>` без `--checkout`. Импорт откажет, если правка не дошла до базы. Отбросить её можно только явно: `--discard-local`.

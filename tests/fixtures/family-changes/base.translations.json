@@ -1,0 +1,48 @@
+{
+  "ru": {
+    "language": "ru",
+    "issues": {},
+    "people": {
+      "person_0003": {
+        "source": {
+          "firstName": "Jan",
+          "notes": "Daty nieznane."
+        },
+        "values": {
+          "firstName": "Ян",
+          "notes": "Даты неизвестны."
+        }
+      }
+    }
+  },
+  "uk": {
+    "language": "uk",
+    "issues": {},
+    "people": {
+      "person_0003": {
+        "source": {
+          "firstName": "Jan"
+        },
+        "values": {
+          "firstName": "Ян"
+        }
+      }
+    }
+  },
+  "en": {
+    "language": "en",
+    "issues": {},
+    "people": {
+      "person_0003": {
+        "source": {
+          "notes": "Daty nieznane.",
+          "lastName": "Przykładowy"
+        },
+        "values": {
+          "notes": "Dates unknown.",
+          "lastName": "Example"
+        }
+      }
+    }
+  }
+}

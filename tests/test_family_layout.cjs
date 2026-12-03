@@ -139,3 +139,39 @@ const fallbackBranches={rootPersonId:"q0",people:[
 layout=check(fallbackBranches);
 assert.equal(JSON.stringify(create(fallbackBranches)),JSON.stringify(layout),'Packed family-area fallback remains deterministic');
 console.log('Packed family-area starting order: child axes, family gaps, parent order, unchanged data and deterministic reset verified.');
+
+// STORY-025, synthetic: a half/full sibling clique of a paternal grandmother where one sibling is the only
+// child of the shared father and a second (outside) parent and has a partner with known parents and a child
+// (pattern a), plus a great-grandmother whose child got a sibling and whose own sister has a family (pattern b).
+// The singleton child's axis links rows: its row order must agree with its parents' row order.
+const cliqueAndAunt={rootPersonId:'root',people:[
+ person('root','rm','rf'),person('rm'),person('rf','gm','gf'),person('gm'),person('gf','h','v'),
+ person('h','hm','hf',['h2']),person('h2','hm','hf',['h']),person('hm','gg',null,['hm2']),person('hf'),
+ person('v','w','x',['v2']),person('v2','w','x',['v']),person('x'),
+ person('w',null,'y',['s','s2','s3','s4','s5','s6']),person('s','z','y',['w','s2','s3','s4','s5','s6']),
+ person('s2',null,null,['w','s','s3','s4','s5','s6']),person('s3',null,'y',['w','s','s2','s4','s5','s6']),
+ person('s4',null,null,['w','s','s2','s3','s5','s6']),person('s5',null,'y',['w','s','s2','s3','s4','s6']),
+ person('s6',null,'y',['w','s','s2','s3','s4','s5']),person('y'),person('z'),
+ person('p','pm','pf'),person('pm'),person('pf'),person('c','p','s'),
+ person('gg',null,null,['ga']),person('hm2','gg',null,['hm']),person('ga',null,null,['gg']),person('gu'),
+ person('d1','ga','gu',['d2']),person('d2','ga','gu',['d1'])],
+ relationships:[relationship('r1','w','x'),relationship('r2','y','z'),relationship('r3','s','p'),relationship('r4','ga','gu')]};
+layout=check(cliqueAndAunt);
+assert.equal(JSON.stringify(create(cliqueAndAunt)),JSON.stringify(layout),'Sibling clique layout is deterministic');
+const nc=layout.nodes;
+assert(nc.p.x<nc.s.x&&(nc.pm.x+nc.pf.x)/2<(nc.z.x+nc.y.x)/2,'Partner and sibling keep the order of their parents');
+console.log('STORY-025 sibling clique with an outside parent and a great-aunt family: consistent rows verified.');
+
+// STORY-025, generated synthetic tree (reduced): a grandmother's brother is the only child's father of an
+// outside family, and a paternal half-brother is the father of the only child of a partner with known parents.
+// Each row sorted on its own crossed the next row through these exact child axes; the previous solver gave up
+// with "Nie można wyrównać rodzin bez nakładania kart" on this tree.
+const crossedRows={rootPersonId:'f0',people:[
+ person('f0',null,'f1'),person('f1','f2','f9',['f15']),person('f2',null,'f3',['f4','f5']),person('f3'),
+ person('f4',null,null,['f2','f5']),person('f5',null,null,['f2','f4']),person('f6'),person('f7',null,'f6'),
+ person('f8','f7','f5'),person('f9'),person('f10',null,'f9'),person('f11'),person('f12'),person('f13','f11','f12'),
+ person('f14','f10','f13'),person('f15',null,null,['f1'])],
+ relationships:[relationship('f-r0','f5','f7'),relationship('f-r1','f2','f9'),relationship('f-r2','f10','f13'),relationship('f-r3','f11','f12')]};
+layout=check(crossedRows);
+assert.equal(JSON.stringify(create(crossedRows)),JSON.stringify(layout),'Cross-row consistent order is deterministic');
+console.log('STORY-025 rows consistent across exact child axes: generated tree that the previous solver rejected now fits.');

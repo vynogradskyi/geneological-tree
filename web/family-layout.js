@@ -2,7 +2,7 @@
 window.GenealogyFamilyLayout = (() => {
   const VERSION=5;
   // x(child) = mean(x(parents)) for singleton families. Orthogonal projection
-  // keeps these equations exact while Hildreth's dual updates enforce row gaps.
+  // keeps these equations exact; an exact dual active-set solver enforces row gaps.
   // Multi-child families minimize their own parent/child displacement, not
   // distance to a shared row origin. Parents and descendants can both move.
   function alignChildren(layout, people, width, gap, padding, preferences) {
@@ -163,44 +163,125 @@ window.GenealogyFamilyLayout = (() => {
       }
       return {start:expand(solve(rhs)).map((x,i)=>x+origin[i]), response:normal=>expand(solve(tangent.map(axis=>dot(axis,normal))))};
     }
+    // Nearest point to `start` (inside the exact equation space) that keeps the
+    // given clearances: Goldfarb-Idnani dual active set with the identity metric.
+    // In exact arithmetic it ends in finitely many steps, either feasible or with
+    // a proof that the clauses contradict the equations; unlike a fixed number of
+    // sweeps it does not reject a feasible but ill-conditioned row order (long
+    // singleton chains). The step guard only stops floating-point cycling and
+    // then reports the order as not verified (null).
+    function nearest(start, clauses) {
+      const x = start.slice(), active = [], gram = [], factor = [];
+      const slack = clause => x[clause.b] - x[clause.a] - width - gap;
+      // Cholesky factor of the active normals' Gram matrix: one new row on each
+      // addition, refactorized only after a removal.
+      function factorRow(i) {
+        factor[i] = [];
+        for (let j = 0; j <= i; j++) {
+          let value = gram[i][j];
+          for (let k = 0; k < j; k++) value -= factor[i][k] * factor[j][k];
+          factor[i][j] = i === j ? Math.sqrt(Math.max(value, 1e-300)) : value / factor[j][j];
+        }
+      }
+      for (const clause of clauses) clause.lambda = 0;
+      for (let guard = 0; guard < 20 * clauses.length + 100; guard++) {
+        let added = null, worst = -1e-7;
+        for (const clause of clauses) if (!clause.active && slack(clause) < worst) { worst = slack(clause); added = clause; }
+        if (!added) break;
+        if (added.norm < 1e-12) { guard = Infinity; break; }
+        for (;;) {
+          const size = active.length, products = active.map(p => dot(p.normal, added.normal)), r = products.slice();
+          for (let i = 0; i < size; i++) { for (let j = 0; j < i; j++) r[i] -= factor[i][j] * r[j]; r[i] /= factor[i][i]; }
+          for (let i = size - 1; i >= 0; i--) { for (let j = i + 1; j < size; j++) r[i] -= factor[j][i] * r[j]; r[i] /= factor[i][i]; }
+          const z = added.normal.slice();
+          for (let j = 0; j < size; j++) for (let i = 0; i < count; i++) z[i] -= r[j] * active[j].normal[i];
+          const curvature = dot(z, added.normal);
+          let partial = Infinity, blocker = -1;
+          for (let j = 0; j < size; j++) if (r[j] > 1e-12 && active[j].lambda / r[j] < partial) { partial = active[j].lambda / r[j]; blocker = j; }
+          const full = curvature > 1e-9 * added.norm ? -slack(added) / curvature : Infinity;
+          if (full === Infinity && blocker < 0) { for (const clause of active) clause.active = false; return null; }
+          const amount = Math.min(full, partial);
+          if (full < Infinity) for (let i = 0; i < count; i++) x[i] += amount * z[i];
+          for (let j = 0; j < size; j++) active[j].lambda -= amount * r[j];
+          added.lambda += amount;
+          if (full <= partial) {
+            for (let j = 0; j < size; j++) gram[j].push(products[j]);
+            gram.push([...products, added.norm]);
+            active.push(added); added.active = true; factorRow(size);
+            break;
+          }
+          active[blocker].lambda = 0; active[blocker].active = false; active.splice(blocker, 1);
+          gram.splice(blocker, 1); for (const row of gram) row.splice(blocker, 1);
+          factor.length = 0; for (let i = 0; i < active.length; i++) factorRow(i);
+        }
+      }
+      for (const clause of active) clause.active = false;
+      return clauses.every(clause => slack(clause) >= -1e-7) ? x : null;
+    }
+    function clause(a, b, fixed = false) {
+      const difference = vector(); difference[b] = 1; difference[a] = -1;
+      const normal = project(difference);
+      return {a, b, normal, norm: dot(normal, normal), lambda: 0, fixed};
+    }
+    const outerClauses = () => outerBranches.flatMap(({person, branch, family}) =>
+      [...family].filter(relative => !branch.has(relative)).map(relative => clause(index.get(relative), index.get(person), true)));
+    // Rows are sorted one by one, yet a singleton child sits exactly at its
+    // parents' mean in the row above. Sorting each row separately can therefore
+    // cross neighbouring rows (a child left of its sibling-in-law while their
+    // parents stand the other way round). Solve once with only the hard
+    // precedences (mother before father, ancestor regions, saved preferences)
+    // and the exact child axes, then read every row order off that solution.
+    function consistentRows() {
+      const hard = outerClauses();
+      for (const row of Object.values(projectedRows)) {
+        const groups = blocks(row);
+        for (const left of groups) for (const right of groups) if (left !== right && mustPrecede(left, right))
+          for (const a of left) for (const b of right) hard.push(clause(index.get(a), index.get(b)));
+      }
+      const solution = nearest(projectedStart, hard);
+      return solution && orderedRows(solution);
+    }
     let maxViolation = Infinity;
-    const projectedRows = rows, packedRows = orderedRows(ids.map(id => layout.nodes[id].x));
-    // First try both deterministic seeds before exchanging blocks. Projection of
-    // exact child axes can interleave whole families into an infeasible row order;
-    // the original packed areas retain another valid ordering to start from.
-    // Keep bounded exchange searches as fallback for either seed. All seeds obey
-    // the same precedence and couple constraints; no genealogical facts change.
-    for (const [seed, attempts] of [[projectedRows, 1], [packedRows, 100], [projectedRows, 100]]) {
-      rows = seed;
+    const projectedRows = rows, projectedStart = coordinates.slice();
+    const seeds = [[() => projectedRows, 1], [consistentRows, 20], [() => orderedRows(ids.map(id => layout.nodes[id].x)), 100], [() => projectedRows, 100]];
+    // The projected seed is tried first, so trees whose projected order already
+    // fits keep their geometry. Then the cross-row consistent order, then the
+    // packed areas and the projection again, in the previous order. Each seed
+    // has a bounded exchange search as fallback. All seeds obey the same
+    // precedence and couple constraints; no genealogical facts change.
+    for (const [seed, attempts] of seeds) {
+      rows = seed();
+      if (!rows) continue;
       const seen = new Set([JSON.stringify(rows)]);
       for (let attempt = 0; attempt < attempts; attempt++) {
         const clauses = [];
-        for (const row of Object.values(rows)) for (let j = 1; j < row.length; j++) {
-          const a = index.get(row[j - 1]), b = index.get(row[j]), difference = vector();
-          difference[b] = 1; difference[a] = -1;
-          const normal = project(difference);
-          clauses.push({a, b, normal, norm: dot(normal, normal), lambda: 0});
-        }
-        for (const {person, branch, family} of outerBranches) for (const relative of family) if (!branch.has(relative)) {
-          const a = index.get(relative), b = index.get(person), difference = vector(); difference[b] = 1; difference[a] = -1;
-          const normal = project(difference);
-          clauses.push({a, b, normal, norm:dot(normal, normal), lambda:0, fixed:true});
-        }
-        for (let i = 0; i < count; i++) coordinates[i] = origin[i];
-        for (let iteration = 0; iteration < 5000; iteration++) {
-          let step = 0;
-          for (const clause of clauses) {
-            if (clause.norm < 1e-12) continue;
-            const {a, b, normal, norm} = clause;
-            const next = Math.max(0, clause.lambda + (width + gap - coordinates[b] + coordinates[a]) / norm);
-            const delta = next - clause.lambda;
-            clause.lambda = next;
-            step = Math.max(step, Math.abs(delta));
-            if (delta) for (let i = 0; i < count; i++) coordinates[i] += delta * normal[i];
+        for (const row of Object.values(rows)) for (let j = 1; j < row.length; j++) clauses.push(clause(index.get(row[j - 1]), index.get(row[j])));
+        clauses.push(...outerClauses());
+        const found = nearest(origin, clauses);
+        if (found) for (let i = 0; i < count; i++) coordinates[i] = found[i];
+        else {
+          // A rejected order needs multipliers that grow on the conflicting gaps
+          // to rank the exchanges below; the exact solver stops with a partial
+          // active set instead. Hildreth's dual sweeps from the same origin give
+          // that ranking and also accept an order within the old tolerance.
+          for (const clause of clauses) clause.lambda = 0;
+          for (let i = 0; i < count; i++) coordinates[i] = origin[i];
+          for (let iteration = 0; iteration < 5000; iteration++) {
+            let step = 0;
+            for (const clause of clauses) {
+              if (clause.norm < 1e-12) continue;
+              const {a, b, normal, norm} = clause;
+              const next = Math.max(0, clause.lambda + (width + gap - coordinates[b] + coordinates[a]) / norm);
+              const delta = next - clause.lambda;
+              clause.lambda = next;
+              step = Math.max(step, Math.abs(delta));
+              if (delta) for (let i = 0; i < count; i++) coordinates[i] += delta * normal[i];
+            }
+            maxViolation = Math.max(0, ...clauses.map(({a, b}) => width + gap - coordinates[b] + coordinates[a]));
+            if (maxViolation < 1e-7 && step < 1e-7) break;
           }
-          maxViolation = Math.max(0, ...clauses.map(({a, b}) => width + gap - coordinates[b] + coordinates[a]));
-          if (maxViolation < 1e-7 && step < 1e-7) break;
         }
+        maxViolation = Math.max(0, ...clauses.map(({a, b}) => width + gap - coordinates[b] + coordinates[a]));
         if (maxViolation < 1e-5) break;
         const movable = clauses.filter(({a, b, fixed}) => {
           const left = units.get(ids[a]), right = units.get(ids[b]);

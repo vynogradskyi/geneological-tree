@@ -1,0 +1,35 @@
+{
+  "language": "pl",
+  "issues": [
+    {
+      "id": "Q01",
+      "status": "otwarte",
+      "personIds": [
+        "person_0003"
+      ],
+      "topic": "Rodzice Jana",
+      "question": "Kim byli rodzice Jana?",
+      "effect": "Brak rodziców."
+    }
+  ],
+  "reservedPersonIds": [
+    "person_0009"
+  ],
+  "unconfirmedPeople": [
+    {
+      "reservedId": "person_0009",
+      "sourceKey": "zofia",
+      "status": "wyłączona",
+      "personId": null
+    }
+  ],
+  "updates": [],
+  "renderStatus": {
+    "dataChangedSinceRender": false,
+    "pendingPersonIds": []
+  },
+  "htmlStatus": {},
+  "summary": {
+    "totalPeople": 4
+  }
+}

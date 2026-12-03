@@ -1,0 +1,289 @@
+{
+  "format": "familyTree/changes@1",
+  "id": "STORY-900",
+  "date": "2026-01-01",
+  "source": "synthetic",
+  "description": "Syntetyczny pakiet testowy.",
+  "operations": [
+    {
+      "op": "addPerson",
+      "id": "person_0010",
+      "fields": {
+        "firstName": "Piotr",
+        "lastName": "Przykładowy",
+        "deathDate": "1950-02-03",
+        "isLiving": false,
+        "notes": "Pochowany w Lublinie (miejsce pochówku, nie śmierci)."
+      },
+      "kinds": {
+        "deathDate": "exact",
+        "notes": "burial"
+      },
+      "translations": {
+        "ru": {
+          "firstName": "Пётр",
+          "lastName": "Пшикладовы",
+          "notes": "Похоронен в Люблине (место погребения, не смерти)."
+        },
+        "uk": {
+          "firstName": "Петро",
+          "lastName": "Пшикладови",
+          "notes": "Похований у Любліні (місце поховання, не смерті)."
+        },
+        "en": {
+          "notes": "Buried in Lublin (place of burial, not of death)."
+        }
+      }
+    },
+    {
+      "op": "addPerson",
+      "id": "person_0009",
+      "useReservedId": true,
+      "fields": {
+        "firstName": "Zofia",
+        "patronymic": "Iwanowna",
+        "birthDate": "1899-03-01",
+        "birthDateNote": "wyliczone z wieku",
+        "isLiving": false
+      },
+      "kinds": {
+        "birthDate": "calculated",
+        "birthDateNote": "calculated"
+      },
+      "translations": {
+        "ru": {
+          "firstName": "Софья",
+          "patronymic": "Ивановна",
+          "birthDateNote": "вычислено по возрасту"
+        },
+        "uk": {
+          "firstName": "Софія",
+          "patronymic": "Іванівна",
+          "birthDateNote": "обчислено за віком"
+        },
+        "en": {
+          "birthDateNote": "calculated from age"
+        }
+      }
+    },
+    {
+      "op": "addPerson",
+      "id": "person_0011",
+      "fields": {
+        "firstName": "Zofia",
+        "birthDateNote": "ok. 1909",
+        "notes": "Według rodzinnego przekazu miała wiele dzieci."
+      },
+      "kinds": {
+        "birthDateNote": "approximate",
+        "notes": "tradition"
+      },
+      "translations": {
+        "ru": {
+          "firstName": "Софья",
+          "birthDateNote": "ок. 1909",
+          "notes": "По семейному преданию у неё было много детей."
+        },
+        "uk": {
+          "firstName": "Софія",
+          "birthDateNote": "бл. 1909",
+          "notes": "За родинним переказом мала багато дітей."
+        },
+        "en": {
+          "birthDateNote": "c. 1909",
+          "notes": "According to family tradition she had many children."
+        }
+      }
+    },
+    {
+      "op": "addPerson",
+      "id": "person_0012",
+      "fields": {
+        "firstName": "Ewa",
+        "lastName": "Przykładowa",
+        "isLiving": false,
+        "deathDateNote": "13.09.1954 lub 13.09.1953"
+      },
+      "kinds": {
+        "deathDateNote": "variant"
+      },
+      "translations": {
+        "ru": {
+          "firstName": "Ева",
+          "lastName": "Пшикладова",
+          "deathDateNote": "13.09.1954 или 13.09.1953"
+        },
+        "uk": {
+          "firstName": "Єва",
+          "lastName": "Пшикладова",
+          "deathDateNote": "13.09.1954 або 13.09.1953"
+        },
+        "en": {
+          "deathDateNote": "13.09.1954 or 13.09.1953"
+        }
+      }
+    },
+    {
+      "op": "updatePerson",
+      "id": "person_0003",
+      "fields": {
+        "patronymic": {
+          "before": null,
+          "after": "Piotrowicz"
+        },
+        "birthDate": {
+          "before": null,
+          "after": "1920-05-06"
+        },
+        "Daddy": {
+          "before": null,
+          "after": "person_0010"
+        },
+        "Mommy": {
+          "before": null,
+          "after": "person_0012"
+        },
+        "isLiving": {
+          "before": null,
+          "after": false
+        },
+        "deathPlace": {
+          "before": {
+            "city": null,
+            "country": null,
+            "region": null
+          },
+          "after": {
+            "city": "Wrocław",
+            "country": "Polska",
+            "region": null
+          }
+        },
+        "notes": {
+          "before": "Daty nieznane.",
+          "after": "Syn Piotra."
+        }
+      },
+      "kinds": {
+        "birthDate": "exact",
+        "deathPlace": "exact"
+      },
+      "translations": {
+        "ru": {
+          "patronymic": "Петрович",
+          "deathPlace": {
+            "city": "Вроцлав",
+            "country": "Польша",
+            "region": null
+          },
+          "notes": "Сын Петра."
+        },
+        "uk": {
+          "patronymic": "Петрович",
+          "deathPlace": {
+            "city": "Вроцлав",
+            "country": "Польща",
+            "region": null
+          },
+          "notes": "Син Петра."
+        },
+        "en": {
+          "deathPlace": {
+            "city": "Wrocław",
+            "country": "Poland",
+            "region": null
+          },
+          "notes": "Son of Piotr."
+        }
+      }
+    },
+    {
+      "op": "updatePerson",
+      "id": "person_0004",
+      "enabled": false,
+      "decision": "unconfirmed father (toggle)",
+      "fields": {
+        "Daddy": {
+          "before": null,
+          "after": "person_0010"
+        }
+      }
+    },
+    {
+      "op": "siblings",
+      "personIds": [
+        "person_0003",
+        "person_0004",
+        "person_0011"
+      ]
+    },
+    {
+      "op": "siblings",
+      "personIds": [
+        "person_0009",
+        "person_0011"
+      ]
+    },
+    {
+      "op": "addMarriage",
+      "id": "relation_0002",
+      "personIds": [
+        "person_0010",
+        "person_0012"
+      ]
+    },
+    {
+      "op": "addIssue",
+      "issue": {
+        "id": "STORY900_Q01",
+        "status": "otwarte",
+        "personIds": [
+          "person_0012"
+        ],
+        "topic": "Data śmierci Ewy",
+        "question": "Czy Ewa zmarła w 1954 czy w 1953 roku?",
+        "effect": "Tylko deathDateNote.",
+        "source": "synthetic"
+      },
+      "translations": {
+        "ru": "Ева умерла в 1954 или в 1953 году?",
+        "uk": "Єва померла в 1954 чи в 1953 році?",
+        "en": "Did Ewa die in 1954 or 1953?"
+      }
+    },
+    {
+      "op": "updateReview",
+      "list": "issues",
+      "match": {
+        "id": "Q01"
+      },
+      "fields": {
+        "status": {
+          "before": "otwarte",
+          "after": "rozstrzygnięte"
+        },
+        "resolution": {
+          "before": null,
+          "after": "Ojciec i matka dodani z pakietu."
+        }
+      }
+    },
+    {
+      "op": "updateReview",
+      "list": "unconfirmedPeople",
+      "match": {
+        "reservedId": "person_0009"
+      },
+      "fields": {
+        "status": {
+          "before": "wyłączona",
+          "after": "dodana"
+        },
+        "personId": {
+          "before": null,
+          "after": "person_0009"
+        }
+      }
+    }
+  ]
+}
