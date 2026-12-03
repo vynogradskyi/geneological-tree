@@ -16,6 +16,10 @@ Operations (an operation with "enabled": false is skipped and reported):
                   Missing fields get null / [] / an empty place; siblings come only from "siblings".
     updatePerson  {"id", "fields": {field: {"before", "after"}}, "kinds", "translations",
                    "translationChanges"?: {lang: {field: {"before", "after"}}}: a translation corrected on its own}
+    removePerson  {"id", "before": <the whole Polish record>}: removes the record, its translations and its sibling links
+                  (journalled on the other side); any other reference left after the package is a refusal. The removed
+                  person takes part in no other operation of the package, and its ID (updates[].removedPersonIds) is
+                  never added again or reused by a later package. In Firestore a removal deletes details/{id}_{lang} ×4.
     siblings      {"personIds": [...]}: every pair becomes siblings both ways (a set: existing pairs are kept).
     addMarriage   {"id", "personIds", "status"?, "startYear"?, "endYear"?, "previousRelationshipId"?}
     addIssue      {"issue": {"id", "status", "personIds", "topic", "question", "effect", ...}, "translations": {lang: text}}
@@ -123,11 +127,12 @@ class Applier:
         self.people = {p['id']: p for p in self.data['people']}
         self.reserved = set(self.review.get('reservedPersonIds', []))
         self.changes = {}            # pid -> field -> {before, after}
+        self.removed = []            # [{'record', 'translations'}] of removed people
         self.added = []
         self.updated = set()
         self.counts = {'operations': 0, 'skipped': 0, 'disabled': 0, 'addedPeople': 0, 'updatedPeople': 0,
                        'changedFields': 0, 'parentLinks': 0, 'siblingPairs': 0, 'marriages': 0, 'issues': 0,
-                       'reviewItems': 0, 'translations': 0}
+                       'reviewItems': 0, 'translations': 0, 'removedPeople': 0, 'siblingPairsRemoved': 0}
         self.applied = []            # [(index, op)] that changed something
         self.issue_ids = []
         self.relationship_ids = []
@@ -212,6 +217,9 @@ class Applier:
             raise ChangeError(f'{pid} is reserved in the review; set "useReservedId": true to use it.')
         if op.get('useReservedId') and pid not in self.reserved:
             raise ChangeError(f'{pid} is not a reserved ID.')
+        removed = [u.get('id') for u in self.review.get('updates', []) if isinstance(u, dict) and pid in u.get('removedPersonIds', [])]
+        if removed:
+            raise ChangeError(f'{pid} was removed by {removed[0]}; a removed ID is never added again or reused.')
 
     def add_person(self, op):
         pid = op['id']
@@ -310,6 +318,35 @@ class Applier:
                 self.counts['translations'] += 1
                 changed = True
         return changed
+
+    def remove_person(self, op):
+        """Remove a record (e.g. a duplicate). "before" is the whole Polish record as it is now; the person's sibling links
+        are removed on both sides and journalled; every other reference must be gone by the end of the package
+        (checked in check_removed)."""
+        pid = op['id']
+        if pid not in self.people:
+            return False  # removed by an earlier run
+        person = self.people[pid]
+        if person != op['before']:
+            raise ChangeError(f'{pid}: the record differs from "before" (changed meanwhile?); nothing removed.')
+        for other in list(person['siblings']):
+            if other in self.people and pid in self.people[other]['siblings']:
+                before = list(self.people[other]['siblings'])
+                self.people[other]['siblings'].remove(pid)
+                self.record_change(other, 'siblings', before, self.people[other]['siblings'])
+                self.counts['siblingPairsRemoved'] += 1
+        self.data['people'] = [p for p in self.data['people'] if p['id'] != pid]
+        del self.people[pid]
+        removed_translations = {}
+        for lang in TRANSLATED:
+            entry = self.translations[lang]['people'].pop(pid, None)
+            if entry:
+                removed_translations[lang] = entry
+        self.removed.append({'record': copy.deepcopy(person), 'translations': removed_translations})
+        self.updated.discard(pid)
+        self.changes.pop(pid, None)
+        self.counts['removedPeople'] += 1
+        return True
 
     def siblings(self, op):
         ids = op['personIds']
@@ -455,7 +492,7 @@ class Applier:
         return keys
 
     # ---- run ----------------------------------------------------------------------------------------------------
-    HANDLERS = {'addPerson': 'add_person', 'updatePerson': 'update_person', 'siblings': 'siblings',
+    HANDLERS = {'addPerson': 'add_person', 'updatePerson': 'update_person', 'removePerson': 'remove_person', 'siblings': 'siblings',
                 'addMarriage': 'add_marriage', 'addIssue': 'add_issue', 'addReview': 'add_review',
                 'updateReview': 'update_review'}
 
@@ -469,6 +506,14 @@ class Applier:
         for index, op in enumerate(self.package['operations']):
             check_shape(index, op)
         self.enabled_ops = [op for op in self.package['operations'] if op.get('enabled', True)]
+        removing = {op['id'] for op in self.enabled_ops if op['op'] == 'removePerson'}
+        for op in self.enabled_ops:  # a removed person is touched by no other operation (a repeat could not find it)
+            ids = {op.get('id')} if op['op'] in ('addPerson', 'updatePerson') else set(op.get('personIds', [])) if op['op'] == 'siblings' else set()
+            ids |= {v for f in LINK_FIELDS for v in [op.get('fields', {}).get(f)] if isinstance(v, str)}
+            ids |= {v.get('after') for f in LINK_FIELDS for v in [op.get('fields', {}).get(f)] if isinstance(v, dict)}
+            if op['op'] != 'removePerson' and ids & removing:
+                raise ChangeError(f"{op['op']} uses {sorted(ids & removing)[0]}, which this package removes; "
+                                  'a removed person takes part in no other operation.')
         self.later_updates = {}
         for op in self.enabled_ops:
             if op['op'] == 'updatePerson':
@@ -540,6 +585,11 @@ def check_shape(index, op):
         for field, value in zip(op['fields'], values):
             if field in DATE_FIELDS and value is not None and not (isinstance(value, str) and re.fullmatch(r'[0-9]{4}(-[0-9]{2}){0,2}', value)):
                 raise ChangeError(f'Operation {index}: {field} must be RRRR, RRRR-MM or RRRR-MM-DD.')
+    elif kind == 'removePerson':
+        need(op.get('id'), 'str', 'id')
+        need(op.get('before'), 'dict', 'before')
+        if op['before'].get('id') != op['id']:
+            raise ChangeError(f'Operation {index}: "before" must be the whole record of {op["id"]}.')
     elif kind == 'siblings':
         need(op.get('personIds'), 'strs', 'personIds')
     elif kind == 'addMarriage':
@@ -566,6 +616,34 @@ def check_shape(index, op):
     for name in ('translations',) if kind in ('addIssue', 'updateReview') else ():
         if not all(isinstance(v, str) for v in op.get(name, {}).values()):
             raise ChangeError(f'Operation {index}: issue translations must be strings.')
+
+
+JOURNAL_KEYS = ('updates', 'renderStatus', 'htmlStatus', 'missingParents', 'disconnectedPeople', 'summary')
+
+
+def check_removed(root, applier):
+    """No reference to a removed person may remain after the package: links, marriages, the root, a portrait,
+    display preferences, the review (outside the history and the lists recomputed on save). The package removes
+    them explicitly (updatePerson, updateReview, ...); only sibling links are removed automatically."""
+    data, review = applier.data, applier.review
+    for item in applier.removed:
+        pid, record = item['record']['id'], item['record']
+        found = [p['id'] for p in data['people'] if pid in (p['Mommy'], p['Daddy']) or pid in p['siblings']]
+        found += [r['id'] for r in data['relationships'] if pid in r['personIds']]
+        found += ['rootPersonId'] if data['rootPersonId'] == pid else []
+        found += ['photo'] if record.get('photo') else []
+        presentation = family_store.presentation_path(root)
+        mentions = re.compile(re.escape(pid) + r'(?![0-9])').search
+        if presentation.exists() and mentions(presentation.read_text()):
+            found.append('family-presentation.json')
+        for key, value in review.items():
+            if key not in JOURNAL_KEYS and mentions(json.dumps(value, ensure_ascii=False)):
+                found.append(f'review.{key}')
+        for lang in TRANSLATED:
+            if mentions(json.dumps(applier.translations[lang].get('issues', {}), ensure_ascii=False)):
+                found.append(f'{lang} issue translations')
+        if found:
+            raise ChangeError(f'{pid} cannot be removed: still referenced by {", ".join(found)}.')
 
 
 def check_generations(data):
@@ -619,7 +697,8 @@ def validate(root, data, translations, layout=True):
 def update_review_log(applier, root, backup, now):
     from build_html import disconnected_people
     review, data, package = applier.review, applier.data, applier.package
-    touched = sorted(set(applier.added) | applier.updated)
+    removed = {r['record']['id'] for r in applier.removed}
+    touched = sorted((set(applier.added) | applier.updated) - removed)
     entries = review.setdefault('updates', [])
     entry = next((u for u in entries if u.get('id') == package['id']), None)
     if entry is None:
@@ -633,6 +712,9 @@ def update_review_log(applier, root, backup, now):
     for key in ('addedPersonIds', 'updatedPersonIds', 'addedRelationshipIds', 'addedIssueIds', 'addedRecords'):
         entry.setdefault(key, [])
     entry.setdefault('changes', {})
+    if applier.removed:
+        entry['removedPersonIds'] = sorted(set(entry.get('removedPersonIds', [])) | removed)
+        entry.setdefault('removedRecords', []).extend(copy.deepcopy(applier.removed))
     entry['addedPersonIds'] = sorted(set(entry['addedPersonIds']) | set(applier.added))
     entry['updatedPersonIds'] = sorted((set(entry['updatedPersonIds']) | applier.updated) - set(entry['addedPersonIds']))
     entry['addedRelationshipIds'] = sorted(set(entry['addedRelationshipIds']) | set(applier.relationship_ids))
@@ -644,7 +726,8 @@ def update_review_log(applier, root, backup, now):
     people = {p['id']: p for p in data['people']}
     records = {r['id']: r for r in entry['addedRecords']}
     for pid in entry['addedPersonIds']:  # the final record of every added person (links included)
-        records[pid] = copy.deepcopy(people[pid])
+        if pid in people:  # a person removed later keeps the record stored when it was added
+            records[pid] = copy.deepcopy(people[pid])
     entry['addedRecords'] = [records[pid] for pid in sorted(records)]
     entry.setdefault('backupDirectories', []).append(str(backup.relative_to(root)) if backup.is_relative_to(root) else str(backup))
     entry.setdefault('appliedOn', []).append(now.isoformat(timespec='seconds'))
@@ -653,9 +736,9 @@ def update_review_log(applier, root, backup, now):
             review[key] = {}
     review['renderStatus']['dataChangedSinceRender'] = True
     review['renderStatus']['status'] = 'PDF wymaga odświeżenia po zmianach danych.'
-    review['renderStatus']['pendingPersonIds'] = sorted(set(review['renderStatus'].get('pendingPersonIds', [])) | set(touched))
+    review['renderStatus']['pendingPersonIds'] = sorted((set(review['renderStatus'].get('pendingPersonIds', [])) | set(touched)) - removed)
     review['htmlStatus']['dataChangedSinceSnapshot'] = True
-    review['htmlStatus']['pendingPersonIds'] = sorted(set(review['htmlStatus'].get('pendingPersonIds', [])) | set(touched))
+    review['htmlStatus']['pendingPersonIds'] = sorted((set(review['htmlStatus'].get('pendingPersonIds', [])) | set(touched)) - removed)
     review['hasLocalChangesSincePublication'] = True
     review['missingParents'] = [{'personId': p['id'], 'MommyMissing': p['Mommy'] is None, 'DaddyMissing': p['Daddy'] is None}
                                 for p in data['people'] if p['Mommy'] is None or p['Daddy'] is None]
@@ -686,9 +769,11 @@ def apply_package(root, package, dry_run=False, layout=True, now=None):
     review = family_store.load_review(root)
     applier = Applier(data, translations, review, package)
     changed = applier.run()
+    check_removed(root, applier)
     result = {'changed': changed, 'counts': applier.counts, 'addedPersonIds': list(applier.added),
               'updatedPersonIds': sorted(applier.updated - set(applier.added)), 'backup': None,
-              'relationshipIds': applier.relationship_ids, 'issueIds': applier.issue_ids}
+              'relationshipIds': applier.relationship_ids, 'issueIds': applier.issue_ids,
+              'removedPersonIds': [r['record']['id'] for r in applier.removed]}
     if not changed:
         return result
     documents = validate(root, applier.data, applier.translations, layout)
@@ -731,6 +816,7 @@ def main(argv=None):
         return 0
     mode = 'DRY-RUN (nothing written)' if args.dry_run else f"APPLIED; backup: {result['backup']}"
     print(f'{mode}\n{counts}\nadded: {" ".join(result["addedPersonIds"]) or "-"}\n'
+          f'removed: {" ".join(result["removedPersonIds"]) or "-"}\n'
           f'updated: {" ".join(result["updatedPersonIds"]) or "-"}\nmarriages: {" ".join(result["relationshipIds"]) or "-"}\n'
           f'issues: {" ".join(result["issueIds"]) or "-"}')
     return 0

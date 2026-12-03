@@ -386,5 +386,81 @@ class ChangesTest(unittest.TestCase):
         both['operations'][0]['translations'] = {'ru': {'notes': 'Другое.'}}
         self.refused(both, 'both in translations and translationChanges')
 
+    def removal(self, pid, *extra):
+        return {'format': 'familyTree/changes@1', 'id': 'STORY-900-fix2', 'date': '2026-01-03', 'source': 'synthetic',
+                'operations': [*extra, {'op': 'removePerson', 'id': pid, 'before': self.people()[pid]}]}
+
+    def test_remove_a_duplicate_person(self):
+        self.apply()
+        package = self.removal('person_0011')
+        result = self.apply(package)
+        self.assertEqual(result['removedPersonIds'], ['person_0011'])
+        self.assertEqual(result['counts']['siblingPairsRemoved'], 3)
+        for lang in family_store.LANGUAGES:
+            self.assertNotIn('person_0011', {p['id'] for p in self.doc(lang)['people']}, lang)
+            self.assertNotIn('person_0011', json.dumps(self.doc(lang), ensure_ascii=False), lang)
+        self.assertEqual(self.people()['person_0003']['siblings'], ['person_0004'])
+        self.assertEqual(self.people()['person_0009']['siblings'], [])
+        review = self.review()
+        entry = next(u for u in review['updates'] if u['id'] == 'STORY-900-fix2')
+        self.assertEqual(entry['removedPersonIds'], ['person_0011'])
+        self.assertEqual(entry['removedRecords'][0]['record']['firstName'], 'Zofia')
+        self.assertEqual(entry['removedRecords'][0]['translations']['ru']['values']['firstName'], 'Софья')
+        self.assertEqual(entry['changes']['person_0009']['siblings'], {'before': ['person_0011'], 'after': []})
+        self.assertNotIn('person_0011', review['renderStatus']['pendingPersonIds'])
+        self.assertIn('person_0011', json.dumps(next(u for u in review['updates'] if u['id'] == 'STORY-900')),
+                      'history is not rewritten')
+        before = self.files()
+        self.assertFalse(self.apply(package)['changed'])
+        self.assertEqual(self.files(), before)
+
+    def test_remove_is_refused_while_references_remain(self):
+        self.apply()
+        self.refused(self.removal('person_0010'), 'still referenced by person_0003, relation_0002')
+        self.refused(self.removal('person_0012'), 'review.issues')
+        package = self.removal('person_0011')
+        package['operations'][0]['before'] = dict(package['operations'][0]['before'], notes='Inna.')
+        self.refused(package, 'differs from "before"')
+        presentation = {'version': 1, 'layout': {'before': [['person_0011', 'person_0004']]}}
+        family_store.presentation_path(self.root).write_text(json.dumps(presentation))
+        self.refused(self.removal('person_0011'), 'family-presentation.json')
+
+    def test_remove_with_explicit_review_retarget(self):
+        self.apply()
+        retarget = {'op': 'updateReview', 'list': 'issues', 'match': {'id': 'STORY900_Q01'},
+                    'fields': {'personIds': {'before': ['person_0012'], 'after': ['person_0003']}}}
+        unlink = {'op': 'updatePerson', 'id': 'person_0003', 'fields': {'Mommy': {'before': 'person_0012', 'after': None}}}
+        package = self.removal('person_0012', retarget, unlink)
+        self.refused(package, 'relation_0002')
+
+    def test_removed_id_is_never_added_again(self):
+        self.apply()
+        self.apply(self.removal('person_0011'))
+        self.refused(self.package, 'person_0011 was removed by STORY-900-fix2')
+        reuse = {'format': 'familyTree/changes@1', 'id': 'STORY-901', 'date': '2026-01-04', 'source': 'synthetic',
+                 'operations': [{'op': 'addPerson', 'id': 'person_0011', 'fields': {'firstName': 'Nowa'},
+                                 'translations': {'ru': {'firstName': 'Новая'}, 'uk': {'firstName': 'Нова'}}}]}
+        self.refused(reuse, 'never added again or reused')
+
+    def test_removed_person_takes_part_in_no_other_operation(self):
+        self.apply()
+        before = self.people()['person_0011']
+        for op in ({'op': 'updatePerson', 'id': 'person_0011', 'fields': {'notes': {'before': before['notes'], 'after': 'X.'}}},
+                   {'op': 'siblings', 'personIds': ['person_0011', 'person_0001']},
+                   {'op': 'updatePerson', 'id': 'person_0001', 'fields': {'Mommy': {'before': 'person_0002', 'after': 'person_0011'}}}):
+            with self.subTest(op=op['op']):
+                self.refused(self.removal('person_0011', op), 'which this package removes')
+        package = copy.deepcopy(self.package)  # added and removed by the same package
+        package['operations'].append({'op': 'removePerson', 'id': 'person_0011', 'before': {'id': 'person_0011'}})
+        self.refused(package, 'which this package removes')
+
+    def test_reference_search_respects_id_boundaries(self):
+        self.apply()
+        review = self.review()
+        review['issues'].append({'id': 'Q99', 'status': 'otwarte', 'personIds': [], 'topic': 'Inna osoba person_00110',
+                                 'question': 'Pytanie o person_00110?', 'effect': '-'})
+        family_store.review_path(self.root).write_text(family_store.dumps(review))
+        self.assertTrue(self.apply(self.removal('person_0011'))['changed'])
+
 if __name__ == '__main__':
     unittest.main(verbosity=1)
