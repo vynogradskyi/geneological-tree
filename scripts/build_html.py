@@ -1,12 +1,11 @@
 """Build the viewer payload from Data/ and refresh the offline snapshot. Never creates a PDF."""
 from pathlib import Path
-from io import BytesIO
 from datetime import datetime
 from zoneinfo import ZoneInfo
 import base64
 import hashlib
 import json
-from PIL import Image, ImageOps
+from photo_thumbs import thumbnail_bytes
 import family_store
 from genealogy_layout import create_layout
 from tree_json import language_payloads, translation_digest
@@ -17,12 +16,7 @@ OFFLINE_SNAPSHOT = 'web/family-data.js'
 
 
 def thumbnail(path):
-    with Image.open(path) as source:
-        image = ImageOps.exif_transpose(source).convert('RGB')
-    image.thumbnail((360, 480), Image.Resampling.LANCZOS)
-    stream = BytesIO()
-    image.save(stream, format='JPEG', quality=87, optimize=True)
-    return 'data:image/jpeg;base64,' + base64.b64encode(stream.getvalue()).decode()
+    return 'data:image/jpeg;base64,' + base64.b64encode(thumbnail_bytes(path)[0]).decode()
 
 
 def disconnected_people(data):

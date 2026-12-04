@@ -24,6 +24,7 @@ ui-debug*.log
 !/Data/Information/family-tree.schema.json
 !/Data/Information/family-tree-store.schema.json
 !/Data/Information/family-tree-view.schema.json
+!/Data/Information/family-tree-photo.schema.json
 
 # Generated offline snapshot with family data (file:// viewing).
 /web/family-data.js

@@ -62,6 +62,18 @@ class HostedBuildTest(unittest.TestCase):
         self.assertIn('id="download-pdf"', html)
         self.assertEqual(self.build(), (1, 1))
 
+    def test_TC_STORY_023_04_portraits_stay_on_hosting_without_storage_hosts(self):
+        self.build()
+        self.assertEqual((self.output / self.photo).read_bytes(), self.files[self.photo])
+        self.assertTrue(self.photo.startswith('photos/'))  # a path on the site itself, never an absolute Storage URL
+        forbidden = ('storage.googleapis.com', 'firebasestorage', 'appspot.com')
+        for path in self.output.rglob('*'):
+            if path.is_file() and path.suffix in ('.html', '.js', '.json', '.css', '.md'):
+                text = path.read_text(errors='ignore')
+                for host in forbidden:
+                    self.assertNotIn(host, text, f'{host} in {path.relative_to(self.output)}')
+        self.assertNotIn('storage', (ROOT / 'firebase.json').read_text().lower())  # Hosting only: no Storage deploy target
+
     def test_rejects_unsupported_manifest_and_inconsistent_json(self):
         self.manifest['version'] = 1
         with self.assertRaisesRegex(ValueError, 'No supported'):

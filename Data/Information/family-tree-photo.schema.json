@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Ссылки на портреты в Cloud Storage: документ familyTree/photo@1 и манифест переноса (STORY-023)",
+  "description": "Документ apps/familyTree/photos/{personId} описывает объекты одного назначенного портрета в Cloud Storage: оригинал без изменений и миниатюру. Объекты лежат по SHA-256 оригинала (apps/familyTree/photos/{sha256}/original.<ext> и thumb-<spec>.jpg) и не перезаписываются. Документ не входит в trees/main: карточки, details и поле photo не меняются. Манифест familyTree/photo-manifest@1 собирает scripts/photo_inventory.py в Data/Project/photo-sync (вне Git); npm run family:photos в репозитории platform читает его, проверяет SHA-256, загружает объекты и пишет документы. uploadedAt проставляет команда загрузки.",
+  "anyOf": [
+    { "$ref": "#/$defs/photoDocument" },
+    { "$ref": "#/$defs/manifest" }
+  ],
+  "$defs": {
+    "personId": { "type": "string", "pattern": "^person_[0-9]{4,}$" },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "sourcePath": { "type": "string", "pattern": "^photos/[A-Za-z0-9_.-]+\\.[A-Za-z0-9]+$" },
+    "original": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["object", "sha256", "size", "contentType"],
+      "properties": {
+        "object": { "type": "string", "pattern": "^apps/familyTree/photos/[0-9a-f]{64}/original\\.[a-z0-9]+$" },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "size": { "type": "integer", "minimum": 1 },
+        "contentType": { "enum": ["image/png", "image/jpeg", "image/webp", "image/gif"] }
+      }
+    },
+    "thumb": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["object", "sha256", "size", "width", "height", "spec"],
+      "properties": {
+        "object": { "type": "string", "pattern": "^apps/familyTree/photos/[0-9a-f]{64}/thumb-[a-z0-9-]+\\.jpg$" },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "size": { "type": "integer", "minimum": 1 },
+        "width": { "type": "integer", "minimum": 1, "maximum": 360 },
+        "height": { "type": "integer", "minimum": 1, "maximum": 480 },
+        "spec": { "type": "string", "pattern": "^[a-z0-9-]+$" }
+      }
+    },
+    "photoDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "personId", "photoId", "sourcePath", "original", "thumb", "accessClass", "uploadedAt", "sourceVersion"],
+      "properties": {
+        "schema": { "const": "familyTree/photo@1" },
+        "personId": { "$ref": "#/$defs/personId" },
+        "photoId": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+$" },
+        "sourcePath": { "$ref": "#/$defs/sourcePath" },
+        "original": { "$ref": "#/$defs/original" },
+        "thumb": { "$ref": "#/$defs/thumb" },
+        "accessClass": { "const": "public-portrait" },
+        "uploadedAt": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$" },
+        "sourceVersion": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "manifestItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["personId", "photoId", "sourcePath", "original", "thumb", "accessClass", "sourceVersion"],
+      "properties": {
+        "personId": { "$ref": "#/$defs/personId" },
+        "photoId": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+$" },
+        "sourcePath": { "$ref": "#/$defs/sourcePath" },
+        "original": { "$ref": "#/$defs/original" },
+        "thumb": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["object", "sha256", "size", "width", "height", "spec", "file"],
+          "properties": {
+            "object": { "type": "string", "pattern": "^apps/familyTree/photos/[0-9a-f]{64}/thumb-[a-z0-9-]+\\.jpg$" },
+            "sha256": { "$ref": "#/$defs/sha256" },
+            "size": { "type": "integer", "minimum": 1 },
+            "width": { "type": "integer", "minimum": 1, "maximum": 360 },
+            "height": { "type": "integer", "minimum": 1, "maximum": 480 },
+            "spec": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+            "file": { "type": "string", "pattern": "^thumbs/[0-9a-f]{64}-[a-z0-9-]+\\.jpg$" }
+          }
+        },
+        "accessClass": { "const": "public-portrait" },
+        "sourceVersion": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "manifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "generatedAt", "pillow", "thumbSpec", "summary", "photos"],
+      "properties": {
+        "schema": { "const": "familyTree/photo-manifest@1" },
+        "generatedAt": { "type": "string", "minLength": 1 },
+        "pillow": { "type": "string", "minLength": 1 },
+        "thumbSpec": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+        "summary": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["people", "uniqueOriginals", "originalBytes", "thumbBytes"],
+          "properties": {
+            "people": { "type": "integer", "minimum": 0 },
+            "uniqueOriginals": { "type": "integer", "minimum": 0 },
+            "originalBytes": { "type": "integer", "minimum": 0 },
+            "thumbBytes": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "photos": { "type": "array", "items": { "$ref": "#/$defs/manifestItem" } }
+      }
+    }
+  }
+}

@@ -568,6 +568,31 @@ class NarrowDesktopWindow(E2ETestCase):
         expect(self.page.locator('#mobile-quick-actions #go-root')).to_be_visible()
 
 
+class GuestWithoutStorage(E2ETestCase):
+    """TC-STORY-023-04: portraits of the guest page come from the site itself; Cloud Storage is never contacted."""
+    STORAGE_HOSTS = ('storage.googleapis.com', 'firebasestorage', 'appspot.com')
+
+    def test_TC_STORY_023_04_portraits_from_hosting_and_no_storage_requests(self):
+        requests = []
+        self.page.on('request', lambda request: requests.append(request.url))
+        self.page.reload()
+        self.page.wait_for_selector('.person-node')
+        details = self.ui.open_details(ROOT_ID)
+        details.locator('#enlarge-portrait').click()
+        self.assertTrue(self.page.evaluate('document.getElementById("full-photo").naturalWidth > 0'))
+        self.page.wait_for_timeout(300)
+        self.assertTrue(any(url.startswith(URL + 'photos/') for url in requests), 'Портрет должен идти с Hosting сайта')
+        for url in requests:
+            self.assertFalse(any(host in url for host in self.STORAGE_HOSTS), f'Обращение к Storage: {url}')
+            self.assertTrue(url.startswith(URL) or url.startswith('data:') or url.startswith('blob:'), f'Внешний запрос: {url}')
+        # the published snapshot itself does not mention a Storage host
+        for path in Path(SITE.name).rglob('*'):
+            if path.is_file() and path.suffix in ('.html', '.js', '.json', '.css'):
+                text = path.read_text(errors='ignore')
+                for host in self.STORAGE_HOSTS:
+                    self.assertNotIn(host, text, f'{host} в {path.name}')
+
+
 class EditorLock(unittest.TestCase):
     """TC-STORY-011-06 in the browser: the local editor with the source-of-truth flag is read-only."""
 
