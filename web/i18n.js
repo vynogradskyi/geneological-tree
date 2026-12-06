@@ -32,7 +32,10 @@ window.GenealogyI18n = (() => {
       element.dataset[key+'Source']=source;const rendered=translate(source);element.setAttribute(attr,rendered);element.dataset[key+'Rendered']=rendered;
     }
   }
+  const hasText=value=>typeof value==='string'?!!value.trim():value&&typeof value==='object'?Object.values(value).some(hasText):false;
+  const nameFields=['firstName','lastName','maidenName','patronymic','formerLastNames'];
   function person(raw,state,lang=language) {
+    if(state.viewData)return raw;  // the views of the data source are already in the language (web/family-model.js)
     if(lang==='pl')return raw;
     const result=structuredClone(raw),entry=state.translations?.[lang]?.people?.[raw.id];
     if(entry)for(const key of fields)if(Object.hasOwn(entry.values,key)&&JSON.stringify(entry.source[key])===JSON.stringify(raw[key]))result[key]=structuredClone(entry.values[key]);
@@ -40,11 +43,19 @@ window.GenealogyI18n = (() => {
   }
   function hasStale(raw,state){
     if(language==='pl')return false;
+    if(state.viewData){  // missing, or translated from an older Polish text (shown in Polish), in the card or in Details
+      return [raw.translation,raw.detailsTranslation].some(info=>info&&(info.missing.length>0||info.stale.some(key=>!nameFields.includes(key)&&hasText(raw[key]))));
+    }
     const entry=state.translations?.[language]?.people?.[raw.id];
-    const hasText=value=>typeof value==='string'?!!value.trim():value&&typeof value==='object'?Object.values(value).some(hasText):false;
-    return fields.some(key=>hasText(raw[key])&&!['firstName','lastName','maidenName','patronymic','formerLastNames'].includes(key)&&(!entry||!Object.hasOwn(entry.values,key)||JSON.stringify(entry.source[key])!==JSON.stringify(raw[key])));
+    return fields.some(key=>hasText(raw[key])&&!nameFields.includes(key)&&(!entry||!Object.hasOwn(entry.values,key)||JSON.stringify(entry.source[key])!==JSON.stringify(raw[key])));
   }
   function searchText(raw,state){
+    if(state.viewData){  // Polish values of the translated fields are in translation.pl
+      const pl=key=>raw.translation?.pl&&Object.hasOwn(raw.translation.pl,key)?raw.translation.pl[key]:raw[key];
+      return [pl('firstName'),pl('lastName'),pl('maidenName'),...(pl('formerLastNames')||[]),
+        raw.firstName,raw.lastName,raw.maidenName,...raw.formerLastNames,
+        ...Object.values(pl('birthPlace')||{}),...Object.values(raw.birthPlace||{}),raw.birthYear].filter(Boolean).join(' ');
+    }
     const p=person(raw,state);
     return [raw.firstName,raw.lastName,raw.maidenName,...raw.formerLastNames,
       p.firstName,p.lastName,p.maidenName,...p.formerLastNames,

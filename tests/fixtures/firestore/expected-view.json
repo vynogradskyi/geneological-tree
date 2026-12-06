@@ -25,7 +25,7 @@
     ]
    },
    "treeId": "main",
-   "version": "74ed87859690f408ff14f37fb2e24ee94f32a394b90cadbf1014534f0c5b5abf"
+   "version": "48ff7a2a9ea49f2c7b8015905d9f1c8985cc19744abdd518c729f2247e0cd8b5"
   },
   "/v1/family-tree/people/person_0001/details?lang=pl": {
    "fields": {
@@ -43,7 +43,7 @@
    "personId": "person_0001",
    "schema": "familyTree/view@1",
    "treeId": "main",
-   "version": "33f7b43115257dcda212687511bbd616ee5bce0d7469ab0c2d9f55965cde1aaa"
+   "version": "617a08ef729b7aff2517edc9d33fd5dbe5e0292ece69a00383fb6fe1a9ca4b09"
   },
   "/v1/family-tree/people/person_0001/details?lang=ru": {
    "fields": {
@@ -68,7 +68,7 @@
     "stale": []
    },
    "treeId": "main",
-   "version": "a94497f2aad89352456fc6f95c657da85979b343446e19102da7b41643ed962b"
+   "version": "2601bbcc11463b0325379933e086fbfa10dbe47555ae2dec1cb47ff504248e6a"
   },
   "/v1/family-tree/people/person_0001/details?lang=uk": {
    "fields": {
@@ -93,7 +93,7 @@
     "stale": []
    },
    "treeId": "main",
-   "version": "3a79fe01ad049fd3506dde1b6d4c3a386b8afe88a1e39688024382e8f9421ab6"
+   "version": "ddd273960fceedc78833ec1e929577567db16dbabc02db88aded23c435e92cd5"
   },
   "/v1/family-tree/people/person_0002/details?lang=en": {
    "fields": {
@@ -116,7 +116,7 @@
     "stale": []
    },
    "treeId": "main",
-   "version": "8ab9825573547547436d0245de26f49f4e6560e4a98022f50616875378dec0ce"
+   "version": "da2ab6242585f6eaec96d6cc92637ca46085df032d92dbf191d0be946fdc7474"
   },
   "/v1/family-tree/people/person_0002/details?lang=pl": {
    "fields": {
@@ -134,7 +134,7 @@
    "personId": "person_0002",
    "schema": "familyTree/view@1",
    "treeId": "main",
-   "version": "a11a030ce82a97f7af658da48a3d0f75383e04d7b9af4aa056f654fb306700ed"
+   "version": "ff83b229ba02b8f477393742db81ab6e9bb06ad8a42b91ee2dd85b0752959f05"
   },
   "/v1/family-tree/people/person_0002/details?lang=ru": {
    "fields": {
@@ -157,7 +157,7 @@
     "stale": []
    },
    "treeId": "main",
-   "version": "053e92ae457a6928a29e963edbc905e5c342964948890b5c9f9abb5eef8b6232"
+   "version": "03aa525b19cea05ccd678865a61c501c3a7dcdde5d0fcf62718ef657a2f1f413"
   },
   "/v1/family-tree/people/person_0002/details?lang=uk": {
    "fields": {
@@ -180,7 +180,7 @@
     "stale": []
    },
    "treeId": "main",
-   "version": "0d24ca947c6cb1b0a02fc07ef4886a5cb7b1ec1887542f8161fb3f0ec2fd38ea"
+   "version": "78411027f8379c35ceff7a9e5f5f7b3077df3c0c11c97ceb154f79bfa1faf76e"
   },
   "/v1/family-tree/people/person_0003/details?lang=en": {
    "fields": {
@@ -203,7 +203,7 @@
     "stale": []
    },
    "treeId": "main",
-   "version": "b749f6876bdc33d77119ab7d9149b070de984bc622c32be460fde744e03b7d75"
+   "version": "ace46d3a7fe0fee086e7577d6ddbce21d6e2472653f46da650675e6238e749f4"
   },
   "/v1/family-tree/people/person_0003/details?lang=pl": {
    "fields": {
@@ -221,7 +221,7 @@
    "personId": "person_0003",
    "schema": "familyTree/view@1",
    "treeId": "main",
-   "version": "6965bd827325264ef4780d0438f2661ca0f4ef2a6221dc19de0afb7bac11c061"
+   "version": "2a15e09a848e94b8c978e53737aaf0ad0919b1a9d01d02f73b7b3cd1645d41c5"
   },
   "/v1/family-tree/people/person_0003/details?lang=ru": {
    "fields": {
@@ -244,7 +244,7 @@
     "stale": []
    },
    "treeId": "main",
-   "version": "d15013dae631ca37af4fdcdd02ec83e8dc8b01e7cee1eaede549c637ac1bd488"
+   "version": "60218ae396c4639ab02b97585b0ccd428fa4e10ede44b067d190ac3b6dcdd4ca"
   },
   "/v1/family-tree/people/person_0003/details?lang=uk": {
    "fields": {
@@ -267,7 +267,7 @@
     "stale": []
    },
    "treeId": "main",
-   "version": "6f9163044eb0a6befbd3f53b0768c66532e07802687eb08593e12b33a4d67ec4"
+   "version": "6f3756bf7a0e7c759c8abe210eef6b92a360de4c9f07a8767b498d4d46a9890c"
   },
   "/v1/family-tree/people/person_0004/details?lang=en": {
    "fields": {
@@ -290,7 +290,7 @@
     "stale": []
    },
    "treeId": "main",
-   "version": "9683f04f7030201d1e20646ca7c01af11f4a06d397612eb25a987bfe85e5cca1"
+   "version": "fa5bacfbf7a2e11d5959c4eee6bb29fb851529a1ea929e3499a324337305151e"
   },
   "/v1/family-tree/people/person_0004/details?lang=pl": {
    "fields": {
@@ -308,7 +308,7 @@
    "personId": "person_0004",
    "schema": "familyTree/view@1",
    "treeId": "main",
-   "version": "415a957c6c4130f4c07a83ae61beb0d885bd8f1b4b3f25f928b050ea45a9d836"
+   "version": "95ed34c890e03cb4dc0a3f05db7c323e9684461c667831707785a7a81b5a054c"
   },
   "/v1/family-tree/people/person_0004/details?lang=ru": {
    "fields": {
@@ -331,7 +331,7 @@
     "stale": []
    },
    "treeId": "main",
-   "version": "3d56ed3b56584a16e16a808c7d0c9b05720673b5e3f42632677b0bd0bfd84b7a"
+   "version": "e4a53bc4fb32809ab09e90ce314df70fb3cd491aa1664f69f07868a83679421f"
   },
   "/v1/family-tree/people/person_0004/details?lang=uk": {
    "fields": {
@@ -354,7 +354,7 @@
     "stale": []
    },
    "treeId": "main",
-   "version": "7514274377ee3325e35df33afab8304e497410c80f3a6a12e2aba18193aaeb65"
+   "version": "e533c071534c9a1d6adce24cc49d66e592c35a3c7d9a40861c33d67541113a5d"
   },
   "/v1/family-tree/people/person_0005/details?lang=en": {
    "fields": {
@@ -379,7 +379,7 @@
     "stale": []
    },
    "treeId": "main",
-   "version": "f07b743118ca256514cb50a97ce48d6c368c4ea1092aa8bd58c1b9809417e78f"
+   "version": "3b29ee63c6ec0e66dfcad7a5f5b676bc0487b5c64dfcd0a1ae0f3a6f22716259"
   },
   "/v1/family-tree/people/person_0005/details?lang=pl": {
    "fields": {
@@ -397,7 +397,7 @@
    "personId": "person_0005",
    "schema": "familyTree/view@1",
    "treeId": "main",
-   "version": "983833f1dfff9cf38484c0396a6c9617051026d9cd01879fc8e465e9c0258ed9"
+   "version": "5e1ce418e6d20eaa69a6b35812dcca97ad3c61449028f80146bea5066abedb7d"
   },
   "/v1/family-tree/people/person_0005/details?lang=ru": {
    "fields": {
@@ -426,7 +426,7 @@
     "stale": []
    },
    "treeId": "main",
-   "version": "3a0c89121bd23bf3872811c5db8ed9a6f3dd508f90484785c400af01a0ce2b6a"
+   "version": "bc675d01b4332859b554b12c1a8f30cfb8fc86738d009d6b99b3d8d287548fc9"
   },
   "/v1/family-tree/people/person_0005/details?lang=uk": {
    "fields": {
@@ -451,7 +451,7 @@
     "stale": []
    },
    "treeId": "main",
-   "version": "3998a7a0e1955932b33b650a544b6b2f6f5d386cb6886d4e2822f2c4638fe83d"
+   "version": "515c6104e67374dc9b99187ff8e73d63d61f8a9ada20f9506ce585577da9b0b0"
   },
   "/v1/family-tree/people/person_0006/details?lang=en": {
    "fields": {
@@ -486,7 +486,7 @@
     "stale": []
    },
    "treeId": "main",
-   "version": "4b59f0a48897aab6bcd903b2dc4034f2c05c0dbf4d0b69015338b6f9c69b967e"
+   "version": "b4a036db99658a42a0d81d35cd96dabeed067c7612b8eeb2e0bfc8e913ea9836"
   },
   "/v1/family-tree/people/person_0006/details?lang=pl": {
    "fields": {
@@ -509,7 +509,7 @@
    "personId": "person_0006",
    "schema": "familyTree/view@1",
    "treeId": "main",
-   "version": "c8b51909ced7c0e590a7fc393b2ac14f7cecb13014aff59c29a8ece6561382a7"
+   "version": "378f7c5610c70094f58a62babbd260d2812da7aa0532cedf07085aadb47a4363"
   },
   "/v1/family-tree/people/person_0006/details?lang=ru": {
    "fields": {
@@ -544,7 +544,7 @@
     "stale": []
    },
    "treeId": "main",
-   "version": "d84be16ae6e5fab1150a359456e1700a0de7418b8a517c7b6e3f1a642c07473a"
+   "version": "a9c73f3882ea6e3f28606e8d436c9bd33d648e9ceba5b334205a076986c38e5e"
   },
   "/v1/family-tree/people/person_0006/details?lang=uk": {
    "fields": {
@@ -579,7 +579,7 @@
     "stale": []
    },
    "treeId": "main",
-   "version": "877716fef897750db4b252b224283881a1ac39b1e0bdf87df2b434be3e0ab77f"
+   "version": "b0306fea195b504763fc5351e7c2cb755ada6027ebcf993f3bff000c5e4542b3"
   },
   "/v1/family-tree/people/person_0007/details?lang=en": {
    "fields": {
@@ -602,7 +602,7 @@
     "stale": []
    },
    "treeId": "main",
-   "version": "795f05eabb82019a735d417fcc9cc45c9bbfcbfca7efe189752e313bbad39d55"
+   "version": "d103fe49f0591e1b4292f746cfc0b11586f2e305ef6850c2ed29b5d52286270f"
   },
   "/v1/family-tree/people/person_0007/details?lang=pl": {
    "fields": {
@@ -620,7 +620,7 @@
    "personId": "person_0007",
    "schema": "familyTree/view@1",
    "treeId": "main",
-   "version": "b6d0e963cbe5ebb5bb6623fed042510c13f5aff2b6ff5cb6993e9a93cd4b986c"
+   "version": "57e4eee991e2a8fa11be13b64abc967f2e0b3552758d36dd879b0da317cd62c6"
   },
   "/v1/family-tree/people/person_0007/details?lang=ru": {
    "fields": {
@@ -643,7 +643,7 @@
     "stale": []
    },
    "treeId": "main",
-   "version": "1cdd40abeeb5c16058d5d9d7f8ed9de2d44a24ca69e83581637a70a36517d576"
+   "version": "0783899b7b44f93c862e335a73439f50e79424af675440b46c36584a6d50c74d"
   },
   "/v1/family-tree/people/person_0007/details?lang=uk": {
    "fields": {
@@ -666,11 +666,10 @@
     "stale": []
    },
    "treeId": "main",
-   "version": "4e0f94dac0c6f094a0f28ee34264c189ce4baca5b59443bdce3b733386fd65ab"
+   "version": "4442a60890872138ec77ab802a4fddda2f3e4aa6a9e84e9ab7ba59edf524ee8b"
   },
   "/v1/family-tree/people/person_0008/details?lang=en": {
    "fields": {
-    "deathDateNote": "około",
     "deathPlace": {
      "city": null,
      "country": null,
@@ -685,18 +684,15 @@
    "personId": "person_0008",
    "schema": "familyTree/view@1",
    "translation": {
-    "missing": [
-     "deathDateNote"
-    ],
+    "missing": [],
     "pl": {},
     "stale": []
    },
    "treeId": "main",
-   "version": "a5c3bc2a3ef7754448ff33b1f6ed7b24cfef42bc31ee4067e366620f3b6a59ea"
+   "version": "1bb5b84c3b547cf90418f75a66c53b4fb781cd231a1f12f27bb353f019c0fa24"
   },
   "/v1/family-tree/people/person_0008/details?lang=pl": {
    "fields": {
-    "deathDateNote": "około",
     "deathPlace": {
      "city": null,
      "country": null,
@@ -711,11 +707,10 @@
    "personId": "person_0008",
    "schema": "familyTree/view@1",
    "treeId": "main",
-   "version": "b034aeec258ae4782999ae0ac168a6f8dc89c2ffc62e43172394fe2535766389"
+   "version": "b2800c27cf34d87a767acd7b2b93fed4f6c55e7f421087b4ce268044e6574324"
   },
   "/v1/family-tree/people/person_0008/details?lang=ru": {
    "fields": {
-    "deathDateNote": "около",
     "deathPlace": {
      "city": null,
      "country": null,
@@ -731,17 +726,14 @@
    "schema": "familyTree/view@1",
    "translation": {
     "missing": [],
-    "pl": {
-     "deathDateNote": "około"
-    },
+    "pl": {},
     "stale": []
    },
    "treeId": "main",
-   "version": "515606fd2ac7b9c8f8cbceab23b9b5a1450fb04993c6e79736a5c6eab4ccfeb2"
+   "version": "3bc0543b46ab096861278b8c1e42d62d39dd38054a0c3d051d8bce6cfba229e6"
   },
   "/v1/family-tree/people/person_0008/details?lang=uk": {
    "fields": {
-    "deathDateNote": "około",
     "deathPlace": {
      "city": null,
      "country": null,
@@ -756,14 +748,12 @@
    "personId": "person_0008",
    "schema": "familyTree/view@1",
    "translation": {
-    "missing": [
-     "deathDateNote"
-    ],
+    "missing": [],
     "pl": {},
     "stale": []
    },
    "treeId": "main",
-   "version": "199e06ce1a052a2df048b9825ec44ffa282c3b04cd72d35136727790efcdcab3"
+   "version": "f5a1e1674f8de2145aba15ae134947dd4a44ecd449ca1f38e4d2598024e6d858"
   },
   "/v1/family-tree/people/person_0009/details?lang=en": {
    "fields": {
@@ -786,7 +776,7 @@
     "stale": []
    },
    "treeId": "main",
-   "version": "1fe3248f84a84ef14914cf357febebd3fd48b760c1dd8d98719ce2f938675c53"
+   "version": "78af942a82766d1b0dfd879daf2e65b4f4eec9e557156d69f0c9387d0cd7770d"
   },
   "/v1/family-tree/people/person_0009/details?lang=pl": {
    "fields": {
@@ -804,7 +794,7 @@
    "personId": "person_0009",
    "schema": "familyTree/view@1",
    "treeId": "main",
-   "version": "aa48f0e18baf3a660ce68a6615aa2f1d0ccac0256b70ec467ca30c95ea7d084c"
+   "version": "581a9256d8605a66c32cfecb4f739b94137bd9d4e0b4068d16c2f1c98ee44919"
   },
   "/v1/family-tree/people/person_0009/details?lang=ru": {
    "fields": {
@@ -827,7 +817,7 @@
     "stale": []
    },
    "treeId": "main",
-   "version": "f74a61d0fba848130dcb3514a95524695974127369822806425a12bc5ecc45d7"
+   "version": "fd0a1ed94bdc74fed0baf214edb5777a1ec15f05b3a27bfccb250b20fcdd0d3a"
   },
   "/v1/family-tree/people/person_0009/details?lang=uk": {
    "fields": {
@@ -850,7 +840,7 @@
     "stale": []
    },
    "treeId": "main",
-   "version": "9d6f5d3d48064efd7e6bfbd9622b95911fefc550c7e3b8e1b2880fe918638e1f"
+   "version": "47d2ac61f25370f6fda76b9369e1e3027f381b2d06d9a00b186638761df47044"
   },
   "/v1/family-tree/people/person_0010/details?lang=en": {
    "fields": {
@@ -873,7 +863,7 @@
     "stale": []
    },
    "treeId": "main",
-   "version": "e77be4fb60bb106c83b83f34a9eb81081f3228468c18b1a56fbeaa6c44b4a796"
+   "version": "2cfaf447d2948b62b38d76eb0f6ec10d43a2955c3c2c423dd7474767ded50003"
   },
   "/v1/family-tree/people/person_0010/details?lang=pl": {
    "fields": {
@@ -891,7 +881,7 @@
    "personId": "person_0010",
    "schema": "familyTree/view@1",
    "treeId": "main",
-   "version": "3add45914bd2f4f0f4ee1b70f0b81069a27067d865e9db477fdd57d859b1ff1b"
+   "version": "f021ce9722ec82449cc93780d754f6e2c2503c67dae53cf4da724bd0707ae817"
   },
   "/v1/family-tree/people/person_0010/details?lang=ru": {
    "fields": {
@@ -914,7 +904,7 @@
     "stale": []
    },
    "treeId": "main",
-   "version": "3c1f6eca6325c539132c53e87c8429efbb87c60413b473249e3d89635990d8ed"
+   "version": "d8bb3a01474dab6775b70ec4047b4f18b4fb6ee856e9d83ab679f11a8695e7ee"
   },
   "/v1/family-tree/people/person_0010/details?lang=uk": {
    "fields": {
@@ -937,7 +927,7 @@
     "stale": []
    },
    "treeId": "main",
-   "version": "6d8c688f1b0f5854f301f40412234d8a0e52910d17bd7d3b7f71ee7cc0645fc3"
+   "version": "ce9f0e94469902a209be2eb2e3403b1b0cfcea1719db628cf497fcd7fa544805"
   },
   "/v1/family-tree/people/person_0011/details?lang=en": {
    "fields": {
@@ -960,7 +950,7 @@
     "stale": []
    },
    "treeId": "main",
-   "version": "b1506b9e1c647115cdcc603e41192b85e597c42980fe26b8b27dc5c21aa1bb47"
+   "version": "a85ba01e2cc9a04096b8fd5c842e0bef09d5389d65f3294fd0f6ab1f30b372ef"
   },
   "/v1/family-tree/people/person_0011/details?lang=pl": {
    "fields": {
@@ -978,7 +968,7 @@
    "personId": "person_0011",
    "schema": "familyTree/view@1",
    "treeId": "main",
-   "version": "0a7cb724625a90918cd825734389d1daa2fa1235b8372b33ee280f890c2c015e"
+   "version": "1a48b50876df4e5117aa2a163f2a934fd17c2f4bc12dc2af9c537385dddfb13e"
   },
   "/v1/family-tree/people/person_0011/details?lang=ru": {
    "fields": {
@@ -1001,7 +991,7 @@
     "stale": []
    },
    "treeId": "main",
-   "version": "2f9e091226a9d10562c396f32657d6effa3e7add17909fe7c99afa76804cf78f"
+   "version": "5818ee03b4a87b200c1efc3471c851de4cfdc6b8d4d8a4d3d02563a02a2c4a62"
   },
   "/v1/family-tree/people/person_0011/details?lang=uk": {
    "fields": {
@@ -1024,7 +1014,7 @@
     "stale": []
    },
    "treeId": "main",
-   "version": "a3161032c33b13c76ce566abb7ecb2488614c2ee977ddbfb855117aa6b47628e"
+   "version": "0b4c31bc540b9031c40de28d7796c48db070401256af26379c19669adde5eaef"
   },
   "/v1/family-tree/people/person_0012/details?lang=en": {
    "fields": {
@@ -1047,7 +1037,7 @@
     "stale": []
    },
    "treeId": "main",
-   "version": "3abcae8b559e27df20b38db41835d443174e204843722d08353ffb86efac5d77"
+   "version": "9023bb4714f79b03f9f5af6f4ba06f84a9d9cbc4aefa1bcde45f612fabfb366d"
   },
   "/v1/family-tree/people/person_0012/details?lang=pl": {
    "fields": {
@@ -1065,7 +1055,7 @@
    "personId": "person_0012",
    "schema": "familyTree/view@1",
    "treeId": "main",
-   "version": "0d65f1c0e3edc215796ece44d4a9157c3ce7d570852fd6c58a32ee9d34e2e373"
+   "version": "719d15d10cafc1641b5df44e6868019bd77fbf1f6afdc7aa1082253ef84c7812"
   },
   "/v1/family-tree/people/person_0012/details?lang=ru": {
    "fields": {
@@ -1088,7 +1078,7 @@
     "stale": []
    },
    "treeId": "main",
-   "version": "9c5a6a8ef3d329f4f882057d7b1535b4693af2973ce1b528dadd09c1714bcf38"
+   "version": "176fc7240e6c8606a387b02e87cca7fd0259ddde31d504f01e0c731621506f99"
   },
   "/v1/family-tree/people/person_0012/details?lang=uk": {
    "fields": {
@@ -1111,7 +1101,7 @@
     "stale": []
    },
    "treeId": "main",
-   "version": "7ef57a3023c778c046c0c880c71d6ab1c988a0cd42feb16f36875091bc6bc6f1"
+   "version": "2dc1367bc01c1b05fa8eb7516a9b4280981be5a32ca6d295a909e139929bce6a"
   },
   "/v1/family-tree/people?lang=en": {
    "kind": "people",
@@ -1280,6 +1270,7 @@
      },
      "birthYear": 1952,
      "deathDate": "2001",
+     "deathDateNote": "około",
      "deathYear": 2001,
      "firstName": "Adam",
      "formerLastNames": [],
@@ -1287,7 +1278,9 @@
      "lastName": "Testowy",
      "maidenName": null,
      "translation": {
-      "missing": [],
+      "missing": [
+       "deathDateNote"
+      ],
       "pl": {},
       "stale": []
      }
@@ -1379,7 +1372,7 @@
    },
    "schema": "familyTree/view@1",
    "treeId": "main",
-   "version": "589eda51e580fa7b1185e43095caf5638307bd4dbe4225ce207ab7a2b5936b8f"
+   "version": "0e088af421450bde6cba92c7e6b2d0bd82e5ac5e78456b53ca612f1738a02ed4"
   },
   "/v1/family-tree/people?lang=pl": {
    "kind": "people",
@@ -1507,6 +1500,7 @@
      },
      "birthYear": 1952,
      "deathDate": "2001",
+     "deathDateNote": "około",
      "deathYear": 2001,
      "firstName": "Adam",
      "formerLastNames": [],
@@ -1581,7 +1575,7 @@
    },
    "schema": "familyTree/view@1",
    "treeId": "main",
-   "version": "19b27dc26dcf93c99c6e56b5fab9b68efcfdf0c8f8af2bd904ed906b709b6f3e"
+   "version": "e5e4844facc3e68099cecda75e1da3c1d3dbcc8ea574514122fa63af7bb7a4c0"
   },
   "/v1/family-tree/people?lang=ru": {
    "kind": "people",
@@ -1755,6 +1749,7 @@
      },
      "birthYear": 1952,
      "deathDate": "2001",
+     "deathDateNote": "около",
      "deathYear": 2001,
      "firstName": "Adam",
      "formerLastNames": [],
@@ -1763,7 +1758,9 @@
      "maidenName": null,
      "translation": {
       "missing": [],
-      "pl": {},
+      "pl": {
+       "deathDateNote": "około"
+      },
       "stale": []
      }
     },
@@ -1854,7 +1851,7 @@
    },
    "schema": "familyTree/view@1",
    "treeId": "main",
-   "version": "2573257c74bfbc16aeb1110bd86a9bf942c53a913bbce6ddd71b421dff7334d1"
+   "version": "0734803eb6d61a339ee36d990fa5ec248e7a593f866c8d72fe953fb3bae93f6d"
   },
   "/v1/family-tree/people?lang=uk": {
    "kind": "people",
@@ -2023,6 +2020,7 @@
      },
      "birthYear": 1952,
      "deathDate": "2001",
+     "deathDateNote": "około",
      "deathYear": 2001,
      "firstName": "Adam",
      "formerLastNames": [],
@@ -2030,7 +2028,9 @@
      "lastName": "Testowy",
      "maidenName": null,
      "translation": {
-      "missing": [],
+      "missing": [
+       "deathDateNote"
+      ],
       "pl": {},
       "stale": []
      }
@@ -2122,7 +2122,7 @@
    },
    "schema": "familyTree/view@1",
    "treeId": "main",
-   "version": "eba23737d8e2aa8e29fc8cecdb0c91d518c9dccd1b79e432a7fd0c8fb4aafb35"
+   "version": "6a68fcfc94d389c382233087d2305500368dcd474aecafc8dc08020aea9ce965"
   },
   "/v1/family-tree/tree": {
    "kind": "tree",
@@ -2290,7 +2290,7 @@
    "schema": "familyTree/view@1",
    "sourceVersion": "1.2",
    "treeId": "main",
-   "version": "6d1b60f369a2846fbe7462a6e5208cced880d9408aac49c29492e41539f35c27"
+   "version": "9d2b39a6cee93445a73047b05f8b9a40cee4679d221cc9e1613c9f738d2977a5"
   }
  }
 }

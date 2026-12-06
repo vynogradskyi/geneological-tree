@@ -12,3 +12,38 @@ main { display:flex; flex-direction:column; flex:1; min-height:0; }
 .mobile-menu-body .page-footer>p { margin-top:16px; white-space:normal; }
 .viewport .map-hint { display:none; }
 @media(max-height:500px) { .page-header { padding-block:12px; } }
+/* Skeletons while data load (STORY-021): same size as the content they stand for, a light pulse, none for reduced motion.
+   A translucent dark tint reads on every card surface (plain, branch tint); a translucent light one on the dark card
+   of the selected family line. */
+@keyframes skeleton-pulse { 0%,100% { opacity:1; } 50% { opacity:.5; } }
+.node-skeleton,.skeleton-line { background:rgba(36,66,46,.15); animation:skeleton-pulse 1.4s ease-in-out infinite; }
+.person-node .node-photo.node-skeleton { background:rgba(36,66,46,.15); }
+.skeleton-line { display:block; border-radius:4px; color:transparent; margin-inline:auto; }
+.node-names>.skeleton-line { height:15px; width:72%; margin-top:3px; }
+.node-names>.skeleton-line+.skeleton-line { width:52%; }
+.node-dates.skeleton-line { height:13px; width:58%; }
+.person-node.lineage-member .node-skeleton,.person-node.lineage-member .node-photo.node-skeleton,.person-node.lineage-member .skeleton-line { background:rgba(255,255,255,.25); }
+.hero-skeleton { display:block; width:100%; height:300px; border-radius:10px; margin-bottom:23px; }
+.mobile-view .hero-skeleton { grid-column:1; grid-row:1/span 5; width:110px; height:144px; margin:0; align-self:start; }
+.details-wait,.details-error { font-size:15px; }
+.details-error button { margin-top:12px; }
+.load-error { position:fixed; bottom:25px; left:50%; transform:translateX(-50%); display:flex; gap:12px; align-items:center; background:#8a3b2d; color:#fff; padding:10px 14px 10px 20px; max-width:90vw; border-radius:9px; box-shadow:0 5px 30px #17362330; z-index:31; font-size:14px; }
+.load-error[hidden] { display:none; }
+.load-error button { min-height:40px; color:#23392f; }
+@media (prefers-reduced-motion: reduce) { .node-skeleton,.skeleton-line { animation:none; } }
+/* Sign-in and the family mode (STORY-027): a button in the actions of the header (in the menu on a phone, so the
+   header does not grow), the permanent badge of the mode, a panel for errors and notices. */
+.family-account { display:flex; align-items:center; gap:10px; min-width:0; }
+.family-user { display:inline-flex; align-items:center; gap:8px; min-width:0; }
+.family-email { max-width:190px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; color:var(--muted); }
+.family-badge { display:inline-block; font:600 11px/1 Arial,sans-serif; padding:4px 8px; border-radius:99px; background:#dce9df; color:#23392f; white-space:nowrap; vertical-align:middle; }
+.mobile-title .family-badge { margin-left:6px; font-size:10px; padding:3px 6px; }
+.family-account[hidden], .family-user[hidden], .family-badge[hidden], .family-panel[hidden], .family-wait[hidden], .family-panel button[hidden] { display:none; }
+.family-wait { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:#f6f4ee; z-index:40; font-size:16px; color:#23392f; }
+.family-panel { position:fixed; left:50%; top:40%; transform:translate(-50%,-50%); z-index:41; background:#fff; border:1px solid var(--border); border-radius:12px; padding:20px 22px; width:max-content; max-width:min(92vw,420px); box-shadow:0 5px 30px #17362340; }
+.family-panel p { margin:0; font-size:15px; line-height:1.5; }
+.family-panel-actions { display:flex; gap:10px; margin-top:14px; flex-wrap:wrap; }
+.family-blocked .toolbar, .family-blocked #viewport, .family-blocked #desktop-footer { visibility:hidden; }
+.mobile-view .family-account { flex-direction:column; align-items:stretch; }
+.mobile-view .family-user { flex-wrap:wrap; }
+.mobile-view .family-email { max-width:none; }

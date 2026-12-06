@@ -1,0 +1,260 @@
+"""Synthetic stand-ins for everything the family mode talks to (STORY-027), for the browser tests.
+
+One FamilyMock is installed on a Playwright context and answers, with no network at all:
+  - the family API (https://api.family.test/v1/family-tree/...): the views of the synthetic site (data/view) with a
+    deliberate difference from the guest snapshot (the first name of FATHER), ETag/304, 401/403/429/503, a per-account
+    right table, the same order of checks as platform/api/src/familyTree/routes.ts;
+  - Firestore REST: the documents apps/familyTree/photos/{personId} (familyTree/photo@1) of the portraits of the site;
+  - Cloud Storage REST: the thumbnails and originals, only with `Authorization: Firebase <token>` of a member;
+  - the Firebase Web SDK copy (web/vendor/firebase-auth.js) is replaced by a stub with the same interface
+    (window.GenealogyFirebase.connect), whose accounts and session live in localStorage key `fake-auth-session`.
+Every other address outside the site is aborted. The log records every request that reached a mocked address.
+Tokens are `token-<uid>` (`-fresh` after a forced refresh); access: uid -> 'viewer' | 'editor' | None (403) | 'disabled'.
+"""
+import hashlib
+import json
+from pathlib import Path
+import re
+import threading
+from urllib.parse import parse_qs, unquote, urlsplit
+
+API = 'https://api.family.test'
+PROJECT = 'demo-project'
+BUCKET = f'{PROJECT}.firebasestorage.app'
+PREFIX = '/v1/family-tree'
+SESSION_KEY = 'fake-auth-session'
+DIFFERENT_PERSON, DIFFERENT_NAME = 'person_0002', 'ApiOjciec'  # the API and the snapshot disagree on this first name
+CONFIG = {'schema': 'familyTree/web-config@1',
+          'firebase': {'apiKey': 'demo-key', 'authDomain': 'demo-project.firebaseapp.com', 'projectId': PROJECT,
+                       'appId': '1:123:web:abc', 'storageBucket': BUCKET},
+          'api': {'baseUrl': API}}
+ACCOUNTS = {
+    'member': {'uid': 'u-member', 'email': 'member@example.test', 'name': 'Member'},
+    'member2': {'uid': 'u-member2', 'email': 'member2@example.test', 'name': 'Second'},
+    'nomember': {'uid': 'u-none', 'email': 'none@example.test', 'name': 'None'},
+    'disabled': {'uid': 'u-disabled', 'email': 'off@example.test', 'name': 'Off'},
+    'otherapp': {'uid': 'u-other', 'email': 'other@example.test', 'name': 'Other'},
+}
+ACCESS = {'u-member': 'viewer', 'u-member2': 'viewer', 'u-none': None, 'u-disabled': None, 'u-other': None}
+
+SDK_STUB = """
+(function () {
+  const KEY = %(key)r, state = window.__fakeAuth = window.__fakeAuth || {};
+  state.loads = (state.loads || 0) + 1;
+  const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
+  window.GenealogyFirebase = {connect(config) {
+    state.config = config;
+    const listeners = []; let current = read();
+    const emit = () => listeners.forEach(callback => callback(current));
+    window.addEventListener('storage', event => { if (event.key === KEY) { current = read(); emit(); } });
+    return {
+      onChange(callback) { listeners.push(callback); setTimeout(() => callback(current), state.restoreDelay || 0); return () => {}; },
+      async signIn() {
+        state.signIns = (state.signIns || 0) + 1;
+        const choice = state.next || 'member';
+        if (choice === 'cancel') throw Object.assign(new Error('closed'), {code: 'auth/popup-closed-by-user'});
+        if (choice === 'blocked') throw Object.assign(new Error('blocked'), {code: 'auth/popup-blocked'});
+        current = state.accounts[choice]; state.fresh = false; localStorage.setItem(KEY, JSON.stringify(current)); emit(); return current;
+      },
+      async signOut() {  // like the SDK: the session ends a moment later, the token still works in that window
+        state.signOuts = (state.signOuts || 0) + 1;
+        await new Promise(resolve => setTimeout(resolve, state.signOutDelay === undefined ? 40 : state.signOutDelay));
+        current = null; localStorage.removeItem(KEY); emit();
+      },
+      async token(force) {  // like the SDK: after a refresh the fresh token is the current one
+        if (state.tokenError) throw Object.assign(new Error('token'), {code: state.tokenError});
+        if (force) { state.refreshes = (state.refreshes || 0) + 1; state.fresh = true; }
+        return current ? 'token-' + current.uid + (state.fresh ? '-fresh' : '') : null;
+      }
+    };
+  }};
+})();
+""" % {'key': SESSION_KEY}
+
+
+def sha256(raw):
+    return hashlib.sha256(raw).hexdigest()
+
+
+class FamilyMock:
+    def __init__(self, site, site_url):
+        self.site, self.site_url = Path(site), site_url.rstrip('/')
+        self.origin = urlsplit(site_url).scheme + '://' + urlsplit(site_url).netloc
+        self.views = {}
+        view_dir = self.site / 'data/view'
+        for path in view_dir.rglob('*.json'):
+            if path.name not in ('meta.json', 'config.json'):
+                self.views[path.relative_to(view_dir).as_posix()] = path.read_bytes()
+        for lang in ('pl', 'ru', 'en', 'uk'):  # the difference between the API and the guest snapshot
+            name = f'people.{lang}.json'
+            view = json.loads(self.views[name])
+            view['people'][DIFFERENT_PERSON]['firstName'] = DIFFERENT_NAME
+            self.views[name] = json.dumps(view, ensure_ascii=False, separators=(',', ':')).encode()
+        self.meta = json.loads((view_dir / 'meta.json').read_text())
+        self.objects, self.documents = {}, {}
+        for pid, portrait in self.meta['portraits'].items():
+            thumb, original = (self.site / portrait['thumb']).read_bytes(), (self.site / portrait['original']).read_bytes()
+            base = f'apps/familyTree/photos/{sha256(original)}'
+            thumb_object, original_object = f'{base}/thumb-fit360x480-q87.jpg', f'{base}/original.png'
+            self.objects[thumb_object], self.objects[original_object] = thumb, original
+            self.documents[pid] = {'schema': 'familyTree/photo@1', 'personId': pid,
+                'original': {'object': original_object, 'sha256': sha256(original), 'size': len(original), 'contentType': 'image/png'},
+                'thumb': {'object': thumb_object, 'sha256': sha256(thumb), 'size': len(thumb), 'width': portrait['width'],
+                          'height': portrait['height'], 'spec': 'fit360x480-q87'}}
+        self.access = dict(ACCESS)
+        self.log = []
+        self.api_fault = None        # callable(path) -> (status, body) or None
+        self.photo_fault = {}        # personId -> 404 | 403 | 'broken' | 'no-document'
+        self.expired = set()         # uids whose tokens the API refuses (401), even fresh ones
+        self.expired_once = set()    # uids whose first token is refused, a fresh one works
+        self.offline = False
+        self.held, self.holds = [], []
+        self.lock = threading.Lock()
+
+    # -- helpers for the tests -------------------------------------------------------------------------------
+    def requests(self, kind=None, contains=''):
+        return [item for item in self.log if (kind is None or item['kind'] == kind) and contains in item['url']]
+
+    def api_paths(self):
+        return [item['url'][len(API):] for item in self.log if item['kind'] == 'api' and item['method'] == 'GET']
+
+    def hold(self, kind, contains=''):
+        """Requests of this kind (and url part) wait until release(); returns the hold."""
+        hold = {'kind': kind, 'contains': contains, 'routes': []}
+        self.holds.append(hold)
+        return hold
+
+    def release(self, hold, fail=None, abort=False):
+        self.holds.remove(hold)
+        for route in hold['routes']:
+            if abort:
+                route.abort('internetdisconnected')
+            elif fail:
+                route.fulfill(status=fail, body='{}', headers=self.cors())
+            else:
+                self.answer(route)
+        hold['routes'].clear()
+
+    # -- installation ----------------------------------------------------------------------------------------
+    def install(self, context):
+        context.add_init_script('window.__fakeAuth = Object.assign(window.__fakeAuth || {}, {accounts: %s});' % json.dumps(ACCOUNTS))
+        context.route(re.compile(r'.*'), self.handle)
+        return self
+
+    def cors(self):
+        return {'access-control-allow-origin': self.origin, 'access-control-allow-headers': 'Authorization, If-None-Match',
+                'access-control-expose-headers': 'ETag, Retry-After', 'vary': 'Origin'}
+
+    def handle(self, route):
+        url = route.request.url
+        if url.startswith(self.origin + '/'):
+            if url.endswith('/web/vendor/firebase-auth.js') and getattr(self, 'stub_sdk', True):
+                self.log.append({'kind': 'sdk', 'method': 'GET', 'url': url, 'headers': {}})
+                return route.fulfill(status=200, content_type='application/javascript', body=SDK_STUB)
+            return route.continue_()
+        host = urlsplit(url).netloc
+        kind = {'api.family.test': 'api', 'firestore.googleapis.com': 'firestore', 'firebasestorage.googleapis.com': 'storage'}.get(host)
+        if kind is None:
+            self.log.append({'kind': 'other', 'method': route.request.method, 'url': url, 'headers': {}})
+            return route.abort()
+        if self.offline:
+            return route.abort('internetdisconnected')
+        if route.request.method == 'OPTIONS':
+            return route.fulfill(status=204, headers={**self.cors(), 'access-control-allow-methods': 'GET, OPTIONS'})
+        self.log.append({'kind': kind, 'method': route.request.method, 'url': url, 'headers': dict(route.request.headers)})
+        for hold in self.holds:
+            if hold['kind'] == kind and hold['contains'] in url:
+                hold['routes'].append(route)
+                return
+        self.answer(route)
+
+    def answer(self, route):
+        request = route.request
+        kind = {'api.family.test': 'api', 'firestore.googleapis.com': 'firestore', 'firebasestorage.googleapis.com': 'storage'}[urlsplit(request.url).netloc]
+        getattr(self, f'answer_{kind}')(route, request)
+
+    def reply(self, route, status, body=b'{}', headers=None, content_type='application/json; charset=utf-8'):
+        route.fulfill(status=status, body=body if isinstance(body, bytes) else json.dumps(body).encode(), content_type=content_type,
+                      headers={**self.cors(), **(headers or {})})
+
+    def identity(self, request, scheme):
+        """uid of the token or None."""
+        match = re.fullmatch(scheme + r' token-(.+?)(-fresh)?', request.headers.get('authorization', ''))
+        if not match:
+            return None
+        uid, fresh = match.group(1), bool(match.group(2))
+        if uid in self.expired or (uid in self.expired_once and not fresh):
+            return None
+        return uid
+
+    # -- the family API --------------------------------------------------------------------------------------
+    def answer_api(self, route, request):
+        parts = urlsplit(request.url)
+        path = parts.path + ('?' + parts.query if parts.query else '')
+        uid = self.identity(request, 'Bearer')
+        if uid is None:
+            return self.reply(route, 401, {'error': 'unauthorized'}, {'cache-control': 'no-store'})
+        if self.api_fault and (fault := self.api_fault(path)):
+            return self.reply(route, fault[0], fault[1], {'retry-after': '1', 'cache-control': 'no-store'})
+        if self.access.get(uid) not in ('viewer', 'editor'):
+            return self.reply(route, 403, {'error': 'forbidden'}, {'cache-control': 'no-store'})
+        relative = parts.path[len(PREFIX):].lstrip('/')
+        query = parse_qs(parts.query)
+        lang = (query.get('lang') or [''])[0]
+        if relative == 'tree':
+            name = 'tree.json'
+        elif relative == 'people' and lang in ('pl', 'ru', 'en', 'uk'):
+            name = f'people.{lang}.json'
+        elif re.fullmatch(r'people/[^/]+/details', relative) and lang in ('pl', 'ru', 'en', 'uk'):
+            name = f'details/{lang}/{relative.split("/")[1]}.json'
+        else:
+            return self.reply(route, 404, {'error': 'not_found'})
+        raw = self.views.get(name)
+        if raw is None:
+            return self.reply(route, 404, {'error': 'person_not_found'})
+        etag = f'W/"{sha256(raw)[:32]}"'
+        headers = {'etag': etag, 'cache-control': 'private, no-cache'}
+        if request.headers.get('if-none-match', '').replace('W/', '') == etag.replace('W/', ''):
+            return route.fulfill(status=304, headers={**self.cors(), **headers})
+        self.reply(route, 200, raw, headers)
+
+    # -- Firestore REST: apps/familyTree/photos -------------------------------------------------------------
+    def answer_firestore(self, route, request):
+        uid = self.identity(request, 'Bearer')
+        parts = urlsplit(request.url)
+        if uid is None:
+            return self.reply(route, 401, {'error': {'code': 401}})
+        if self.access.get(uid) not in ('viewer', 'editor'):
+            return self.reply(route, 403, {'error': {'code': 403, 'status': 'PERMISSION_DENIED'}})
+        if not parts.path.endswith('/documents/apps/familyTree/photos'):
+            return self.reply(route, 404, {'error': {'code': 404}})
+        def value(item):
+            if isinstance(item, dict):
+                return {'mapValue': {'fields': {key: value(sub) for key, sub in item.items()}}}
+            return {'integerValue': str(item)} if isinstance(item, int) else {'stringValue': item}
+        documents = [{'name': f'projects/{PROJECT}/databases/(default)/documents/apps/familyTree/photos/{pid}',
+                      'fields': value({**document, 'photoId': pid + '.png', 'sourcePath': f'photos/{pid}.png', 'accessClass': 'public-portrait',
+                                       'uploadedAt': '2026-12-05T10:00:00Z', 'sourceVersion': 'a' * 64})['mapValue']['fields']}
+                     for pid, document in self.documents.items() if self.photo_fault.get(pid) != 'no-document']
+        self.reply(route, 200, {'documents': documents})
+
+    # -- Cloud Storage REST --------------------------------------------------------------------------------------
+    def answer_storage(self, route, request):
+        parts = urlsplit(request.url)
+        match = re.fullmatch(r'/v0/b/([^/]+)/o/(.+)', parts.path)
+        uid = self.identity(request, 'Firebase')
+        if not match or match.group(1) != BUCKET or parse_qs(parts.query).get('alt') != ['media']:
+            return self.reply(route, 404, {})
+        if uid is None:
+            return self.reply(route, 401, {'error': {'code': 401}})
+        if 'token' in parse_qs(parts.query) or self.access.get(uid) not in ('viewer', 'editor'):
+            return self.reply(route, 403, {'error': {'code': 403}})
+        name = unquote(match.group(2))
+        owner = next((pid for pid, doc in self.documents.items() if name in (doc['thumb']['object'], doc['original']['object'])), None)
+        fault = self.photo_fault.get(owner)
+        if name not in self.objects or fault in (404, 403):
+            return self.reply(route, fault or 404, {'error': {'code': fault or 404}})
+        if fault == 'broken':
+            return self.reply(route, 200, b'not an image', content_type='image/jpeg')
+        content_type = 'image/png' if name.endswith('.png') else 'image/jpeg'
+        self.reply(route, 200, self.objects[name], content_type=content_type)

@@ -316,6 +316,7 @@
      },
      "birthYear": 1952,
      "deathDate": "2001",
+     "deathDateNote": "około",
      "deathYear": 2001,
      "firstName": "Adam",
      "formerLastNames": [],
@@ -394,7 +395,7 @@
     }
    },
    "schema": "familyTree/cards@1",
-   "sha256": "bb5e34e3edaf96a9ffa5ad223591b9632eef03c99cd1f0de9d81f1bd2e308679",
+   "sha256": "112d8453c6ce0268ae2cdb413430cb4765d28e847616b9e8dccfefae3774c23b",
    "treeId": "main"
   },
   "apps/familyTree/trees/main/cards/ru": {
@@ -434,10 +435,18 @@
      "values": {
       "maidenName": "Лодзкая"
      }
+    },
+    "person_0008": {
+     "source": {
+      "deathDateNote": "około"
+     },
+     "values": {
+      "deathDateNote": "около"
+     }
     }
    },
    "schema": "familyTree/cards@1",
-   "sha256": "e04089fe19620f710ab17472a8986058c432e899c7a2840f34c5138291fe9a62",
+   "sha256": "6acb32fb64f9600a9d02ea1b5eb91def9d4730ce9cf785257aca6b96b9e3593f",
    "treeId": "main"
   },
   "apps/familyTree/trees/main/cards/uk": {
@@ -898,7 +907,6 @@
   },
   "apps/familyTree/trees/main/details/person_0008_pl": {
    "fields": {
-    "deathDateNote": "około",
     "deathPlace": {
      "city": null,
      "country": null,
@@ -911,7 +919,7 @@
    "language": "pl",
    "personId": "person_0008",
    "schema": "familyTree/details@1",
-   "sha256": "2d1bd7a5802c01ff652ae900559df49b18c992ca54c904d713310dfdc4d8eb72",
+   "sha256": "260c457de98b4ca38f8bf99e433a17cab8e9f42694d39365aa45762e4d187815",
    "treeId": "main"
   },
   "apps/familyTree/trees/main/details/person_0008_ru": {
@@ -920,14 +928,10 @@
    "language": "ru",
    "personId": "person_0008",
    "schema": "familyTree/details@1",
-   "sha256": "ca51138d3f7fef3c089779128cb9e89297b6429b2b8195cebbe0e8ea1db2aca4",
-   "source": {
-    "deathDateNote": "około"
-   },
+   "sha256": "5bc78df0a85cae431e021339404ae3d99f74db4fce04c0ceae3dc091ab6e53a4",
+   "source": {},
    "treeId": "main",
-   "values": {
-    "deathDateNote": "около"
-   }
+   "values": {}
   },
   "apps/familyTree/trees/main/details/person_0008_uk": {
    "base": "pl",

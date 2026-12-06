@@ -36,8 +36,9 @@ MAX_DOCUMENT_BYTES = 900_000  # Firestore allows 1 MiB per document; keep a marg
 
 TREE_FIELDS = ('Mommy', 'Daddy', 'siblings')
 CARD_FIELDS = ('firstName', 'lastName', 'maidenName', 'formerLastNames', 'title', 'occupation', 'birthYear',
-               'deathYear', 'birthDate', 'deathDate', 'isLiving', 'birthPlace', 'photo')
-DETAILS_FIELDS = ('patronymic', 'notes', 'deathCircumstances', 'birthDateNote', 'deathDateNote', 'deathPlace')
+               'deathYear', 'birthDate', 'deathDate', 'isLiving', 'birthPlace', 'birthDateNote', 'deathDateNote',
+               'deathCircumstances', 'photo')  # the notes and the circumstances are shown on the card (STORY-021, Q1)
+DETAILS_FIELDS = ('patronymic', 'notes', 'deathPlace')
 # Key order of a person in Data/Information files (unknown keys would follow; the schema forbids them).
 PERSON_ORDER = ('id', 'firstName', 'lastName', 'patronymic', 'maidenName', 'formerLastNames', 'birthYear',
                 'deathYear', 'birthDate', 'deathDate', 'isLiving', 'birthPlace', 'deathPlace', 'Mommy', 'Daddy',

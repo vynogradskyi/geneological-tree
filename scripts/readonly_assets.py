@@ -6,10 +6,11 @@ from tree_json import JSON_FILES
 import shutil
 
 ASSETS = (
-    'web/styles.css', 'web/responsive.css', 'web/viewer-shell.css', 'web/branch-colors.css', 'web/branch-colors.js', 'web/family-fields.js', 'web/source-info.js', 'web/lineage.js', 'web/app.js', 'web/dates.js', 'web/data-loader.js',
+    'web/styles.css', 'web/responsive.css', 'web/viewer-shell.css', 'web/branch-colors.css', 'web/branch-colors.js', 'web/family-fields.js', 'web/source-info.js', 'web/lineage.js', 'web/app.js', 'web/dates.js', 'web/data-loader.js', 'web/data-source.js', 'web/family-model.js',
     'web/responsive.js', 'web/generation-scale.js', 'web/generation-scale.css', 'web/i18n.js', 'web/locale-bundle.js', 'locales/pl.json', 'locales/ru.json', 'locales/en.json', 'locales/uk.json',
     'web/line-routing.js', 'web/family-layout.js', 'web/card-metrics.js', 'web/card-view.js', 'web/editor-storage.js', 'web/editor.js',
-    'web/vendor/pdf-lib.min.js', 'web/vendor/pdf-lib-LICENSE.md',
+    'web/vendor/pdf-lib.min.js', 'web/vendor/pdf-lib-LICENSE.md', 'web/vendor/firebase-auth.js', 'web/vendor/firebase-README.md',
+    'web/family-session.js', 'web/family-source.js',
 )
 DATA_FILE = 'web/family-data.js'
 MANIFEST = 'hosting-data.json'
@@ -25,10 +26,12 @@ def prepare_viewer(root, site):
         shutil.copyfile(root / asset, destination)
 
 
-def write_manifest(site, photos):
+def write_manifest(site, photos, view_files=()):
+    """Manifest of the data and media of the site: version 2 (offline snapshot, data/tree*.json, originals) or, with
+    the files of the guest snapshot (scripts/static_snapshot.py), version 3 that contains version 2 as well."""
     site = Path(site)
-    manifest = {'version': 2, 'files': {
+    manifest = {'version': 3 if view_files else 2, 'files': {
         name: hashlib.sha256((site / name).read_bytes()).hexdigest()
-        for name in sorted({DATA_FILE, *JSON_FILES, *photos})
+        for name in sorted({DATA_FILE, *JSON_FILES, *photos, *view_files})
     }}
     (site / MANIFEST).write_text(json.dumps(manifest, indent=2) + '\n')

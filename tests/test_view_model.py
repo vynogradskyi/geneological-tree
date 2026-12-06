@@ -99,6 +99,17 @@ class ViewModelTest(unittest.TestCase):
         self.assertEqual(details, store['detailsPolish']['properties']['fields'])
         self.assertEqual(set(self.schema['$defs']['translation']['properties']['stale']['items']['enum']), set(family_store.FIELDS))
 
+    def test_notes_and_circumstances_belong_to_the_card(self):  # STORY-021, Q1: shown on the card, not in Details
+        notes = ('birthDateNote', 'deathDateNote', 'deathCircumstances')
+        self.assertLessEqual(set(notes), set(view.VIEW_CARD_FIELDS))
+        self.assertFalse(set(notes) & set(model.DETAILS_FIELDS))
+        shown = [p for p in self.views[f'{view.API_PREFIX}/people?lang=pl']['people'].values() if any(p.get(k) for k in notes)]
+        self.assertTrue(shown, 'the fixture has people with a date note or circumstances')
+        for lang in LANGUAGES:
+            for pid in self.docs[model.tree_path()]['personOrder']:
+                self.assertFalse(set(notes) & set(self.views[f'{view.API_PREFIX}/people/{pid}/details?lang={lang}']['fields']))
+        self.assertEqual(view.VIEW_IMPLEMENTATION, 2)
+
     def test_levels_hold_only_their_fields(self):  # TC-STORY-022-04 (contract part)
         data = family_store.load_data(FIXTURE)
         tree = self.views[f'{view.API_PREFIX}/tree']

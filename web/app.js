@@ -3,9 +3,29 @@
   const I=window.GenealogyI18n;await I.ready;
   const t=(key,values)=>I.t(key,values);
   const responsive=window.GenealogyResponsive;responsive.init();
+  const failureText=error=>t(error?.type==='network'?'Brak połączenia z siecią. Sprawdź internet i spróbuj ponownie.':error?.type==='rate'?'Zbyt wiele zapytań. Spróbuj ponownie za chwilę.':'Nie udało się wczytać danych. Spróbuj ponownie.');
+  /* The message panel of the family mode: an error with the buttons that make sense, or a notice with OK. */
+  const byId=id=>document.getElementById(id);
+  const panel={
+    show(text,{retry,signOut,ok}={}){
+      byId('family-panel-text').textContent=text;
+      for(const [name,action] of [['retry',retry],['signout',signOut],['ok',ok]]){const button=byId('family-panel-'+name);button.hidden=!action;button.onclick=action?()=>{panel.hide();action();}:null;}
+      byId('family-panel').hidden=false;[...byId('family-panel').querySelectorAll('button')].find(button=>!button.hidden)?.focus();
+    },
+    hide(){byId('family-panel').hidden=true;}
+  };
+  // A signed-in user whose API does not answer at the start of the page: the message only (decision Q4), no snapshot.
+  function blockedBoot({error,session}){
+    byId('family-wait').hidden=true;document.body.classList.add('family-blocked');byId('family-account').hidden=true;
+    panel.show(failureText(error),{retry:()=>location.reload(),signOut:async()=>{await session.signOut();location.reload();}});I.dom(byId('family-panel'));
+  }
   const seed = await (window.GENEALOGY_READY || Promise.resolve(window.GENEALOGY));
-  const storage=await GenealogyStorage.open(seed);
-  const G = structuredClone(storage.state);
+  byId('family-wait').hidden=true;
+  if(seed?.blocked){blockedBoot(seed.blocked);return;}
+  // The guest snapshot (STORY-021): the model starts from the tree and gets the cards of the language when they arrive.
+  let snapshot=seed?.static?seed:null,source=snapshot?.source||null;
+  const storage=snapshot?{mode:'readonly',state:null}:await GenealogyStorage.open(seed);
+  const G = snapshot?GenealogyFamilyModel.fromTree(snapshot.meta,snapshot.tree):structuredClone(storage.state);
   let layoutKeys=[];  // keys the layout adds to the model (nodes, edges, sizes…), kept for reuse by replace()
   // JSON without key order: Firestore returns map keys in its own order, the local copy in the file order.
   const canonical=value=>JSON.stringify(value,(key,item)=>item&&typeof item==='object'&&!Array.isArray(item)?Object.fromEntries(Object.keys(item).sort().map(name=>[name,item[name]])):item);
@@ -20,6 +40,7 @@
   if(serverLayout(G))layoutKeys=LAYOUT_KEYS.filter(key=>Object.hasOwn(G,key));else layOut();
   GenealogyCardView.normalize(G);
   window.GENEALOGY = G;
+  const textReady=()=>!snapshot||G.cardsLanguage!==null;  // the cards (names, dates) of a language are loaded
   const metrics=window.GenealogyCardMetrics;
   document.documentElement.style.setProperty('--card-width',metrics.width+'px');
   document.documentElement.style.setProperty('--card-height',metrics.height+'px');
@@ -38,6 +59,16 @@
   const pathData = points => `M ${points[0].join(' ')} C ${points.slice(1).map(p => p.join(' ')).join(' ')}`;
   const viewport = $('viewport'), world = $('world'), personDialog = $('person-dialog'), photoDialog = $('photo-dialog');
   const state = {scale:1,x:0,y:0,selected:null};let sheetReturn=null;
+  /* Portraits: the snapshot loads a thumbnail per person after the tree is shown (see `portraits` below); the offline
+     snapshot and the editor have them all in G.thumbnails. loading → skeleton, ready → image, failed → initials. */
+  const portraitState=new Map();
+  const portraitOf=id=>snapshot?(people.get(id).hasPortrait?portraitState.get(id)||{status:'loading'}:null):(G.thumbnails[id]?{status:'ready',url:G.thumbnails[id]}:null);
+  const photoSlot=(id,initials)=>{
+    const portrait=portraitOf(id);
+    if(portrait?.status==='ready')return `<img class="node-photo" src="${esc(portrait.url)}" alt="" draggable="false">`;
+    if(portrait?.status==='loading')return '<span class="node-photo node-skeleton" aria-hidden="true"></span>';
+    return `<span class="node-photo node-placeholder"><b>${esc(initials)}</b><span>brak zdjęcia</span></span>`;
+  };
   const generations=GenealogyGenerations.create({element:$('generation-scale'),model:G,t});
   const viewArea=()=>{const left=$('generation-scale').offsetWidth;return {left,width:Math.max(1,viewport.clientWidth-left),centerX:(viewport.clientWidth+left)/2};};
   function updateGenerations(){generations.update(state);}
@@ -53,7 +84,7 @@
       button.classList.toggle('lineage-member',lineage.people.has(id));
       if(id===state.selected)button.setAttribute('aria-current','true');else button.removeAttribute('aria-current');
       const dark=lineage.people.has(id),person=people.get(id);
-      button.setAttribute('aria-label',t(dark?'{value}. Otwórz szczegóły':'{value}. Podświetl linię rodzinną',{value:`${shortName(person)}, ${life(display(person))}`}));
+      button.setAttribute('aria-label',textReady()?t(dark?'{value}. Otwórz szczegóły':'{value}. Podświetl linię rodzinną',{value:`${shortName(person)}, ${life(display(person))}`}):t('Wczytuję dane osoby…'));
       if(dark)button.setAttribute('aria-haspopup','dialog');else button.removeAttribute('aria-haspopup');
     }
     svg.querySelectorAll('[data-edge-index]').forEach(path=>path.classList.toggle('lineage-link',lineage.edges.has(+path.dataset.edgeIndex)));
@@ -63,7 +94,7 @@
   function selectPerson(id){state.selected=id;paintLineage();}
   function highlightPerson(id){
     selectPerson(id);
-    $('announcer').textContent=t('Podświetlono linię osoby {value}. Naciśnij ciemną kartę, aby otworzyć szczegóły.',{value:fullName(people.get(id))});
+    $('announcer').textContent=textReady()?t('Podświetlono linię osoby {value}. Naciśnij ciemną kartę, aby otworzyć szczegóły.',{value:fullName(people.get(id))}):'';
   }
   $('clear-lineage').onclick=()=>{const old=state.selected;selectPerson(null);$('announcer').textContent=t('Podświetlenie wyczyszczone.');personButtons.get(old)?.focus({preventScroll:true});};
   document.addEventListener('keydown',event=>{
@@ -109,19 +140,25 @@
     button.type='button';button.className=`person-node branch-${G.branches[p.id]}`;button.dataset.person=p.id;
     Object.assign(button.style,{left:pos.x+'px',top:pos.y+'px',width:pos.w+'px',height:pos.h+'px'});button.classList.toggle('selected',state.selected===p.id);
     const theme=colors.people[p.id];button.style.setProperty('--branch-color',theme.color);button.style.setProperty('--branch-tint',theme.tint);button.style.setProperty('--branch-band',`linear-gradient(90deg,${theme.bands[0]} 0 50%,${theme.bands[1]} 50% 100%)`);
-    const initials=[p.firstName?.[0],p.lastName?.[0]].filter(Boolean).join('') || '?';
-    const image=G.thumbnails[p.id] ? `<img class="node-photo" src="${G.thumbnails[p.id]}" alt="" draggable="false">` : `<span class="node-photo node-placeholder"><b>${esc(initials)}</b><span>brak zdjęcia</span></span>`;
-    const subtitles=extraLines(p);
-    button.innerHTML=image+`<span class="node-names"><span class="node-name">${esc(p.firstName || t('Imię nieznane'))}</span>`+`<span class="node-name">${esc(p.lastName || p.title || '')}</span></span>`+(subtitles.length?`<span class="node-subtitle">${esc(subtitles.filter(s=>s!==p.title).slice(0,2).join(' · '))}</span>`:'')+`<span class="node-dates">${esc(life(p))}</span>`;
-    button.addEventListener('click',()=>{if(!panMoved){if(lineage.people.has(p.id))openPerson(p.id);else highlightPerson(p.id);}});
+    const known=textReady(),initials=[p.firstName?.[0],p.lastName?.[0]].filter(Boolean).join('') || (known?'?':'');
+    const image=photoSlot(p.id,initials);
+    if(known){
+      const subtitles=extraLines(p);
+      button.innerHTML=image+`<span class="node-names"><span class="node-name">${esc(p.firstName || t('Imię nieznane'))}</span>`+`<span class="node-name">${esc(p.lastName || p.title || '')}</span></span>`+(subtitles.length?`<span class="node-subtitle">${esc(subtitles.filter(s=>s!==p.title).slice(0,2).join(' · '))}</span>`:'')+`<span class="node-dates">${esc(life(p))}</span>`;
+    }else button.innerHTML=image+'<span class="node-names"><span class="node-name skeleton-line" aria-hidden="true"></span><span class="node-name skeleton-line" aria-hidden="true"></span></span><span class="node-dates skeleton-line" aria-hidden="true"></span>';
+    if(!known){button.setAttribute('aria-busy','true');button.tabIndex=-1;}
+    button.addEventListener('click',()=>{if(!panMoved){if(lineage.people.has(p.id)){if(textReady())openPerson(p.id);}else highlightPerson(p.id);}});
     $('people').append(button);GenealogyCardView.fit(button);personButtons.set(p.id,button);
   }
-  const author=fullName(people.get(G.data.rootPersonId));$('author-name').textContent=author;$('go-root').textContent=people.get(G.data.rootPersonId).firstName||t('Osoba główna');document.title=t('Moje drzewo genealogiczne')+' · '+author;
-  $('go-root').textContent=display(people.get(G.data.rootPersonId)).firstName||t('Osoba główna');
+  const known=textReady(),author=known?fullName(people.get(G.data.rootPersonId)):'';$('author-name').textContent=author;
+  document.title=t('Moje drzewo genealogiczne')+(known?' · '+author:'');
+  $('go-root').textContent=known&&display(people.get(G.data.rootPersonId)).firstName||t('Osoba główna');
   $('summary').textContent=I.summary(people.size,G.generations);
-  $('updated-on').textContent=G.updatedOn;$('mobile-root-name').textContent=fullName(people.get(G.data.rootPersonId));
+  $('updated-on').textContent=G.updatedOn||t('dane z bazy');$('mobile-root-name').textContent=author;
   paintLineage();I.dom();generations.refresh();updateGenerations();
   }
+  const early=snapshot&&source.peek(`people:${snapshot.language}`);
+  if(early)GenealogyFamilyModel.applyPeople(G,early);
   drawTree();
   function transform(){svg.style.setProperty('--lineage-scale',state.scale);world.style.transform=`translate(${state.x}px,${state.y}px) scale(${state.scale})`;$('zoom-label').textContent=Math.round(state.scale*100)+'%';updateGenerations();}
   function focusPerson(id, scale=1){const n=G.nodes[id];state.scale=scale;state.x=viewArea().centerX-(n.x+n.w/2)*scale;state.y=Math.min(viewport.clientHeight*.72,viewport.clientHeight-n.h*scale/2-(responsive.mobile?88:24))-(n.y+n.h/2)*scale;transform();}
@@ -173,20 +210,49 @@
   viewport.addEventListener('lostpointercapture',e=>{if(pan?.id===e.pointerId)stopPan(e);});
   window.addEventListener('blur',()=>{if(pan)stopPan({pointerId:pan.id});});
   viewport.addEventListener('wheel',e=>{e.preventDefault();const r=viewport.getBoundingClientRect();if(e.ctrlKey||e.metaKey){zoom(Math.exp(-e.deltaY*.008),e.clientX-r.left,e.clientY-r.top);}else{state.x-=e.deltaX;state.y-=e.deltaY;transform();}},{passive:false});
-  function relationButton(id){const p=people.get(id);return `<button class="relative-link" type="button" data-relative="${id}">${esc(shortName(p))}${p.birthYear?` <small>(${p.birthYear})</small>`:''}</button>`;}
+  function relationButton(id){const p=people.get(id);return `<button class="relative-link" type="button" data-relative="${esc(id)}">${esc(shortName(p))}${p.birthYear?` <small>(${p.birthYear})</small>`:''}</button>`;}
   function relativeRow(label, ids){return `<div class="relative-row"><span>${esc(label)}</span><div class="relative-list">${ids.length?ids.map(relationButton).join(''):'<span class="unknown">brak danych</span>'}</div></div>`;}
   let onPersonView = () => {},clearSources=()=>{};
-  function openPerson(id,{preserveView=false}={}){
-    const previousScroll=personDialog.scrollTop,previousView={...state};
-    clearSources();onPersonView();
-    const p=display(people.get(id));selectPerson(id);
+  let detailsToken=0,enlargeToken=0,shown=null;  // shown: {id, detail} of the open Details panel; detailsToken drops answers of an earlier request
+  /* Details of a person (notes, open questions, …). The offline snapshot and the editor have them in the record; the
+     guest snapshot loads them when the card is opened, once per person and language in a session (STORY-021). */
+  function detailState(id){
+    if(!snapshot)return {};
+    const cached=source.peek(`details:${I.language}:${id}`);
+    return cached?{details:cached}:{loading:true};
+  }
+  function loadDetails(id){
+    const token=++detailsToken;
+    source.details(id,I.language).then(details=>{if(token===detailsToken)fillDetails(id,{details});}).catch(error=>{if(token!==detailsToken||error.stale)return;if(familyMode)familyFailure(error);else fillDetails(id,{error});});
+  }
+  /* The portrait block of the Details hero (also replaced alone when the thumbnail arrives, see paintPortrait). */
+  function heroPortrait(id,p){
+    const portrait=snapshot?portraitOf(id):(p.photo?{status:'ready'}:null);
+    if(portrait?.status==='loading')portraits.request(id);
+    const html=portrait?.status==='ready'?`<button class="portrait-button" type="button" id="enlarge-portrait" aria-label="Powiększ zdjęcie ${esc(fullName(p))}"><img src="${esc(snapshot?portrait.url:p.photo)}" alt="Portret: ${esc(fullName(p))}"><span>Powiększ zdjęcie</span></button>`
+      :portrait?.status==='loading'?'<div class="hero-skeleton node-skeleton" aria-hidden="true"></div>':`<div class="detail-initials">${esc(p.firstName?.[0]||'?')}</div>`;
+    return {portrait,html};
+  }
+  function bindEnlarge(id,p,portrait){
+    if(!$('enlarge-portrait'))return;
+    $('enlarge-portrait').onclick=()=>{
+      const full=$('full-photo'),token=++enlargeToken;full.alt=fullName(p);
+      if(!snapshot){full.src=p.photo;photoDialog.showModal();return;}
+      full.src=portrait.url;photoDialog.showModal();  // the thumbnail at once, the original replaces it when it has loaded
+      source.original(id).then(url=>{const big=new Image();big.onload=()=>{if(token===enlargeToken)full.src=url;};big.src=url;}).catch(error=>{if(!error.stale)message(failureText(error));});
+    };
+  }
+  function fillDetails(id,detail){
+    const previousScroll=personDialog.scrollTop;clearSources();shown={id,detail};
+    const card=display(people.get(id));
+    const p=detail.details?GenealogyFamilyModel.withDetails(card,detail.details):card;
     const children=[...people.values()].filter(c=>c.Mommy===id||c.Daddy===id).map(c=>c.id);
     const siblings=new Set(p.siblings);
     for(const other of people.values())if(other.id!==id&&((p.Mommy&&other.Mommy===p.Mommy)||(p.Daddy&&other.Daddy===p.Daddy)))siblings.add(other.id);
     const marriages=G.data.relationships.filter(r=>r.personIds.includes(id));
     const spouseIds=marriages.map(r=>r.personIds.find(pid=>pid!==id));
-    const issues=G.issues.filter(q=>q.personIds?.includes(id));
-    const portrait=p.photo?`<button class="portrait-button" type="button" id="enlarge-portrait" aria-label="Powiększ zdjęcie ${esc(fullName(p))}"><img src="${esc(p.photo)}" alt="Portret: ${esc(fullName(p))}"><span>Powiększ zdjęcie</span></button>`:`<div class="detail-initials">${esc(p.firstName?.[0]||'?')}</div>`;
+    const issues=snapshot?(detail.details?.issues||[]).map(q=>q.text):G.issues.filter(q=>q.personIds?.includes(id)).map(q=>I.issue(q,G));
+    const {portrait,html:portraitHtml}=heroPortrait(id,p);
     const status=p.isLiving===true?'żyje':p.isLiving===false?'osoba zmarła':'nieustalony';
     const facts=[['Data urodzenia',GenealogyDates.part(p,'birth')],['Miejsce urodzenia',place(p.birthPlace)],['Status życia',status]];
     if(p.isLiving!==true)facts.push(['Data śmierci',GenealogyDates.part(p,'death')],['Miejsce śmierci',place(p.deathPlace)]);
@@ -197,14 +263,26 @@
     const sourceContent=`${G.credits.filter(c=>c.personId===id).map(c=>`<p class="photo-credit">Wcześniej wskazane źródło zdjęcia: <a href="${esc(c.sourcePage)}" target="_blank" rel="noopener noreferrer">${esc(c.author)}</a> · <a href="${esc(c.licenseUrl)}" target="_blank" rel="noopener noreferrer">${esc(c.license)}</a>. Obecny plik dostarczony przez użytkownika.</p>`).join('')}`;
     const hasSources=G.credits.some(c=>c.personId===id);
     const sourceInfo=hasSources?`<div class="source-info"><button class="source-info-button" type="button" aria-label="Źródła informacji" aria-expanded="false" aria-controls="person-sources"><span aria-hidden="true">ⓘ</span></button><section id="person-sources" class="sources-popover" role="region" aria-label="Źródła informacji" tabindex="0" hidden>${sourceContent}</section></div>`:'';
-    $('person-details').innerHTML=`<section class="details-hero">${portrait}<div class="person-title"><h2 id="person-name">${esc(shortName(p))}</h2>${sourceInfo}</div><p class="hero-life">${esc(life(p))}</p>${p.maidenName?`<p class="detail-subtitle">z domu ${esc(p.maidenName)}</p>`:''}${[p.title,p.occupation].filter(Boolean).map(t=>`<span class="role-label">${esc(t)}</span>`).join('')}${I.hasStale(people.get(id),G)?`<p class="translation-notice">${esc(t('Brak aktualnego tłumaczenia — pokazano tekst polski.'))}</p>`:''}${G.disconnectedPeople?.includes(p.id)?'<p class="issue">Brak ustalonego połączenia z osobą główną. Sprawdź powiązania rodzinne.</p>':''}</section>`+
-      `<section class="details-section life-section"><h3>Życie</h3><dl class="facts">${facts.map(([label,value])=>`<dt>${esc(label)}</dt><dd>${esc(value)}</dd>`).join('')}</dl></section>`+
+    // While Details load (or failed), only what the cards and the tree already say is shown; the rest follows.
+    const waiting=detail.loading?`<section class="details-section details-wait" role="status"><p>Wczytuję szczegóły…</p></section>`:detail.error?`<section class="details-section details-error" role="alert"><p>${esc(failureText(detail.error))}</p><button type="button" id="retry-details">Spróbuj ponownie</button></section>`:'';
+    const complete=!detail.loading&&!detail.error;
+    $('person-details').innerHTML=`<section class="details-hero">${portraitHtml}<div class="person-title"><h2 id="person-name">${esc(shortName(p))}</h2>${sourceInfo}</div><p class="hero-life">${esc(life(p))}</p>${p.maidenName?`<p class="detail-subtitle">z domu ${esc(p.maidenName)}</p>`:''}${[p.title,p.occupation].filter(Boolean).map(t=>`<span class="role-label">${esc(t)}</span>`).join('')}${I.hasStale(p,G)?`<p class="translation-notice">${esc(t('Brak aktualnego tłumaczenia — pokazano tekst polski.'))}</p>`:''}${G.disconnectedPeople?.includes(p.id)?'<p class="issue">Brak ustalonego połączenia z osobą główną. Sprawdź powiązania rodzinne.</p>':''}</section>`+
+      (complete?`<section class="details-section life-section"><h3>Życie</h3><dl class="facts">${facts.map(([label,value])=>`<dt>${esc(label)}</dt><dd>${esc(value)}</dd>`).join('')}</dl></section>`:waiting)+
       `<section class="details-section family-section"><h3>Rodzina</h3>${relativeRow('Matka',p.Mommy?[p.Mommy]:[])}${relativeRow('Ojciec',p.Daddy?[p.Daddy]:[])}${relativeRow('Małżeństwa',spouseIds)}${relativeRow('Dzieci',children)}${relativeRow('Rodzeństwo',[...siblings])}${marriages.filter(r=>r.status==='rozwiedzeni').map(r=>`<p class="photo-credit">Rozwód: ${esc(fullName(people.get(r.personIds.find(pid=>pid!==id))))}.</p>`).join('')}</section>`+
-      (p.notes?`<section class="details-section"><h3>Historia i uwagi</h3><p class="notes">${esc(p.notes)}</p></section>`:'')+
-      (issues.length?`<section class="details-section"><h3>Do wyjaśnienia</h3>${issues.map(q=>`<p class="issue">${esc(I.issue(q,G))}</p>`).join('')}</section>`:'');
+      (complete&&p.notes?`<section class="details-section"><h3>Historia i uwagi</h3><p class="notes">${esc(p.notes)}</p></section>`:'')+
+      (complete&&issues.length?`<section class="details-section"><h3>Do wyjaśnienia</h3>${issues.map(text=>`<p class="issue">${esc(text)}</p>`).join('')}</section>`:'');
     clearSources=GenealogySourceInfo.mount($('person-details').querySelector('.source-info')||$('person-details'),personDialog);
     $('person-details').querySelectorAll('[data-relative]').forEach(button=>button.onclick=()=>{const next=button.dataset.relative;focusPerson(next,state.scale<.65?.9:state.scale);if(responsive.mobile)sheetReturn={x:state.x,y:state.y,scale:state.scale};openPerson(next);});
-    if(p.photo)$('enlarge-portrait').onclick=()=>{$('full-photo').src=p.photo;$('full-photo').alt=fullName(p);photoDialog.showModal();};
+    if($('retry-details'))$('retry-details').onclick=()=>{fillDetails(id,{loading:true});loadDetails(id);};
+    bindEnlarge(id,p,portrait);
+    I.dom($('person-details'));personDialog.scrollTop=previousScroll;
+    return p;
+  }
+  function openPerson(id,{preserveView=false}={}){
+    const previousScroll=personDialog.scrollTop,previousView={...state};
+    onPersonView();detailsToken++;selectPerson(id);
+    const detail=detailState(id),p=fillDetails(id,detail);
+    if(detail.loading)loadDetails(id);
     if(!personDialog.open){if(responsive.mobile)sheetReturn={x:state.x,y:state.y,scale:state.scale};personDialog.classList.remove('sheet-expanded');$('toggle-person-size').setAttribute('aria-expanded','false');personDialog.showModal();}if(responsive.mobile&&!personDialog.classList.contains('sheet-expanded')){const node=G.nodes[id],free=Math.max(120,viewport.clientHeight-personDialog.offsetHeight);state.x=viewport.clientWidth/2-(node.x+node.w/2)*state.scale;state.y=free/2-(node.y+node.h/2)*state.scale;transform();}personDialog.scrollTop=0;
     if(preserveView){Object.assign(state,previousView);transform();personDialog.scrollTop=previousScroll;}
     $('announcer').textContent=t('Otwarta karta: {value}',{value:fullName(p)});I.dom(personDialog);
@@ -235,12 +313,34 @@
     if(personDialog.open&&state.selected&&people.has(state.selected)&&!editor?.isDirty())openPerson(state.selected,{preserveView:true});
   }});
   else{$('edit-person').remove();$('save-mode').textContent='Wersja tylko do odczytu';}
-  const languageSelectors=[$('language-select'),$('person-language-select')];
+  const languageSelectors=[$('language-select'),$('person-language-select')];let languageToken=0;
+  /* The page keeps working when the cards cannot be loaded; the error says so and offers a retry. */
+  let retryLoad=null;
+  function showLoadError(error,retry){
+    retryLoad=retry;$('load-error-text').textContent=failureText(error);$('load-error').hidden=false;
+    if(personDialog.open){const status=$('person-status');status.textContent=failureText(error);status.setAttribute('role','alert');status.hidden=false;}  // the page below the dialog is not reachable
+  }
+  function hideLoadError(){retryLoad=null;$('load-error').hidden=true;const status=$('person-status');if(status.getAttribute('role')==='alert'){status.hidden=true;status.setAttribute('role','status');}}
+  $('load-error-retry').onclick=()=>{const retry=retryLoad;hideLoadError();retry?.();};
   for(const select of languageSelectors){
     select.value=I.language;
-    select.onchange=()=>{
+    select.onchange=async()=>{
       if(editor?.isDirty()){select.value=I.language;message(t('Najpierw zapisz lub anuluj edycję, aby zmienić język.'));return;}
-      I.setLanguage(select.value);languageSelectors.forEach(other=>other.value=I.language);
+      const wanted=select.value,token=++languageToken;
+      languageSelectors.forEach(other=>other.value=wanted);
+      if(snapshot&&G.cardsLanguage!==wanted){  // the cards of the new language first; a later choice replaces this one
+        let cards;
+        try{cards=await source.people(wanted);}
+        catch(error){
+          if(token!==languageToken||error.stale)return;
+          languageSelectors.forEach(other=>other.value=I.language);
+          if(familyMode){familyFailure(error);return;}
+          showLoadError(error,()=>{select.value=wanted;select.onchange();});return;
+        }
+        if(token!==languageToken)return;
+        GenealogyFamilyModel.applyPeople(G,cards);hideLoadError();
+      }
+      I.setLanguage(wanted);
       drawTree();editor?.refresh();
       if(personDialog.open&&state.selected)openPerson(state.selected,{preserveView:true});
       closeSearch();I.dom();
@@ -248,24 +348,224 @@
   }
   const search=$('person-search'),results=$('search-results');
   function closeSearch(){responsive.closeSearch();results.hidden=true;search.setAttribute('aria-expanded','false');}
-  search.addEventListener('input',()=>{const query=normal(search.value.trim());if(!query){closeSearch();return;}const matches=[...people.values()].filter(p=>normal(I.searchText(p,G)).includes(query));results.innerHTML=matches.length?matches.map(p=>`<button type="button" data-result="${p.id}">${esc(shortName(p))}<small>${esc(life(p))}${display(p).maidenName?' · '+esc(t('z domu {value}',{value:display(p).maidenName})):''}</small></button>`).join(''):'<p class="no-results">Nie znaleziono osoby.</p>';results.hidden=false;search.setAttribute('aria-expanded','true');I.dom(results);results.querySelectorAll('button').forEach(button=>button.onclick=()=>{const id=button.dataset.result;closeSearch();search.value='';focusPerson(id,1);highlightPerson(id);personButtons.get(id)?.focus({preventScroll:true});});});
+  search.addEventListener('input',()=>{const query=normal(search.value.trim());if(!query){closeSearch();return;}const matches=[...people.values()].filter(p=>normal(I.searchText(p,G)).includes(query));results.innerHTML=matches.length?matches.map(p=>`<button type="button" data-result="${esc(p.id)}">${esc(shortName(p))}<small>${esc(life(p))}${display(p).maidenName?' · '+esc(t('z domu {value}',{value:display(p).maidenName})):''}</small></button>`).join(''):'<p class="no-results">Nie znaleziono osoby.</p>';results.hidden=false;search.setAttribute('aria-expanded','true');I.dom(results);results.querySelectorAll('button').forEach(button=>button.onclick=()=>{const id=button.dataset.result;closeSearch();search.value='';focusPerson(id,1);highlightPerson(id);personButtons.get(id)?.focus({preventScroll:true});});});
   search.addEventListener('keydown',e=>{if(e.key==='Escape')closeSearch();if(e.key==='ArrowDown'){e.preventDefault();results.querySelector('button')?.focus();}if(e.key==='Enter')results.querySelector('button')?.click();});
   document.addEventListener('click',e=>{if(!responsive.mobile&&!e.target.closest('.search-box'))closeSearch();});
   let previousViewport={centerX:viewArea().centerX,height:viewport.clientHeight};
   function resizeView(){const next={centerX:viewArea().centerX,height:viewport.clientHeight};const dx=next.centerX-previousViewport.centerX,dy=(next.height-previousViewport.height)*.72;state.x+=dx;state.y+=dy;if(sheetReturn){sheetReturn.x+=dx;sheetReturn.y+=dy;}previousViewport=next;transform();}
   window.addEventListener('resize',resizeView);
   if(window.ResizeObserver)new ResizeObserver(resizeView).observe(viewport);
-  requestAnimationFrame(goRoot);
+  /* Portraits of the guest snapshot: visible cards first, then the rest, six requests at a time. */
+  const portraits=(()=>{
+    const jobs=new Map(),waiting=[];let active=0;
+    const settle=(id,status,url)=>{portraitState.set(id,{status,url});paintPortrait(id);};
+    async function run({id,done}){
+      const from=source,epoch=from.epoch;  // the source of this request: another one may have replaced it meanwhile
+      try{const url=await from.thumb(id);if(from===source&&epoch===from.epoch)settle(id,'ready',url);}
+      catch(error){if(!error.stale&&from===source&&epoch===from.epoch)settle(id,'failed');}  // a late answer of a replaced source changes nothing
+      finally{done();}
+    }
+    function pump(){while(active<6&&waiting.length){active++;run(waiting.shift()).finally(()=>{active--;pump();});}}
+    function request(id){
+      if(!snapshot||!people.get(id)?.hasPortrait)return Promise.resolve();
+      if(!jobs.has(id)){let done;const promise=new Promise(resolve=>done=resolve);jobs.set(id,promise);waiting.push({id,done});pump();}
+      return jobs.get(id);
+    }
+    function visible(){
+      const area=viewArea(),scale=state.scale,left=(area.left-state.x)/scale,right=(viewport.clientWidth-state.x)/scale,top=-state.y/scale,bottom=(viewport.clientHeight-state.y)/scale;
+      return new Set([...people.keys()].filter(id=>{const n=G.nodes[id];return n.x<right&&n.x+n.w>left&&n.y<bottom&&n.y+n.h>top;}));
+    }
+    function start(){
+      if(!snapshot)return;
+      const shownNow=visible(),ids=[...people.keys()];
+      for(const id of [...ids.filter(id=>shownNow.has(id)),...ids.filter(id=>!shownNow.has(id))])request(id);
+    }
+    // Every portrait of the tree, for the PDF: {id: url} of those that loaded (a failed one stays initials).
+    async function ensureAll(){
+      if(!snapshot)return Object.fromEntries(Object.entries(G.thumbnails));
+      await Promise.all([...people.keys()].map(request));
+      return Object.fromEntries([...portraitState].filter(([,item])=>item.status==='ready').map(([id,item])=>[id,item.url]));
+    }
+    const pending=()=>snapshot?[...people.values()].some(p=>p.hasPortrait&&!portraitState.has(p.id)):false;
+    function retryFailed(){for(const [id,item] of portraitState)if(item.status==='failed'){portraitState.delete(id);jobs.delete(id);}}
+    const reset=()=>{jobs.clear();waiting.length=0;};  // the source was replaced: nothing of the old one is waited for
+    return {request,start,ensureAll,pending,retryFailed,reset};
+  })();
+  // A finished portrait replaces the skeleton of its card (and of the open Details) without touching the layout.
+  function paintPortrait(id){
+    const button=personButtons.get(id),slot=button?.querySelector('.node-photo');
+    if(slot){
+      const p=display(people.get(id)),holder=document.createElement('template');
+      holder.innerHTML=photoSlot(id,[p.firstName?.[0],p.lastName?.[0]].filter(Boolean).join('')||(textReady()?'?':''));
+      slot.replaceWith(holder.content.firstElementChild);I.dom(button);
+    }
+    const block=shown?.id===id&&personDialog.open&&$('person-details').querySelector('.details-hero>.portrait-button,.details-hero>.hero-skeleton,.details-hero>.detail-initials');
+    if(block){  // only the portrait block: the rest of the panel (focus, sources popover, scroll) stays
+      const p=display(people.get(id)),{portrait,html}=heroPortrait(id,p),holder=document.createElement('template');
+      holder.innerHTML=html;block.replaceWith(holder.content.firstElementChild);bindEnlarge(id,p,portrait);I.dom($('person-details').querySelector('.details-hero'));
+    }
+  }
+  requestAnimationFrame(()=>{goRoot();portraits.start();});
+  if(snapshot&&!early){  // the cards were not there when the tree was drawn: names and dates replace the skeletons
+    const first=languageToken;
+    const showCards=async()=>{
+      const lang=I.language;
+      let cards;
+      try{cards=await source.people(lang);}
+      catch(error){if(!error.stale){if(familyMode)familyFailure(error);else showLoadError(error,showCards);}return;}
+      // A language chosen meanwhile has its own request; cards of another language or an older answer are dropped.
+      if(first!==languageToken||G.cardsLanguage!==null||cards.language!==I.language)return;
+      GenealogyFamilyModel.applyPeople(G,cards);hideLoadError();drawTree();
+      if(personDialog.open&&state.selected)openPerson(state.selected,{preserveView:true});
+    };
+    showCards();
+  }
+
+  /* ---- The family mode (STORY-027) ----
+     The guest sees the snapshot; "Zaloguj się" opens the Google popup, the server decides (API) whether the account may
+     read the family tree. A member gets the same page on the data of the API and the portraits of Cloud Storage; an
+     account without the right is signed out at once. When the API does not answer a signed-in user, the page shows
+     only the message (retry, sign out), never the snapshot in its place (decision Q4). Signing out, a revoked right
+     or another account bring back the guest snapshot with nothing of the family left in the page. */
+  const session=window.GENEALOGY_SESSION||(snapshot&&snapshot.meta.family?.signIn&&location.protocol!=='file:'?GenealogyFamilySession.create():null);
+  let familyMode=!!snapshot?.family,transition=false,subscribed=false,blanked=false;
+  const signInButton=$('family-sign-in');
+  function paintAccount(){
+    $('family-account').hidden=!session;
+    $('family-user').hidden=!familyMode;signInButton.hidden=familyMode;signInButton.disabled=transition;
+    signInButton.textContent=transition?'Logowanie…':'Zaloguj się';
+    for(const id of ['family-badge','family-badge-mobile'])$(id).hidden=!familyMode;
+    $('family-email').textContent=familyMode?(session.user?.email||session.user?.name||''):'';
+    $('family-sign-out').setAttribute('aria-label',familyMode&&session.user?.email?`Wyloguj się: ${session.user.email}`:'Wyloguj się');
+    document.body.classList.toggle('family-mode',familyMode);
+    I.dom($('family-account'));I.dom(document.querySelector('.mobile-title'));
+  }
+  /* Forget what is shown: dialogs, Details, the search, the portraits (their object URLs go with the source). */
+  function clearPage(){
+    detailsToken++;enlargeToken++;languageToken++;
+    personDialog.close();photoDialog.close();$('full-photo').removeAttribute('src');
+    $('person-details').replaceChildren();shown=null;clearSources();
+    search.value='';closeSearch();results.replaceChildren();
+    portraitState.clear();portraits.reset();hideLoadError();
+  }
+  /* Nothing of the tree stays in the page while only the message is shown. */
+  function blank(){
+    clearPage();svg.replaceChildren();$('people').replaceChildren();personButtons.clear();
+    document.body.classList.add('family-blocked');blanked=true;
+    for(const id of ['family-badge','family-badge-mobile'])$(id).hidden=true;  // the mode of the database is not shown while nothing of it is
+    for(const id of ['author-name','summary','mobile-root-name','updated-on','announcer'])$(id).textContent='';  // nor its names and counts
+    document.title=t('Moje drzewo genealogiczne');
+  }
+  /* The page shows `next` ({source, meta, tree, cards}) in place of what it showed. */
+  function adopt(next,family){
+    const view={...state},selected=state.selected;
+    snapshot={static:true,family,source:next.source,meta:next.meta,tree:next.tree,language:I.language};source=next.source;
+    for(const key of Object.keys(G))delete G[key];
+    Object.assign(G,GenealogyFamilyModel.fromTree(next.meta,next.tree));
+    GenealogyFamilyModel.applyPeople(G,next.cards);
+    layOut();GenealogyCardView.normalize(G);
+    people.clear();G.data.people.forEach(p=>people.set(p.id,p));
+    state.selected=people.has(selected)?selected:null;lineage=GenealogyLineage.collect(G.data,G.edges,state.selected);
+    familyMode=family;blanked=false;document.body.classList.remove('family-blocked');paintAccount();
+    drawTree();Object.assign(state,view);transform();portraits.start();
+  }
+  /* Messages of the page for the reasons a signed-in user is sent back to the guest snapshot. */
+  const REASONS={forbidden:'To konto Google nie ma dostępu do drzewa rodzinnego. Wylogowano.',auth:'Sesja wygasła lub dostęp został cofnięty. Wylogowano.',
+    signedout:'Wylogowano. Pokazano wersję dla gości.',changed:'Konto zostało zmienione. Pokazano wersję dla gości.'};
+  const reasonText=type=>REASONS[type]||REASONS.auth;
+  function notify(text){panel.show(text,{ok:()=>{}});I.dom($('family-panel'));}
+  /* Back to the guest snapshot: the family data are dropped first, the guest files are fetched after. */
+  let leaving=false;
+  async function leaveFamily(reason,{signOut=true}={}){
+    if(leaving)return;leaving=true;  // a second click or event while the first sign-out runs changes nothing
+    try{
+      const old=source;familyMode=false;blank();
+      old.dispose();  // first: from now on every answer of the old source is stale, nothing is written into the cleared page
+      if(signOut)await session.signOut();
+      paintAccount();
+      if(reason)notify(reasonText(reason));
+      const restore=async()=>{
+        try{
+          const guest=await window.GenealogyGuestSnapshot(I.language);
+          if(!guest)throw new window.GenealogyDataSource.SourceError('notfound','No guest snapshot');
+          let cards=await guest.people;
+          while(cards.language!==I.language)cards=await guest.source.people(I.language);  // the language was changed meanwhile
+          adopt({source:guest.source,meta:guest.meta,tree:guest.tree,cards},false);
+        }catch(error){showLoadError(error,restore);}
+      };
+      await restore();
+    }finally{leaving=false;}
+  }
+  /* The family API failed (not a matter of rights): only the message, with retry and sign out. */
+  function familyFailure(error){
+    if(error?.stale)return;
+    if(error.type==='auth'||error.type==='forbidden'){leaveFamily('auth');return;}  // the right is gone or the session ended
+    blank();
+    panel.show(failureText(error),{retry:enterFamily,signOut:()=>leaveFamily(null)});I.dom($('family-panel'));
+  }
+  async function loadFamily(){  // tree, then the cards: what the API says about the family, in the language of the page
+    const next=GenealogyDataSource.create('family',{session,config:await session.config(),base:{presentation:snapshot.meta.presentation,credits:snapshot.meta.credits}});
+    try{
+      const tree=await next.tree(),[meta,cards]=await Promise.all([next.meta(),next.people(I.language)]);
+      return {source:next,meta,tree,cards};  // enterFamily checks the language again: it may have been changed meanwhile
+    }catch(error){next.dispose();throw error;}
+  }
+  async function enterFamily(){
+    const previous=source;
+    let next;
+    try{
+      next=await loadFamily();
+      while(next.cards.language!==I.language)next.cards=await next.source.people(I.language);  // a language chosen during the sign-in is not lost
+    }
+    catch(error){
+      if(error.type==='auth'||error.type==='forbidden'){  // no right: a guest who has just signed in stays where he is
+        if(blanked){await leaveFamily('auth');return;}
+        await session.signOut();paintAccount();notify(reasonText(error.type));return;
+      }
+      familyFailure(error);return;
+    }
+    session.markSignedIn();clearPage();previous.dispose();adopt(next,true);watchSession();
+  }
+  function watchSession(){
+    if(subscribed)return;subscribed=true;
+    session.on(type=>{if(familyMode)leaveFamily(type,{signOut:type==='changed'});});  // another account: no new session is left behind
+  }
+  signInButton.onclick=async()=>{
+    if(transition||!session)return;
+    responsive.closeMenu();  // on a phone the button is in the menu: messages must not stay under it
+    transition=true;paintAccount();
+    try{
+      try{await session.signIn();session.markSignedIn();}  // the SDK session is alive: the flag goes with it, a sign-out removes both
+      catch(error){
+        if(error.type!=='cancelled')notify(error.type==='blocked'?'Przeglądarka zablokowała okno logowania. Zezwól na okna i spróbuj ponownie.':error.type==='network'?failureText(error):error.type==='config'?'Logowanie jest niedostępne.':'Nie udało się zalogować. Spróbuj ponownie.');
+        return;
+      }
+      await enterFamily();
+    }finally{transition=false;paintAccount();}
+  };
+  $('family-sign-out').onclick=()=>{responsive.closeMenu();leaveFamily(null);};
+  if(session&&snapshot?.family)watchSession();
+  if(session)for(const select of languageSelectors)select.addEventListener('change',()=>paintAccount());
+  paintAccount();
+  if(snapshot?.notice)notify(reasonText(snapshot.notice));
 
   async function exportPDF(){
     const button=$('download-pdf'),message=$('export-message');button.disabled=true;message.hidden=false;message.textContent=t('Przygotowuję PDF całego drzewa…');
     try{
       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-      const images=new Map();await Promise.all(Object.entries(G.thumbnails).map(([id,src])=>new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>{images.set(id,image);resolve();};image.onerror=()=>reject(new Error('Nie udało się odczytać portretu.'));image.src=src;})));
+      if(snapshot){  // the cards and every portrait are needed, however little of them was on the screen
+        if(portraits.pending())message.textContent=t('Czekam na portrety…');
+        await source.people(I.language);
+        for(let waited=0;G.cardsLanguage!==I.language;waited+=50){if(waited>=10000)throw Error('Cards are not ready.');await new Promise(resolve=>setTimeout(resolve,50));}
+        portraits.retryFailed();  // a portrait that failed on the screen gets one more try before the PDF
+      }
+      const thumbnails=await portraits.ensureAll();message.textContent=t('Przygotowuję PDF całego drzewa…');
+      const missing=snapshot?[...people.values()].filter(p=>p.hasPortrait&&!thumbnails[p.id]).length:0;
+      const images=new Map();await Promise.all(Object.entries(thumbnails).map(([id,src])=>new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>{images.set(id,image);resolve();};image.onerror=()=>snapshot?resolve():reject(new Error('Nie udało się odczytać portretu.'));image.src=src;})));
       const pad=70,top=160,bottom=100,W=G.width+pad*2,H=G.height+top+bottom;
       const resolution=Math.min(2.25,11500/Math.max(W,H));
       const canvas=document.createElement('canvas');canvas.width=Math.ceil(W*resolution);canvas.height=Math.ceil(H*resolution);const ctx=canvas.getContext('2d');ctx.scale(resolution,resolution);ctx.fillStyle=GenealogyColors.palette.background;ctx.fillRect(0,0,W,H);
-      ctx.fillStyle='#24422e';ctx.font='42px Georgia';ctx.fillText(t('Moje drzewo genealogiczne'),pad,64);ctx.font='20px Arial';ctx.fillText(t('Autor/Autorka:')+' '+fullName(people.get(G.data.rootPersonId)),pad,99);ctx.font='16px Arial';ctx.fillStyle='#667867';ctx.fillText(I.summary(people.size,G.generations)+' · '+G.updatedOn,pad,129);
+      ctx.fillStyle='#24422e';ctx.font='42px Georgia';ctx.fillText(t('Moje drzewo genealogiczne'),pad,64);ctx.font='20px Arial';ctx.fillText(t('Autor/Autorka:')+' '+fullName(people.get(G.data.rootPersonId)),pad,99);ctx.font='16px Arial';ctx.fillStyle='#667867';ctx.fillText(I.summary(people.size,G.generations)+' · '+(G.updatedOn||t('dane z bazy')),pad,129);
       ctx.save();ctx.translate(pad,top);
       for(const edge of G.edges){ctx.strokeStyle=edge.kind==='marriage'?'#997ca3':edge.kind==='sibling'?'#9b8a62':'#9eaea0';ctx.lineWidth=1.6;ctx.setLineDash(edge.kind==='marriage'?[3,4]:edge.kind==='sibling'?[7,5]:[]);for(const points of edge.paths){ctx.strokeStyle=GenealogyColors.canvasStroke(ctx,edge,points,colors);ctx.lineWidth=edge.kind==='parent'?2:1.6;ctx.beginPath();ctx.moveTo(...points[0]);for(let i=1;i+2<points.length;i+=3)ctx.bezierCurveTo(...points[i],...points[i+1],...points[i+2]);ctx.stroke();}ctx.setLineDash([]);for(const label of edge.labels){ctx.font='11px Arial';ctx.textAlign='center';ctx.strokeStyle='#f8faf5';ctx.lineWidth=4;ctx.strokeText(t(label.text),label.x,label.y);ctx.fillStyle='#82618e';ctx.fillText(t(label.text),label.x,label.y);}}
       for(const raw of people.values()){
@@ -277,7 +577,7 @@
       ctx.restore();ctx.textAlign='left';ctx.font='15px Arial';ctx.fillStyle='#65745f';ctx.fillText(t('Źródła: rozmowy rodzinne, dokumenty i podpisy fotografii. Szczegóły w kartach osób.'),pad,H-62);ctx.font='12px Arial';ctx.fillText(G.credits?.length?G.credits.map(c=>[c.author,c.sourcePage,c.license].filter(Boolean).join(' · ')).join('; '):t('Zdjęcia: materiały użytkownika.'),pad,H-39);ctx.fillText(t('? — brak danych. Wielokropek — osoba żyje według przekazanych informacji. Brak daty śmierci nie potwierdza statusu życia.'),pad,H-20);
       const pdf=await PDFLib.PDFDocument.create();pdf.setTitle(t('Moje drzewo genealogiczne')+' — '+fullName(people.get(G.data.rootPersonId)));pdf.setAuthor(fullName(people.get(G.data.rootPersonId)));pdf.setSubject(`Wersja robocza, ${people.size} osób, ${G.generations} pokoleń`);
       const pw=3370.394,ph=2383.937,page=pdf.addPage([pw,ph]),image=await pdf.embedPng(canvas.toDataURL('image/png'));const s=Math.min((pw-48)/W,(ph-48)/H);page.drawImage(image,{x:(pw-W*s)/2,y:(ph-H*s)/2,width:W*s,height:H*s});
-      const bytes=await pdf.save(),url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'})),a=document.createElement('a');a.href=url;a.download='moje-drzewo-genealogiczne.pdf';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);canvas.width=1;canvas.height=1;message.textContent=t('PDF jest gotowy.');setTimeout(()=>{message.hidden=true;},3500);
+      const bytes=await pdf.save(),url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'})),a=document.createElement('a');a.href=url;a.download='moje-drzewo-genealogiczne.pdf';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);canvas.width=1;canvas.height=1;message.textContent=missing?t('PDF jest gotowy, ale {value} portretów nie udało się wczytać (zamiast nich są inicjały).',{value:missing}):t('PDF jest gotowy.');setTimeout(()=>{message.hidden=true;},missing?9000:3500);
     }catch(error){console.error(error);message.textContent=t('Nie udało się utworzyć PDF. Spróbuj ponownie.');}finally{button.disabled=false;}
   }
   $('download-pdf').onclick=()=>{responsive.closeMenu();exportPDF();};

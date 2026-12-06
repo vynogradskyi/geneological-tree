@@ -1,0 +1,158 @@
+/* Data sources of the viewer (STORY-021). One client adapter, one format: the views of the family API
+   (contract familyTree/view@1) are what both the guest snapshot (data/view/*, StaticSource) and, in the family mode
+   (STORY-027), the API return.
+
+   A transport (StaticSource here; the API transport of the family mode implements the same methods) offers
+     meta()                    snapshot facts: presentation, credits, portraits {id: {thumb, original, width, height}}
+     tree()                    view `tree`: links, marriages, portrait flags, no texts about people
+     people(lang)              view `people`: cards of everybody in one language
+     details(id, lang)         view `details`: Details of one person
+     thumbBlob(portrait)       the thumbnail of a portrait, as a Blob
+     originalUrl(portrait)     the address of the full-size portrait (or originalBlob(portrait): the portrait as a Blob)
+   and throws SourceError (type: network | server | rate | auth | forbidden | notfound | corrupt) on failure.
+
+   GenealogySource wraps one transport: a session cache with deduplication (one request per view, however many
+   callers), retry after a failure (a failed request is not cached), the epoch of the session (reset() drops the
+   cache and revokes the portraits; answers that arrive afterwards are rejected with SourceError.stale), and the
+   thumbnail as an object URL after a decode check. It never replaces a failing transport by another one: the caller
+   gets the error (the family mode shows it, it does not fall back to the guest snapshot). */
+window.GenealogyDataSource = (() => {
+  const TYPES = ['network', 'server', 'rate', 'auth', 'forbidden', 'notfound', 'corrupt'];
+  class SourceError extends Error {
+    constructor(type, message, extra = {}) {
+      super(message || type);
+      this.name = 'SourceError';
+      this.type = type;
+      Object.assign(this, extra);
+    }
+  }
+  const typeOf = status => status === 401 ? 'auth' : status === 403 ? 'forbidden' : status === 404 ? 'notfound' : status === 429 ? 'rate' : 'server';
+  const stale = () => new SourceError('network', 'Stale answer of a closed session.', {stale: true});
+
+  async function request(fetchImpl, url, options) {
+    let response;
+    try { response = await fetchImpl(url, options); }
+    catch (error) { throw new SourceError('network', `Request failed: ${url}`, {cause: error}); }
+    if (!response.ok) throw new SourceError(typeOf(response.status), `HTTP ${response.status}: ${url}`, {status: response.status});
+    return response;
+  }
+
+  /* The guest snapshot: static files of the site (scripts/static_snapshot.py). `base` is the folder of the views,
+     `site` the root the portrait paths of meta.json are relative to. */
+  class StaticSource {
+    constructor({base = 'data/view/', site = '', fetchImpl} = {}) {
+      this.base = base;
+      this.site = site;
+      this.fetchImpl = fetchImpl || ((...args) => window.fetch(...args));
+    }
+    async json(path) {
+      const response = await request(this.fetchImpl, this.base + path);
+      try { return await response.json(); }
+      catch (error) { throw new SourceError('corrupt', `Not JSON: ${path}`, {cause: error}); }
+    }
+    meta() { return this.json('meta.json'); }
+    tree() { return this.json('tree.json'); }
+    people(lang) { return this.json(`people.${lang}.json`); }
+    details(id, lang) { return this.json(`details/${lang}/${id}.json`); }
+    async thumbBlob(portrait) { return (await request(this.fetchImpl, this.site + portrait.thumb)).blob(); }
+    originalUrl(portrait) { return this.site + portrait.original; }
+  }
+
+  const browserDecode = blob => new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(blob), image = new Image();
+    image.onload = () => { URL.revokeObjectURL(url); resolve(); };
+    image.onerror = () => { URL.revokeObjectURL(url); reject(new Error('undecodable image')); };
+    image.src = url;
+  });
+
+  class GenealogySource {
+    constructor(transport, {decode = browserDecode, createUrl = blob => URL.createObjectURL(blob), revokeUrl = url => URL.revokeObjectURL(url)} = {}) {
+      this.transport = transport;
+      this.decode = decode;
+      this.createUrl = createUrl;
+      this.revokeUrl = revokeUrl;
+      this.epoch = 0;
+      this.session = this.open();
+    }
+    open() { return {promises: new Map(), values: new Map(), urls: new Set(), closed: false}; }
+    /* One request per key for the whole session; the cache holds the promise, so callers asking at the same
+       moment share it. A failed request leaves no entry: the next call tries again. */
+    once(key, load) {
+      const session = this.session;
+      if (session.promises.has(key)) return session.promises.get(key);
+      const promise = (async () => {
+        let value;
+        try { value = await load(session); }
+        catch (error) { throw session.closed ? stale() : error; }  // a failure that arrives after the session was closed is not news
+        if (session.closed) throw stale();
+        session.values.set(key, value);
+        return value;
+      })();
+      session.promises.set(key, promise);
+      promise.catch(() => { if (session.promises.get(key) === promise) session.promises.delete(key); });
+      return promise;
+    }
+    /* The value of a finished request, or undefined (no request is started). */
+    peek(key) { return this.session.values.get(key); }
+    meta() { return this.once('meta', () => this.transport.meta()); }
+    tree() { return this.once('tree', () => this.transport.tree()); }
+    people(lang) { return this.once(`people:${lang}`, () => this.transport.people(lang)); }
+    details(id, lang) { return this.once(`details:${lang}:${id}`, () => this.transport.details(id, lang)); }
+    /* The portraits {id: {thumb, original, width, height}}: part of the meta file of the guest snapshot; the family
+       mode asks for them separately (portraits() of its transport), when the first portrait is needed. */
+    async portraits() {
+      if (this.transport.portraits) return this.once('portraits', () => this.transport.portraits());
+      return (await this.meta()).portraits || {};
+    }
+    async portrait(id) {
+      const entry = (await this.portraits())[id];
+      if (!entry) throw new SourceError('notfound', `No portrait: ${id}`);
+      return entry;
+    }
+    /* Object URL of the thumbnail of a person; shared by the people who share the file. */
+    async thumb(id) {
+      const entry = await this.portrait(id);
+      return this.once(`thumb:${entry.thumb}`, async session => {
+        const blob = await this.transport.thumbBlob(entry);
+        try { await this.decode(blob); }
+        catch (error) { throw new SourceError('corrupt', `Broken thumbnail: ${entry.thumb}`, {cause: error}); }
+        const url = this.createUrl(blob);
+        if (session.closed) { this.revokeUrl(url); throw stale(); }
+        session.urls.add(url);
+        return url;
+      });
+    }
+    /* The address of the full-size portrait: a plain address of the site (guest) or, when the transport needs the
+       user's token (originalBlob, the family mode), an object URL of the session, released with it. */
+    async original(id) {
+      const entry = await this.portrait(id);
+      if (!this.transport.originalBlob) return this.transport.originalUrl(entry);
+      return this.once(`original:${entry.original}`, async session => {
+        const url = this.createUrl(await this.transport.originalBlob(entry));
+        if (session.closed) { this.revokeUrl(url); throw stale(); }
+        session.urls.add(url);
+        return url;
+      });
+    }
+    /* A new session (another account, another language of the whole page…): the cache is dropped, the thumbnails
+       are released, answers to requests of the old session are rejected. */
+    reset() {
+      const old = this.session;
+      old.closed = true;
+      for (const url of old.urls) this.revokeUrl(url);
+      this.epoch++;
+      this.session = this.open();
+    }
+    dispose() { this.reset(); }
+  }
+
+  /* Modes of the page: 'static' is the guest snapshot. The family mode of STORY-027 registers 'family' here (an
+     adapter over the API transport); the loader never selects it for a guest. */
+  const modes = new Map([['static', options => new GenealogySource(new StaticSource(options))]]);
+  const register = (name, factory) => modes.set(name, factory);
+  const create = (name, options) => {
+    if (!modes.has(name)) throw new SourceError('notfound', `Unknown source: ${name}`);
+    return modes.get(name)(options);
+  };
+  return {SourceError, StaticSource, GenealogySource, TYPES, register, create};
+})();

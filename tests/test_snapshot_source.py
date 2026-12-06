@@ -86,6 +86,37 @@ class SnapshotFromFirestoreTest(unittest.TestCase):  # TC-STORY-024-05
         with self.assertRaises(SystemExit):  # an emulator export never builds the family site by default
             build_readonly(self.root, self.bundle)
 
+    def test_TC_STORY_021_08_guest_snapshot_v3_holds_the_api_views_and_a_manifest_with_every_hash(self):
+        """The files of data/view are what the family API sends; the manifest (format 3) hashes every data and media file."""
+        import firestore_model
+        import family_store
+        import static_snapshot
+        import view_model
+        from build_readonly import build_readonly
+        from readonly_assets import MANIFEST
+        site, _, payload = build_readonly(self.root)
+        manifest = json.loads((site / MANIFEST).read_text())
+        self.assertEqual(manifest['version'], 3)
+        documents = firestore_model.to_documents(payload['data'], payload['translations'], family_store.load_review(self.root))
+        views = view_model.all_views(documents)
+        expected = json.loads((ROOT / 'tests/fixtures/firestore/expected-view.json').read_text())['views']
+        for api_path, view in views.items():
+            name = static_snapshot.view_path(api_path)
+            self.assertEqual((site / name).read_bytes(), static_snapshot.dumps(view), name)
+            self.assertEqual(json.loads((site / name).read_text()), expected[api_path], 'the contract fixture of the API')
+        meta = json.loads((site / static_snapshot.META).read_text())
+        self.assertEqual(meta['treeVersion'], views[f'{view_model.API_PREFIX}/tree']['version'])
+        self.assertEqual(meta['documentsVersion'], firestore_model.documents_version(documents))
+        self.assertEqual(set(meta['portraits']), {'person_0001'})
+        portrait = meta['portraits']['person_0001']
+        self.assertEqual(portrait['original'], 'photos/person_0001.png')
+        self.assertTrue((site / portrait['thumb']).is_file() and portrait['thumb'] in manifest['files'])
+        for name, digest in manifest['files'].items():  # every file of the manifest is there and matches its hash
+            self.assertEqual(hashlib.sha256((site / name).read_bytes()).hexdigest(), digest, name)
+        on_disk = {p.relative_to(site).as_posix() for folder in ('data', 'photos') for p in (site / folder).rglob('*') if p.is_file()}
+        self.assertEqual(on_disk | {DATA_FILE}, set(manifest['files']), 'nothing of the data or media is outside the manifest')
+        self.assertLessEqual(len(manifest['files']), static_snapshot.MAX_FILES)
+
     def test_after_switch_only_explicit_bundle_and_no_deploy_without_command(self):
         from unittest import mock
         import family_store

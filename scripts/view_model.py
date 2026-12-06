@@ -39,7 +39,7 @@ import firestore_model as model
 from family_store import FIELDS, LANGUAGES
 
 VIEW_SCHEMA = 'familyTree/view@1'
-VIEW_IMPLEMENTATION = 1  # mirrored in platform api/src/familyTree/view.ts
+VIEW_IMPLEMENTATION = 2  # mirrored in platform api/src/familyTree/view.ts
 VIEW_SCHEMA_NAME = 'family-tree-view.schema.json'
 FIXTURE_SCHEMA = 'familyTree/view-fixture@1'
 NAME_FIELDS = ('firstName', 'lastName', 'maidenName', 'patronymic', 'formerLastNames')

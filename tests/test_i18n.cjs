@@ -26,5 +26,18 @@ vm.createContext(context);vm.runInContext(fs.readFileSync('web/i18n.js','utf8'),
  assert.equal(JSON.stringify(sample),before);
  I.setLanguage('invalid');assert.equal(I.language,'ru');
  I.setLanguage('pl');assert.equal(I.person(raw,state),raw);
+ // Views of the data source (STORY-021): already in the language; the notice and the search read their translation block.
+ I.setLanguage('ru');
+ const view={viewData:true},card={id:'person_0001',firstName:'Алиса',lastName:'Тестова',maidenName:null,formerLastNames:[],birthPlace:{city:'Город',country:null,region:null},birthYear:1989,
+  translation:{pl:{firstName:'Alicja',birthPlace:{city:'Miasto',country:null,region:null}},stale:[],missing:[]}};
+ assert.equal(I.person(card,view),card);
+ assert.equal(I.hasStale(card,view),false);
+ assert.match(I.searchText(card,view),/Alicja/);assert.match(I.searchText(card,view),/Алиса/);assert.match(I.searchText(card,view),/Miasto/);
+ assert.equal(I.hasStale({...card,translation:{pl:{},stale:[],missing:['occupation']}},view),true);
+ assert.equal(I.hasStale({...card,occupation:'Inżynier',translation:{pl:{},stale:['occupation'],missing:[]}},view),true);
+ assert.equal(I.hasStale({...card,occupation:null,translation:{pl:{},stale:['occupation'],missing:[]}},view),false,'a stale field without text is no notice');
+ assert.equal(I.hasStale({...card,translation:{pl:{},stale:['firstName'],missing:[]}},view),false,'a stale name is no notice');
+ assert.equal(I.hasStale({...card,detailsTranslation:{pl:{},stale:[],missing:['notes']}},view),true,'Details count as well');
+ I.setLanguage('pl');assert.equal(I.hasStale({...card,translation:{pl:{},stale:[],missing:['notes']}},view),false);
  console.log('I18n: locale keys, interpolation, shared facts, unchanged originals and stale translation fallback verified.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

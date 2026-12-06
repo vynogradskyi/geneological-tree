@@ -9,14 +9,19 @@ Requires: pip install playwright pillow; a Chrome/Chromium
 (system Google Chrome is used when present, otherwise `python3 -m playwright install chromium`).
 E2E_HEADED=1 shows the browser window.
 """
+import hashlib
 import os
 from pathlib import Path
+import re
+import subprocess
 import sys
 import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from e2e_site import build_site, serve
+import family_mock
+from family_mock import FamilyMock
 
 try:
     from playwright.sync_api import sync_playwright, expect
@@ -30,16 +35,27 @@ MOTHER, FATHER, SIBLING = 'person_0003', 'person_0002', 'person_0004'
 GRANDMOTHER_DEAD, GRANDFATHER_NO_DATES = 'person_0005', 'person_0006'
 GRANDFATHER_ABOUT, AUNT, COUSIN, UNKNOWN_NAME = 'person_0008', 'person_0009', 'person_0010', 'person_0012'
 
+ROOT_DIR = Path(__file__).resolve().parents[1]
+PREFIX = family_mock.PREFIX
 SITE = URL = PLAYWRIGHT = BROWSER = DATA = None
+SITE_ALL = URL_ALL = SITE_LEGACY = URL_LEGACY = None  # every person with a portrait; the older format (no data/view)
+SITE_FAMILY = URL_FAMILY = None  # every person with a portrait and the web configuration of the family mode (STORY-027)
 _contexts = []
 
 
 def setUpModule():
-    global SITE, URL, PLAYWRIGHT, BROWSER, DATA, _server
+    global SITE, URL, PLAYWRIGHT, BROWSER, DATA, _server, SITE_ALL, URL_ALL, SITE_LEGACY, URL_LEGACY, _servers, SITE_FAMILY, URL_FAMILY
     SITE = tempfile.TemporaryDirectory(prefix='e2e-site-')
     DATA = build_site(SITE.name)
     _server = serve(SITE.name)
     URL = _server.__enter__()
+    SITE_ALL, SITE_LEGACY = (tempfile.TemporaryDirectory(prefix='e2e-site-') for _ in range(2))
+    build_site(SITE_ALL.name, all_portraits=True)
+    build_site(SITE_LEGACY.name, view=False)
+    SITE_FAMILY = tempfile.TemporaryDirectory(prefix='e2e-site-')
+    build_site(SITE_FAMILY.name, all_portraits=True, config=family_mock.CONFIG)
+    _servers = [serve(SITE_ALL.name), serve(SITE_LEGACY.name), serve(SITE_FAMILY.name)]
+    URL_ALL, URL_LEGACY, URL_FAMILY = (server.__enter__() for server in _servers)
     PLAYWRIGHT = sync_playwright().start()
     headless = not os.environ.get('E2E_HEADED')
     args = ['--disable-background-networking', '--no-first-run']
@@ -65,14 +81,17 @@ def setUpModule():
 def tearDownModule():
     BROWSER.close()
     PLAYWRIGHT.stop()
-    _server.__exit__(None, None, None)
-    SITE.cleanup()
+    for server in (_server, *_servers):
+        server.__exit__(None, None, None)
+    for site in (SITE, SITE_ALL, SITE_LEGACY, SITE_FAMILY):
+        site.cleanup()
 
 
 class Page:
     """Thin helper around a Playwright page that records JavaScript errors."""
 
-    def __init__(self, viewport=DESKTOP, mobile=False, context=None):
+    def __init__(self, viewport=DESKTOP, mobile=False, context=None, base=None):
+        self.base = base or URL
         self.context = context or BROWSER.new_context(viewport=viewport, is_mobile=mobile, has_touch=mobile,
                                                       accept_downloads=True, locale='pl-PL')
         self.context.set_default_timeout(10000)  # fail fast instead of waiting 30 s per broken step
@@ -84,13 +103,15 @@ class Page:
         # On 127.0.0.1 the viewer probes the local editor server (web/editor-storage.js); the static
         # test server answers 404 and the page falls back to read-only, as the published site does.
         self.page.on('response', lambda r: r.status >= 400 and not r.url.endswith('favicon.ico')
-                     and not (r.status == 404 and r.url == URL + 'api/state')
+                     and not (r.status == 404 and (r.url == self.base + 'api/state' or r.url.endswith('/data/view/meta.json')))  # probe of a site without the guest snapshot
                      and self.errors.append(f'HTTP {r.status} {r.url}'))
 
     def open(self, path=''):
-        self.page.goto(URL + path)
+        self.page.goto(self.base + path)
         self.page.wait_for_selector('.person-node')
         self.page.wait_for_function('document.querySelectorAll(".person-node").length > 0 && document.getElementById("zoom-label")')
+        # Guest snapshot (STORY-021): the cards come after the tree; wait until names and dates replace the skeletons.
+        self.page.wait_for_function('!window.GENEALOGY?.viewData || window.GENEALOGY.cardsLanguage')
         self.page.wait_for_timeout(150)  # requestAnimationFrame(goRoot)
         return self
 
@@ -589,6 +610,8 @@ class GuestWithoutStorage(E2ETestCase):
         for path in Path(SITE.name).rglob('*'):
             if path.is_file() and path.suffix in ('.html', '.js', '.json', '.css'):
                 text = path.read_text(errors='ignore')
+                if path.name in ('family-source.js', 'family-session.js', 'firebase-auth.js'):
+                    continue  # STORY-027: the code of the family mode names the hosts (never reached by a guest, TC-STORY-027-01)
                 for host in self.STORAGE_HOSTS:
                     self.assertNotIn(host, text, f'{host} в {path.name}')
 
@@ -1144,6 +1167,1195 @@ class EditorDataLayout(unittest.TestCase):
                 self.assertEqual(ui.errors, [], 'В консоли браузера есть ошибки JavaScript/HTTP')
             finally:
                 ui.close()
+
+
+# ---- STORY-021: guest snapshot, staged loading, skeletons -------------------------------------------------------------
+
+import json
+import urllib.request
+
+GOLDEN = json.loads((Path(__file__).resolve().parents[1] / 'tests/golden/e2e-layout.json').read_text())
+
+
+def site_meta(base):
+    with urllib.request.urlopen(base + 'data/view/meta.json') as response:
+        return json.load(response)
+
+
+class Held:
+    """Requests of a page that match `pattern`, kept until the test releases them (slow network of the portraits)."""
+
+    def __init__(self, page, pattern='**/photos/thumb/*', hold=True, limit=None):
+        """limit: hold only that many requests at once (a paused request keeps one of the 6 HTTP/1.1 connections of the
+        test server, so holding six would also block the JSON requests the test makes itself)."""
+        self.routes, self.urls, self.page, self.hold, self.limit = [], [], page, hold, limit
+        page.route(pattern, self.handle)
+
+    def handle(self, route, request):
+        self.urls.append(request.url.rsplit('?', 1)[0])
+        if self.hold and (self.limit is None or len(self.routes) < self.limit):
+            self.routes.append(route)
+        else:
+            route.continue_()
+
+    def release(self):
+        """Let every request through, also the ones that only start after earlier ones have finished."""
+        released = 0
+        for _ in range(200):
+            while released < len(self.routes):
+                self.routes[released].continue_()
+                released += 1
+            self.page.wait_for_timeout(60)
+            if released == len(self.routes):
+                return
+        raise AssertionError('Held requests keep coming')
+
+
+def boxes(page):
+    return page.evaluate('''Object.fromEntries([...document.querySelectorAll('.person-node')].map(e =>
+        [e.dataset.person, [e.offsetLeft, e.offsetTop, e.offsetWidth, e.offsetHeight]]))''')
+
+
+class SkeletonLoading(unittest.TestCase):
+    """STORY-021: the tree is drawn at once, portraits follow (skeletons, order, errors, PDF)."""
+    def setUp(self):
+        self.ui = None
+
+    def tearDown(self):
+        if self.ui:
+            errors, _ = self.ui.errors, self.ui.close()
+            self.assertEqual(errors, [], 'В консоли браузера есть ошибки JavaScript/HTTP')
+
+    def open(self, base, viewport=DESKTOP, mobile=False, hold=True, limit=None, **context):
+        if context:
+            browser_context = BROWSER.new_context(viewport=viewport, is_mobile=mobile, has_touch=mobile,
+                                                  accept_downloads=True, locale='pl-PL', **context)
+            self.ui = Page(context=browser_context, base=base)
+        else:
+            self.ui = Page(viewport, mobile, base=base)
+        self.page = self.ui.page
+        self.held = Held(self.page, hold=hold, limit=limit)
+        self.ui.open()
+        return self.ui
+
+    def settled(self):
+        self.page.wait_for_function('document.querySelectorAll(".person-node .node-skeleton").length === 0')
+
+    def test_TC_STORY_021_01_tree_without_images_and_skeletons_for_portraits(self):
+        self.open(URL)
+        meta = site_meta(URL)
+        cards = self.page.locator('.person-node')
+        self.assertEqual(cards.count(), 12)
+        names = self.page.eval_on_selector_all('.person-node .node-name', 'els => els.map(e => e.textContent.trim()).filter(Boolean)')
+        self.assertGreaterEqual(len(names), 12)
+        expect(self.ui.card(ROOT_ID).locator('.node-photo')).to_have_class('node-photo node-skeleton')
+        self.assertEqual(self.page.locator('.node-skeleton').count(), len(meta['portraits']))
+        expect(self.ui.card(MOTHER).locator('.node-placeholder')).to_contain_text('AT')  # no portrait: initials at once
+        expect(self.ui.card(MOTHER).locator('.node-placeholder')).to_contain_text('brak zdjęcia')
+        self.assertEqual(self.ui.card(MOTHER).locator('.node-skeleton').count(), 0)
+        self.assertGreater(self.page.locator('#connections path').count(), 0)
+        for name in ('tree', 'people.pl', 'people.ru', 'people.en', 'people.uk'):
+            text = urllib.request.urlopen(f'{URL}data/view/{name}.json').read().decode()
+            self.assertNotIn('data:image', text)
+            self.assertNotIn('base64', text)
+        self.assertNotIn('data:image', json.dumps(meta))
+        self.held.release()
+        self.settled()
+        expect(self.ui.card(ROOT_ID).locator('img.node-photo')).to_have_count(1)
+
+    def test_TC_STORY_021_02_portraits_replace_skeletons_without_moving_anything(self):
+        self.open(URL_ALL)
+        self.assertEqual(self.page.locator('.node-skeleton').count(), 12)
+        before = (boxes(self.page), self.transform(), self.page.locator('#connections path').count())
+        for pid, (x, y, w, h) in before[0].items():  # the layout is the one of the reference tree
+            card = GOLDEN['cards'][pid]
+            self.assertEqual((x, y, w, h), (card['x'], card['y'], card['w'], card['h']), pid)
+        self.held.release()
+        self.settled()
+        self.assertEqual(self.page.locator('img.node-photo').count(), 12)
+        self.assertEqual((boxes(self.page), self.transform(), self.page.locator('#connections path').count()), before)
+
+    def transform(self):
+        return self.page.evaluate('document.getElementById("world").style.transform')
+
+    def test_TC_STORY_021_03_failed_portraits_become_initials(self):
+        meta = site_meta(URL_ALL)
+        gone, broken = (meta['portraits'][pid]['thumb'] for pid in (FATHER, MOTHER))
+        self.ui = Page(base=URL_ALL)
+        self.page = self.ui.page
+        self.page.route('**/' + gone, lambda route: route.fulfill(status=404, body='missing'))
+        self.page.route('**/' + broken, lambda route: route.fulfill(status=200, content_type='image/jpeg', body=b'not an image'))
+        self.ui.open()
+        self.settled()
+        for pid in (FATHER, MOTHER):
+            card = self.ui.card(pid)
+            self.assertEqual(card.locator('img').count(), 0, pid)
+            expect(card.locator('.node-placeholder')).to_contain_text('brak zdjęcia')
+        self.assertEqual(self.page.locator('img.node-photo').count(), 10)
+        self.assertEqual(self.page.locator('.person-node').count(), 12)
+        self.ui.errors[:] = [e for e in self.ui.errors if gone not in e]
+        self.ui.tap_card(ROOT_ID)  # the tree keeps working
+        self.assertIn(ROOT_ID, self.ui.selected())
+
+    def test_TC_STORY_021_04_everything_works_while_portraits_load(self):
+        self.open(URL_ALL, PHONE, True, limit=5)
+        self.assertGreater(self.page.locator('.node-skeleton').count(), 0)
+        self.page.click('#open-mobile-menu')
+        self.page.click('#open-mobile-search')
+        self.page.fill('#person-search', 'Testowa')
+        self.assertGreater(self.page.locator('#search-results button').count(), 0)
+        self.page.locator('#search-results button').first.click()
+        self.assertGreater(self.page.locator('.person-node.lineage-member .node-skeleton, .person-node.lineage-member .node-photo').count(), 0,
+                           'the family line is lit on cards with skeletons')
+        self.assertGreater(self.page.locator('.person-node.lineage-member .node-skeleton').count(), 0)
+        self.ui.open_details(self.ui.selected()[0])
+        expect(self.page.locator('#person-details .details-hero')).to_be_visible()
+        self.page.click('#close-person')
+        for language in ('ru', 'en', 'uk', 'pl'):
+            self.page.evaluate(f'(() => {{ const s = document.getElementById("language-select"); s.value = "{language}"; s.dispatchEvent(new Event("change")); }})()')
+            self.page.wait_for_function(f'document.documentElement.lang === "{language}"')
+        before = self.transform()
+        self.page.mouse.move(200, 400)
+        self.page.mouse.down()
+        self.page.mouse.move(120, 330, steps=4)
+        self.page.mouse.up()
+        self.assertNotEqual(self.transform(), before)
+        self.held.release()
+        self.settled()
+        counts = {}
+        for url in self.held.urls:
+            counts[url] = counts.get(url, 0) + 1
+        self.assertEqual(sorted(counts.values()), [1] * 12, 'A portrait is requested once, language changes do not repeat it')
+        self.assertEqual(len(counts), 12)
+
+    def test_TC_STORY_021_05_visible_portraits_first(self):
+        self.open(URL_ALL, PHONE, True)
+        meta = site_meta(URL_ALL)
+        visible = set(self.page.evaluate('''[...document.querySelectorAll('.person-node')].filter(e => {
+            const r = e.getBoundingClientRect(), v = document.getElementById('viewport').getBoundingClientRect();
+            const left = document.getElementById('generation-scale').getBoundingClientRect().right;  // the scale covers the edge
+            return r.right > left && r.left < v.right && r.bottom > v.top && r.top < v.bottom;
+        }).map(e => e.dataset.person)'''))
+        self.assertTrue(0 < len(visible) < 12, 'a part of the cards is outside the screen')
+        self.held.release()
+        self.settled()
+        order = [pid for url in self.held.urls for pid, item in meta['portraits'].items() if url.endswith(item['thumb'])]
+        self.assertEqual(len(order), 12)
+        positions = {pid: i for i, pid in enumerate(order)}
+        self.assertLess(max(positions[pid] for pid in visible), min(positions[pid] for pid in positions if pid not in visible),
+                        'visible portraits are requested before the others')
+
+    def test_TC_STORY_021_06_pdf_waits_for_every_portrait_and_runs_once(self):
+        self.page_images = 0
+        self.open(URL_ALL)
+        self.page.evaluate('''window.__images = 0; const draw = CanvasRenderingContext2D.prototype.drawImage;
+            CanvasRenderingContext2D.prototype.drawImage = function (image, ...rest) { if (image instanceof HTMLImageElement) window.__images++; return draw.call(this, image, ...rest); }; true''')
+        downloads = []
+        self.page.on('download', lambda download: downloads.append(download))
+        self.page.click('#download-pdf')
+        expect(self.page.locator('#export-message')).to_have_text('Czekam na portrety…')
+        expect(self.page.locator('#download-pdf')).to_be_disabled()  # a second click does not start a second PDF
+        self.held.release()
+        self.page.wait_for_function('document.getElementById("export-message").textContent.includes("gotowy")', timeout=60000)
+        self.assertEqual(len(downloads), 1)
+        self.assertEqual(self.page.evaluate('window.__images'), 12, 'every assigned portrait is in the PDF')
+
+    def test_TC_STORY_021_09_skeleton_is_visible_and_still_with_reduced_motion(self):
+        self.open(URL_ALL, reduced_motion='reduce')
+        skeleton = self.ui.card(ROOT_ID).locator('.node-skeleton')
+        self.assertEqual(skeleton.evaluate('e => getComputedStyle(e).animationName'), 'none')
+        self.assertEqual(skeleton.evaluate('e => [e.offsetWidth, e.offsetHeight]'), [174, 174])
+        light = skeleton.evaluate('e => getComputedStyle(e).backgroundColor')
+        self.assertNotEqual(light, 'rgba(0, 0, 0, 0)')
+        self.ui.tap_card(ROOT_ID)  # the family line turns dark: the skeleton must differ from its surface
+        dark = self.ui.card(ROOT_ID).locator('.node-skeleton').evaluate('e => getComputedStyle(e).backgroundColor')
+        self.assertTrue(dark.startswith('rgba(255, 255, 255'), dark)
+        self.ui.close()
+        self.open(URL_ALL, {'width': 320, 'height': 640}, True)
+        self.assertNotEqual(self.ui.card(ROOT_ID).locator('.node-skeleton').evaluate('e => getComputedStyle(e).animationName'), 'none')
+        self.assertEqual(self.ui.card(ROOT_ID).locator('.node-skeleton').evaluate('e => [e.offsetWidth, e.offsetHeight]'), [174, 174])
+
+
+class ReviewFixes(unittest.TestCase):
+    """STORY-021, findings of the review of stage A."""
+
+    def setUp(self):
+        self.ui = None
+
+    def tearDown(self):
+        if self.ui:
+            errors, _ = self.ui.errors, self.ui.close()
+            self.assertEqual(errors, [], 'В консоли браузера есть ошибки JavaScript/HTTP')
+
+    def test_language_changed_before_the_first_cards_arrive_wins(self):
+        self.ui = Page(base=URL)
+        page, held = self.ui.page, []
+        page.route('**/data/view/people.pl.json', lambda route: held.append(route))
+        page.goto(URL)
+        page.wait_for_selector('.person-node')
+        self.assertEqual(page.locator('.person-node').first.get_attribute('aria-busy'), 'true')
+        self.assertEqual(page.locator('.person-node').first.get_attribute('tabindex'), '-1')
+        page.evaluate('(() => { const s = document.getElementById("language-select"); s.value = "ru"; s.dispatchEvent(new Event("change")); })()')
+        page.wait_for_function('window.GENEALOGY.cardsLanguage === "ru"')
+        held[0].continue_()
+        page.wait_for_timeout(300)
+        self.assertEqual(page.evaluate('[window.GENEALOGY.cardsLanguage, document.documentElement.lang]'), ['ru', 'ru'])
+        ru = json.loads(urllib.request.urlopen(f'{URL}data/view/people.ru.json').read())['people'][ROOT_ID]['firstName']
+        expect(self.ui.card(ROOT_ID).locator('.node-name').first).to_contain_text(ru)
+        self.assertEqual(page.locator('[aria-busy="true"]').count(), 0)
+
+    def test_language_failure_with_open_details_is_shown_inside_the_dialog(self):
+        self.ui = Page(base=URL)
+        self.ui.open()
+        page = self.ui.page
+        page.route('**/data/view/people.ru.json', lambda route: route.fulfill(status=500, body='{}'))
+        self.ui.open_details(ROOT_ID)
+        page.evaluate('(() => { const s = document.getElementById("language-select"); s.value = "ru"; s.dispatchEvent(new Event("change")); })()')
+        status = page.locator('#person-status')
+        expect(status).to_be_visible()
+        expect(status).to_have_attribute('role', 'alert')
+        self.assertEqual(page.input_value('#language-select'), 'pl')
+        self.assertTrue(page.locator('#person-dialog').evaluate('d => d.open'))
+        self.ui.errors[:] = [e for e in self.ui.errors if '500' not in e]
+
+    def pdf(self, fail_first_only):
+        self.ui = Page(base=URL_ALL)
+        page = self.ui.page
+        meta = site_meta(URL_ALL)
+        thumb, calls = meta['portraits'][FATHER]['thumb'], []
+
+        def handle(route):
+            calls.append(1)
+            if fail_first_only and len(calls) > 1:
+                return route.continue_()
+            route.fulfill(status=404, body='gone')
+        page.route('**/' + thumb, handle)
+        self.ui.open()
+        page.wait_for_function('document.querySelectorAll(".person-node .node-skeleton").length === 0')
+        page.evaluate("""window.__images = 0; const draw = CanvasRenderingContext2D.prototype.drawImage;
+            CanvasRenderingContext2D.prototype.drawImage = function (image, ...rest) { if (image instanceof HTMLImageElement) window.__images++; return draw.call(this, image, ...rest); }; true""")
+        with page.expect_download(timeout=60000):
+            page.click('#download-pdf')
+        page.wait_for_function('document.getElementById("export-message").textContent.includes("gotowy")', timeout=60000)
+        self.ui.errors[:] = [e for e in self.ui.errors if thumb not in e and '404' not in e]
+        return page, len(calls)
+
+    def test_pdf_retries_a_failed_portrait_once(self):
+        page, calls = self.pdf(fail_first_only=True)
+        self.assertEqual(calls, 2)
+        self.assertEqual(page.evaluate('window.__images'), 12)
+        expect(page.locator('#export-message')).to_have_text('PDF jest gotowy.')
+
+    def test_pdf_reports_portraits_that_still_fail(self):
+        page, calls = self.pdf(fail_first_only=False)
+        self.assertEqual(calls, 2, 'one retry, not a loop')
+        self.assertEqual(page.evaluate('window.__images'), 11)
+        expect(page.locator('#export-message')).to_contain_text('1 portretów nie udało się wczytać')
+
+
+class FamilyPage(Page):
+    """A page of the family site (STORY-027) with every outside address mocked (tests/family_mock.py)."""
+
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault('base', URL_FAMILY)
+        super().__init__(*args, **kwargs)
+        self.mock = FamilyMock(SITE_FAMILY.name, self.base).install(self.context)
+        self.requests = []  # every request of the page: (url, method)
+        self.page.on('request', lambda request: self.requests.append(request.url))
+        self.allowed = []  # parts of the console errors this test provokes on purpose (HTTP 403, 503 ...)
+
+    def seed(self, account='member', flagged=True):
+        """A browser that has signed in before: the flag and the session of the SDK stub are in localStorage."""
+        self.page.goto(self.base + 'locales/pl.json')
+        self.page.evaluate('([flag, session]) => { if (flag) localStorage.setItem("familyTree.signedIn", "1"); if (session) localStorage.setItem("fake-auth-session", JSON.stringify(session)); }',
+                           [flagged, family_mock.ACCOUNTS[account] if account else None])
+        return self
+
+    def auth(self, **values):
+        self.page.evaluate('values => Object.assign(window.__fakeAuth, values)', values)
+
+    def sign_in(self, account='member'):
+        self.auth(next=account)
+        self.page.click('#family-sign-in')
+
+    def wait_family(self):
+        self.page.wait_for_function('document.body.classList.contains("family-mode") && window.GENEALOGY && window.GENEALOGY.cardsLanguage', timeout=15000)
+        self.page.wait_for_timeout(150)
+        return self
+
+    def storage_state(self):
+        return self.page.evaluate("""async () => ({local: Object.keys(localStorage).sort(), session: Object.keys(sessionStorage),
+            indexed: (indexedDB.databases ? await indexedDB.databases() : []).length, caches: await caches.keys()})""")
+
+    def foreign(self):
+        """Requests to addresses other than the site."""
+        return [url for url in self.requests if not url.startswith(self.base) and not url.startswith('data:') and not url.startswith('blob:')]
+
+    def names(self):
+        return self.page.eval_on_selector_all('.person-node .node-name', 'els => els.map(e => e.textContent)')
+
+    def close(self):
+        super().close()
+
+
+class FamilyCase(unittest.TestCase):
+    def tearDown(self):
+        ui = getattr(self, 'ui', None)
+        if ui:
+            errors = [e for e in ui.errors if not any(part in e for part in ui.allowed)]
+            ui.close()
+            self.ui = None
+            self.assertEqual(errors, [], 'В консоли браузера есть ошибки JavaScript/HTTP')
+
+    def family(self, **kwargs):
+        self.ui = FamilyPage(**kwargs)
+        return self.ui
+
+    def member(self, **kwargs):
+        ui = self.family(**kwargs).seed()
+        ui.open()
+        return ui.wait_family()
+
+
+class FamilyGuest(FamilyCase):
+    def test_TC_STORY_027_01_guest_makes_no_request_to_firebase_storage_or_api(self):
+        ui = self.family().open()
+        ui.open_details(ROOT_ID)
+        ui.page.click('#enlarge-portrait')
+        ui.page.click('#close-photo')
+        ui.page.click('#close-person')
+        for lang in ('ru', 'en', 'uk', 'pl'):
+            ui.page.select_option('#language-select', lang)
+            ui.page.wait_for_function(f'window.GENEALOGY.cardsLanguage === "{lang}"')
+        ui.page.fill('#person-search', 'Os')
+        self.assertEqual(ui.foreign(), [])
+        self.assertEqual(ui.mock.log, [])
+        self.assertFalse([url for url in ui.requests if 'firebase-auth' in url or 'config.json' in url or 'family-' in url and url.endswith('.json')])
+        expect(ui.page.locator('#family-sign-in')).to_be_visible()
+        expect(ui.page.locator('#family-badge')).to_be_hidden()
+        self.assertEqual(ui.storage_state()['local'], ['genealogy-language'])
+
+    def test_a_site_without_the_configuration_has_no_sign_in(self):
+        ui = self.family(base=URL).open()
+        expect(ui.page.locator('#family-sign-in')).to_be_hidden()
+        self.assertEqual(ui.mock.log, [])
+
+
+class FamilySignIn(FamilyCase):
+    def test_TC_STORY_027_02_sign_in_loads_the_sdk_copy_then_asks_the_api(self):
+        ui = self.family().open()
+        ui.page.evaluate('window.__marker = 1')
+        self.assertFalse(ui.mock.requests('sdk'))
+        ui.sign_in()
+        ui.wait_family()
+        log = ui.mock.log
+        self.assertEqual([item['kind'] for item in log][:2], ['sdk', 'api'])
+        self.assertTrue(log[1]['url'].endswith(PREFIX + '/tree'), log[1]['url'])
+        self.assertEqual(ui.foreign(), [item['url'] for item in log if item['kind'] != 'sdk'] and ui.foreign())
+        self.assertFalse([url for url in ui.requests if 'gstatic' in url])
+        self.assertEqual(ui.page.evaluate('window.__marker'), 1)  # the page was not reloaded
+        expect(ui.page.locator('#family-badge')).to_be_visible()
+        expect(ui.page.locator('#family-email')).to_have_text('member@example.test')
+        self.assertEqual(ui.page.evaluate('window.__fakeAuth.config.projectId'), family_mock.PROJECT)
+        self.assertEqual(ui.storage_state()['local'], ['fake-auth-session', 'familyTree.signedIn'])
+
+    def test_TC_STORY_027_02_vendor_copy_agrees_with_its_recorded_hash_and_no_secrets_in_the_site(self):  # consistency of file and record; genuineness is a matter of the review at every SDK update
+        vendor = ROOT_DIR / 'web/vendor'
+        readme = (vendor / 'firebase-README.md').read_text()
+        digest = hashlib.sha256((vendor / 'firebase-auth.js').read_bytes()).hexdigest()
+        self.assertIn(f'SHA-256: {digest}', readme)
+        self.assertIn('firebase 12.19.0', readme)
+        self.assertNotIn('gstatic.com/firebasejs', (vendor / 'firebase-auth.js').read_text())
+        pattern = re.compile(r'private_key|BEGIN (RSA )?PRIVATE KEY|"type":\\s*"service_account"|client_secret|Bearer [A-Za-z0-9._-]{20,}')
+        for path in Path(SITE_FAMILY.name).rglob('*'):
+            if path.is_file() and path.suffix in ('.json', '.js', '.html', '.css') and path.name != 'firebase-auth.js':
+                self.assertIsNone(pattern.search(path.read_text(errors='ignore')), str(path))
+        tracked = subprocess.run(['git', 'ls-files'], cwd=ROOT_DIR, capture_output=True, text=True).stdout
+        self.assertNotRegex(tracked, r'(?i)service[-_]?account|platform-web\\.json$')
+        config = json.loads((Path(SITE_FAMILY.name) / 'data/view/config.json').read_text())
+        self.assertEqual(set(config['firebase']), {'apiKey', 'authDomain', 'projectId', 'appId', 'storageBucket'})
+
+    def test_TC_STORY_027_03_member_sees_the_data_of_the_api_in_stages(self):
+        ui = self.family().open()
+        guest_name = ui.card(FATHER).locator('.node-name').first.text_content()
+        ui.sign_in()
+        ui.wait_family()
+        expect(ui.card(FATHER).locator('.node-name').first).to_have_text(family_mock.DIFFERENT_NAME)
+        self.assertNotEqual(guest_name, family_mock.DIFFERENT_NAME)
+        self.assertEqual(ui.mock.api_paths(), [PREFIX + '/tree', PREFIX + '/people?lang=pl'])
+        for headers in (item['headers'] for item in ui.mock.requests('api')):
+            self.assertEqual(headers['authorization'], 'Bearer token-u-member')
+        ui.open_details(ROOT_ID)
+        expect(ui.page.locator('#person-details .details-wait')).to_have_count(0)
+        ui.page.click('#close-person')
+        ui.open_details(MOTHER)
+        expect(ui.page.locator('#person-details .details-wait')).to_have_count(0)
+        self.assertEqual(sorted(path.split('?')[0].rsplit('/', 2)[-2] for path in ui.mock.api_paths() if '/details' in path), sorted([MOTHER, ROOT_ID]))
+        count = len(ui.mock.log)
+        ui.page.click('#close-person')
+        ui.open_details(ROOT_ID)
+        self.assertEqual(len([item for item in ui.mock.requests('api') if '/details' in item['url']]), 2)  # the second opening is from memory
+        ui.page.reload()
+        ui.page.wait_for_function('document.body.classList.contains("family-mode") && window.GENEALOGY.cardsLanguage', timeout=15000)
+        self.assertFalse(ui.page.evaluate('window.__fakeAuth.signIns'))  # no sign-in window after the reload
+        expect(ui.card(FATHER).locator('.node-name').first).to_have_text(family_mock.DIFFERENT_NAME)
+        again = [item for item in ui.mock.requests('api')][-2:]
+        self.assertTrue(all('if-none-match' not in item['headers'] for item in again))  # the memory of the tab is gone with the reload
+
+
+def locale_text(lang, key):
+    return json.loads((ROOT_DIR / 'locales' / f'{lang}.json').read_text()).get(key, key)
+
+
+class FamilyModeBehaviour(FamilyCase):
+    def test_TC_STORY_027_04_language_search_lineage_details_and_pdf_work_as_for_the_guest(self):
+        ui = self.member()
+        page = ui.page
+        for lang in ('ru', 'en', 'uk', 'pl'):
+            page.select_option('#language-select', lang)
+            page.wait_for_function(f'window.GENEALOGY.cardsLanguage === "{lang}"')
+        people = [p for p in ui.mock.api_paths() if '/people?' in p]
+        self.assertEqual(sorted(people), sorted(f'{PREFIX}/people?lang={lang}' for lang in ('pl', 'ru', 'en', 'uk')))  # one request per language, pl again from memory
+        page.fill('#person-search', family_mock.DIFFERENT_NAME)
+        expect(page.locator('#search-results button')).to_have_count(1)
+        page.fill('#person-search', '')
+        ui.fit()
+        ui.tap_card(COUSIN)
+        self.assertIn(COUSIN, ui.lineage())
+        self.assertGreater(len(ui.lineage()), 2)
+        ui.open_details(COUSIN)
+        page.click('#close-person')
+        ui.open_details(COUSIN)
+        self.assertEqual(len([p for p in ui.mock.api_paths() if f'/people/{COUSIN}/details' in p]), 1)
+        page.click('#close-person')
+        page.evaluate("""window.__images = 0; const draw = CanvasRenderingContext2D.prototype.drawImage;
+            CanvasRenderingContext2D.prototype.drawImage = function (image, ...rest) { if (image instanceof HTMLImageElement) window.__images++; return draw.call(this, image, ...rest); }; true""")
+        with page.expect_download(timeout=60000):
+            page.click('#download-pdf')
+        page.wait_for_function('document.getElementById("export-message").textContent.includes("gotowy")', timeout=60000)
+        self.assertEqual(page.evaluate('window.__images'), 12)  # every portrait of the tree is in the PDF
+        expect(page.locator('#export-message')).to_have_text('PDF jest gotowy.')
+
+    def test_TC_STORY_027_05_accounts_without_the_right_are_signed_out_and_see_the_guest_site(self):
+        for account in ('nomember', 'disabled', 'otherapp'):
+            with self.subTest(account=account):
+                ui = self.family().open()
+                ui.allowed = ['403']
+                guest_name = ui.card(FATHER).locator('.node-name').first.text_content()
+                ui.sign_in(account)
+                expect(ui.page.locator('#family-panel')).to_be_visible()
+                expect(ui.page.locator('#family-panel-text')).to_have_text('To konto Google nie ma dostępu do drzewa rodzinnego. Wylogowano.')
+                self.assertEqual(ui.page.evaluate('window.__fakeAuth.signOuts'), 1)
+                self.assertEqual(ui.storage_state()['local'], [])
+                self.assertEqual([p for p in ui.mock.api_paths() if '/people' in p], [])
+                self.assertEqual(ui.mock.requests('firestore') + ui.mock.requests('storage'), [])
+                expect(ui.card(FATHER).locator('.node-name').first).to_have_text(guest_name)
+                expect(ui.page.locator('#family-badge')).to_be_hidden()
+                expect(ui.page.locator('#family-sign-in')).to_be_visible()
+                self.tearDown()
+
+    def test_TC_STORY_027_05_the_message_of_a_refused_account_is_in_every_language(self):
+        key = 'To konto Google nie ma dostępu do drzewa rodzinnego. Wylogowano.'
+        for lang in ('ru', 'en', 'uk'):
+            with self.subTest(lang=lang):
+                ui = self.family().open()
+                ui.allowed = ['403']
+                ui.page.select_option('#language-select', lang)
+                ui.page.wait_for_function(f'window.GENEALOGY.cardsLanguage === "{lang}"')
+                ui.sign_in('nomember')
+                expect(ui.page.locator('#family-panel-text')).to_have_text(locale_text(lang, key))
+                expect(ui.page.locator('#family-panel-ok')).to_have_text('OK')
+                self.tearDown()
+
+    def blocked(self, ui):
+        expect(ui.page.locator('#family-panel')).to_be_visible()
+        expect(ui.page.locator('#family-panel')).to_have_attribute('role', 'alert')
+        expect(ui.page.locator('#family-panel-retry')).to_be_visible()
+        expect(ui.page.locator('#family-panel-signout')).to_be_visible()
+        self.assertEqual(ui.page.locator('.person-node').count(), 0)
+        self.assertEqual(ui.page.locator('#world svg *').count(), 0)
+        expect(ui.page.locator('#family-badge')).to_be_hidden()
+        text = ui.page.evaluate('document.body.innerText')
+        self.assertNotIn(family_mock.DIFFERENT_NAME, text)
+
+    def test_TC_STORY_027_06_api_failure_at_sign_in_shows_only_the_message_and_retry_opens_the_family_mode(self):
+        for failure in ('503', 'offline', 'rate'):
+            with self.subTest(failure=failure):
+                ui = self.family().open()
+                ui.allowed = ['503', '429', 'net::']
+                guest_name = ui.card(FATHER).locator('.node-name').first.text_content()
+                if failure == '503':
+                    ui.mock.api_fault = lambda path: (503, {'error': 'unavailable'})
+                elif failure == 'offline':
+                    ui.mock.offline = True
+                else:
+                    ui.mock.api_fault = lambda path: (429, {'error': 'rate_limited'})
+                ui.sign_in()
+                self.blocked(ui)
+                self.assertNotIn(guest_name, ui.page.evaluate('document.body.innerText'))
+                ui.mock.api_fault, ui.mock.offline = None, False
+                ui.page.click('#family-panel-retry')
+                ui.wait_family()
+                expect(ui.card(FATHER).locator('.node-name').first).to_have_text(family_mock.DIFFERENT_NAME)
+                self.tearDown()
+
+    def test_TC_STORY_027_06_sign_out_from_the_error_returns_the_guest_snapshot(self):
+        ui = self.family().open()
+        ui.allowed = ['503']
+        guest_name = ui.card(FATHER).locator('.node-name').first.text_content()
+        ui.mock.api_fault = lambda path: (503, {})
+        ui.sign_in()
+        self.blocked(ui)
+        ui.page.click('#family-panel-signout')
+        ui.page.wait_for_function('document.querySelectorAll(".person-node .node-name").length > 0')
+        expect(ui.card(FATHER).locator('.node-name').first).to_have_text(guest_name)
+        expect(ui.page.locator('#family-panel')).to_be_hidden()
+        self.assertEqual(ui.storage_state()['local'], [])
+
+    def test_TC_STORY_027_06_failure_when_the_session_is_restored(self):
+        ui = self.family().seed()
+        ui.allowed = ['503']
+        ui.mock.api_fault = lambda path: (503, {})
+        ui.page.goto(ui.base)
+        self.blocked(ui)
+        self.assertEqual(ui.page.locator('[data-person]').count(), 0)
+        self.assertFalse([url for url in ui.requests if '/data/view/tree.json' in url or '/data/view/people.' in url])  # no snapshot in its place
+        ui.mock.api_fault = None
+        ui.page.click('#family-panel-retry')
+        ui.page.wait_for_function('document.body.classList.contains("family-mode") && window.GENEALOGY.cardsLanguage', timeout=15000)
+        expect(ui.card(FATHER).locator('.node-name').first).to_have_text(family_mock.DIFFERENT_NAME)
+
+    def test_TC_STORY_027_06_failure_in_the_session_hides_the_tree(self):
+        ui = self.member()
+        ui.allowed = ['503']
+        ui.mock.api_fault = lambda path: (503, {}) if 'lang=ru' in path else None
+        ui.page.select_option('#language-select', 'ru')
+        self.blocked(ui)
+        ui.mock.api_fault = None
+        ui.page.click('#family-panel-retry')
+        ui.wait_family()
+        self.assertEqual(ui.page.evaluate('window.GENEALOGY.cardsLanguage'), 'pl')  # the language that was shown stays
+        expect(ui.card(FATHER).locator('.node-name').first).to_have_text(family_mock.DIFFERENT_NAME)
+
+    def test_TC_STORY_027_06_failure_of_details_in_the_session_hides_the_tree(self):
+        ui = self.member()
+        ui.allowed = ['503']
+        ui.mock.api_fault = lambda path: (503, {}) if '/details' in path else None
+        ui.fit()
+        ui.tap_card(ROOT_ID)
+        ui.tap_card(ROOT_ID)
+        self.blocked(ui)
+
+
+BLOB_TRACKER = """(() => { const live = new Set(), create = URL.createObjectURL, revoke = URL.revokeObjectURL;
+  window.__blobs = {live, created: 0, revoked: 0};
+  URL.createObjectURL = function (blob) { const url = create.call(URL, blob); live.add(url); window.__blobs.created++; return url; };
+  URL.revokeObjectURL = function (url) { live.delete(url); window.__blobs.revoked++; return revoke.call(URL, url); }; })();"""
+
+
+class FamilyPortraits(FamilyCase):
+    def portraits_page(self, faults=None, **kwargs):
+        ui = self.family(**kwargs).seed()
+        ui.mock.photo_fault = faults or {}
+        ui.open()
+        ui.wait_family()
+        ui.page.wait_for_function('document.querySelectorAll(".person-node .node-skeleton").length === 0', timeout=15000)
+        return ui
+
+    def test_TC_STORY_027_07_portraits_come_from_storage_under_the_token_and_failures_become_initials(self):
+        faults = {MOTHER: 'no-document', FATHER: 404, SIBLING: 'broken', GRANDMOTHER_DEAD: 403}
+        ui = self.portraits_page(faults)
+        ui.allowed = ['404', '403']
+        photos = [item for item in ui.mock.requests('storage')]
+        self.assertTrue(photos)
+        for item in photos:
+            self.assertRegex(item['headers']['authorization'], r'^Firebase token-u-member$')
+            self.assertIn('alt=media', item['url'])
+            self.assertNotIn('token=', item['url'])
+        self.assertEqual(len(ui.mock.requests('firestore')), 1)
+        self.assertEqual(ui.mock.requests('firestore')[0]['headers']['authorization'], 'Bearer token-u-member')
+        self.assertFalse([url for url in ui.requests if url.startswith(ui.base + 'photos/')])  # nothing from the Hosting
+        for pid in (MOTHER, FATHER, SIBLING, GRANDMOTHER_DEAD):
+            self.assertEqual(ui.card(pid).locator('img.node-photo').count(), 0, pid)
+            expect(ui.card(pid).locator('.node-placeholder')).to_have_count(1)
+        for pid in (ROOT_ID, COUSIN):
+            self.assertTrue(ui.card(pid).locator('img.node-photo').get_attribute('src').startswith('blob:'))
+        self.assertEqual(ui.page.evaluate('document.querySelectorAll("img[src]:not([src^=blob]):not([src^=data])").length'), 0)
+
+    def test_TC_STORY_027_07_the_full_view_loads_the_original_from_storage(self):
+        ui = self.portraits_page()
+        ui.open_details(ROOT_ID)
+        before = len(ui.mock.requests('storage'))
+        ui.page.click('#enlarge-portrait')
+        ui.page.wait_for_function('document.getElementById("full-photo").src.startsWith("blob:") && document.getElementById("full-photo").src !== document.querySelector("#enlarge-portrait img").src', timeout=10000)
+        originals = [item for item in ui.mock.requests('storage')[before:] if '%2Foriginal.png' in item['url']]
+        self.assertEqual(len(originals), 1)
+        self.assertEqual(originals[0]['headers']['authorization'], 'Firebase token-u-member')
+
+    def test_TC_STORY_027_08_no_download_tokens_and_no_object_addresses_in_the_guest_site(self):
+        ui = self.portraits_page()
+        self.assertFalse([item for item in ui.mock.requests('storage') if 'token' in item['url'].lower()])
+        site = Path(SITE_FAMILY.name)
+        for path in list((site / 'data').rglob('*.json')) + [site / 'index.html'] + list((site / 'web').glob('*.js')):
+            if path.name == 'firebase-auth.js':
+                continue
+            text = path.read_text(errors='ignore')
+            self.assertIsNone(re.search(r'apps/familyTree/photos/[0-9a-f]{64}', text), str(path))  # no address of an object
+            self.assertNotIn('firebaseStorageDownloadTokens', text, str(path))
+        self.assertTrue(all(portrait['thumb'].startswith('photos/thumb/') for portrait in site_meta(ui.base)['portraits'].values()))
+
+    def test_TC_STORY_027_19_layout_is_the_same_in_both_modes_and_no_shift_when_portraits_arrive(self):
+        guest = Page(base=URL_FAMILY).open()
+        try:
+            guest_boxes = boxes(guest.page)
+        finally:
+            guest.close()
+        ui = self.family().seed()
+        held = ui.mock.hold('storage')
+        ui.open()
+        ui.wait_family()
+        skeletons = boxes(ui.page)
+        ui.mock.release(held)
+        ui.page.wait_for_function('document.querySelectorAll(".person-node .node-skeleton").length === 0', timeout=15000)
+        self.assertEqual(skeletons, guest_boxes)
+        self.assertEqual(boxes(ui.page), guest_boxes)
+
+
+class FamilySession(FamilyCase):
+    def test_TC_STORY_027_10_sign_out_leaves_nothing_of_the_family(self):
+        ui = self.family().seed()
+        ui.context.add_init_script(BLOB_TRACKER)
+        ui.open()
+        ui.wait_family()
+        ui.page.wait_for_function('document.querySelectorAll(".person-node .node-skeleton").length === 0', timeout=15000)
+        ui.open_details(ROOT_ID)
+        ui.page.click('#enlarge-portrait')
+        ui.page.wait_for_function('document.getElementById("full-photo").src.startsWith("blob:") && document.getElementById("full-photo").src !== document.querySelector("#enlarge-portrait img").src')
+        ui.page.click('#close-photo')
+        ui.page.click('#close-person')
+        family_urls = ui.page.evaluate('[...window.__blobs.live]')
+        self.assertTrue(family_urls)
+        mocked = len(ui.mock.log)
+        ui.page.click('#family-sign-out')
+        ui.page.wait_for_function('!document.body.classList.contains("family-mode") && document.querySelectorAll(".person-node .node-name").length > 0 && window.GENEALOGY.cardsLanguage')
+        ui.page.wait_for_timeout(300)
+        html = ui.page.evaluate('document.documentElement.outerHTML')
+        self.assertNotIn(family_mock.DIFFERENT_NAME, html)
+        live = ui.page.evaluate('[...window.__blobs.live]')
+        self.assertFalse(set(family_urls) & set(live), 'blob URLs of the family portraits stay alive')
+        for url in family_urls:
+            self.assertNotIn(url, html)
+        self.assertEqual(ui.page.evaluate('document.getElementById("full-photo").getAttribute("src")'), None)
+        self.assertEqual(ui.page.locator('#person-details').inner_text(), '')
+        self.assertEqual(ui.mock.log[mocked:], [])  # no request to the API, Firestore or Storage after the sign-out
+        state = ui.storage_state()
+        self.assertEqual(state, {'local': [], 'session': [], 'indexed': 0, 'caches': []})
+        ui.page.reload()
+        ui.page.wait_for_selector('.person-node')
+        ui.page.wait_for_timeout(300)
+        self.assertEqual(ui.mock.log[mocked:], [])  # the flag is gone: the SDK is not loaded after the reload either
+        expect(ui.page.locator('#family-sign-in')).to_be_visible()
+
+    def test_TC_STORY_027_11_sign_out_in_another_tab_brings_the_guest_snapshot(self):
+        ui = self.member()
+        other = ui.context.new_page()
+        other.goto(ui.base)
+        other.wait_for_function('document.body.classList.contains("family-mode") && window.GENEALOGY && window.GENEALOGY.cardsLanguage', timeout=15000)
+        ui.page.click('#family-sign-out')
+        other.wait_for_function('!document.body.classList.contains("family-mode") && document.querySelectorAll(".person-node .node-name").length > 0')
+        expect(other.locator('#family-panel-text')).to_have_text('Wylogowano. Pokazano wersję dla gości.')
+        self.assertNotIn(family_mock.DIFFERENT_NAME, other.evaluate('document.documentElement.outerHTML'))
+        mocked = len(ui.mock.log)
+        other.select_option('#language-select', 'ru')
+        other.wait_for_function('window.GENEALOGY.cardsLanguage === "ru"')
+        self.assertEqual(ui.mock.log[mocked:], [])  # the other tab asks nobody with the old token
+        self.assertEqual(other.evaluate('Object.keys(localStorage).filter(key => key !== "genealogy-language")'), [])
+
+    def test_TC_STORY_027_12_revoked_access_returns_to_the_snapshot_with_a_message(self):
+        ui = self.member()
+        ui.allowed = ['403']
+        ui.mock.access['u-member'] = None
+        ui.page.select_option('#language-select', 'ru')
+        expect(ui.page.locator('#family-panel-text')).to_have_text('Sesja wygasła lub dostęp został cofnięty. Wylogowano.')
+        ui.page.wait_for_function('!document.body.classList.contains("family-mode") && document.querySelectorAll(".person-node .node-name").length > 0')
+        self.assertNotIn(family_mock.DIFFERENT_NAME, ui.page.evaluate('document.documentElement.outerHTML'))
+        self.assertEqual(len([p for p in ui.mock.api_paths() if 'lang=ru' in p]), 1)
+        self.assertEqual(ui.storage_state()['local'], [])
+        self.assertEqual(ui.page.evaluate('window.__fakeAuth.signOuts'), 1)
+
+    def test_TC_STORY_027_12_expired_token_is_refreshed_once_then_the_session_ends(self):
+        ui = self.member()
+        ui.allowed = ['401']
+        ui.mock.expired.add('u-member')
+        ui.page.select_option('#language-select', 'ru')
+        expect(ui.page.locator('#family-panel-text')).to_have_text('Sesja wygasła lub dostęp został cofnięty. Wylogowano.')
+        ru = [item for item in ui.mock.requests('api') if 'lang=ru' in item['url']]
+        self.assertEqual([item['headers']['authorization'] for item in ru], ['Bearer token-u-member', 'Bearer token-u-member-fresh'])
+        self.assertEqual(ui.page.evaluate('window.__fakeAuth.refreshes'), 1)
+        ui.page.wait_for_timeout(300)
+        self.assertEqual(len([item for item in ui.mock.requests('api') if 'lang=ru' in item['url']]), 2)  # no more requests with that token
+        self.assertEqual(ui.storage_state()['local'], [])
+
+    def test_TC_STORY_027_12_a_token_that_only_needs_a_refresh_keeps_the_session(self):
+        ui = self.family().seed()
+        ui.allowed = ['401']
+        ui.mock.expired_once.add('u-member')
+        ui.open()
+        ui.wait_family()
+        self.assertEqual(ui.page.evaluate('window.__fakeAuth.refreshes'), 1)
+        expect(ui.card(FATHER).locator('.node-name').first).to_have_text(family_mock.DIFFERENT_NAME)
+
+    def test_TC_STORY_027_13_another_account_does_not_see_the_data_of_the_first(self):
+        ui = self.member()
+        ui.open_details(ROOT_ID)
+        ui.page.click('#close-person')
+        ui.page.click('#family-sign-out')
+        ui.page.wait_for_function('!document.body.classList.contains("family-mode") && document.querySelectorAll(".person-node .node-name").length > 0')
+        mocked = len(ui.mock.log)
+        ui.sign_in('member2')
+        ui.wait_family()
+        later = ui.mock.log[mocked:]
+        api = [item for item in later if item['kind'] == 'api']
+        self.assertTrue(api)
+        for item in api:
+            self.assertEqual(item['headers']['authorization'], 'Bearer token-u-member2')
+            self.assertNotIn('if-none-match', item['headers'])
+        self.assertFalse([item for item in later if '/details' in item['url']])  # the details of the first account are not carried over
+        ui.page.click('#family-sign-out')
+        ui.page.wait_for_function('!document.body.classList.contains("family-mode") && document.querySelectorAll(".person-node .node-name").length > 0')
+        ui.allowed = ['403']
+        ui.sign_in('nomember')
+        expect(ui.page.locator('#family-panel')).to_be_visible()
+        self.assertNotIn(family_mock.DIFFERENT_NAME, ui.page.evaluate('document.documentElement.outerHTML'))
+
+    def test_TC_STORY_027_14_only_memory_flag_and_session_remain_in_the_browser(self):
+        ui = self.family().seed()
+        ui.context.add_init_script('''(() => { window.__fetches = []; const original = window.fetch;
+            window.fetch = function (url, init) { window.__fetches.push({url: String(url), cache: init && init.cache}); return original.apply(this, arguments); }; })();''')
+        ui.open()
+        ui.wait_family()
+        ui.page.wait_for_function('document.querySelectorAll(".person-node .node-skeleton").length === 0', timeout=15000)
+        ui.open_details(ROOT_ID)
+        state = ui.storage_state()
+        self.assertEqual(state['local'], ['fake-auth-session', 'familyTree.signedIn'])
+        self.assertEqual((state['session'], state['indexed'], state['caches']), ([], 0, []))
+        calls = ui.page.evaluate('window.__fetches.filter(call => call.url.startsWith("https://api.family.test"))')
+        self.assertTrue(calls)
+        self.assertEqual({call['cache'] for call in calls}, {'no-store'})  # the HTTP cache keeps nothing of the API
+        documents = len(ui.mock.requests('firestore'))
+        objects = ui.mock.requests('storage')
+        self.assertLessEqual(len(ui.mock.documents), 87)
+        self.assertEqual((documents, len(objects)), (1, len(ui.mock.documents)))  # one list, one thumbnail per portrait, no originals
+
+    def test_TC_STORY_027_15_returning_member_sees_a_wait_then_the_family_mode(self):
+        ui = self.family(viewport=PHONE, mobile=True).seed()
+        ui.context.add_init_script('window.__fakeAuth = Object.assign(window.__fakeAuth || {}, {restoreDelay: 300});')
+        hold = ui.mock.hold('api', '/tree')
+        ui.page.goto(ui.base)
+        for _ in range(100):
+            if hold['routes']:
+                break
+            ui.page.wait_for_timeout(50)
+        self.assertTrue(hold['routes'])
+        expect(ui.page.locator('#family-wait')).to_be_visible()
+        self.assertEqual(ui.page.locator('.person-node').count(), 0)
+        self.assertFalse([url for url in ui.requests if '/data/view/tree.json' in url or '/data/view/people.' in url])  # not the guest snapshot
+        self.assertEqual(ui.page.evaluate('window.__fakeAuth.signIns || 0'), 0)
+        ui.mock.release(hold)
+        ui.wait_family()
+        expect(ui.page.locator('#family-wait')).to_be_hidden()
+        expect(ui.page.locator('#family-badge-mobile')).to_be_visible()
+        expect(ui.card(FATHER).locator('.node-name').first).to_have_text(family_mock.DIFFERENT_NAME)
+        self.assertEqual(ui.page.evaluate('window.__fakeAuth.signIns || 0'), 0)
+
+    def test_TC_STORY_027_16_without_a_session_the_flag_goes_and_the_site_opens_as_for_a_guest(self):
+        ui = self.family().seed(account=None)
+        ui.open()
+        expect(ui.page.locator('#family-panel')).to_be_hidden()
+        self.assertEqual(ui.storage_state()['local'], [])
+        self.assertNotEqual(ui.card(FATHER).locator('.node-name').first.text_content(), family_mock.DIFFERENT_NAME)
+        self.assertEqual(ui.mock.requests('api'), [])
+
+    def test_TC_STORY_027_16_a_session_without_the_right_is_signed_out_with_a_message(self):
+        ui = self.family().seed(account='nomember')
+        ui.allowed = ['403']
+        ui.open()
+        expect(ui.page.locator('#family-panel-text')).to_have_text('To konto Google nie ma dostępu do drzewa rodzinnego. Wylogowano.')
+        self.assertEqual(ui.storage_state()['local'], [])
+        self.assertEqual(ui.page.evaluate('window.__fakeAuth.signOuts'), 1)
+        self.assertEqual(ui.mock.requests('firestore') + ui.mock.requests('storage'), [])
+        self.assertNotEqual(ui.card(FATHER).locator('.node-name').first.text_content(), family_mock.DIFFERENT_NAME)
+
+    def test_TC_STORY_027_20_requests_stay_within_the_limits_and_429_is_a_failure_not_a_snapshot(self):
+        ui = self.member()
+        for lang in ('ru', 'en', 'uk', 'pl'):
+            ui.page.select_option('#language-select', lang)
+            ui.page.wait_for_function(f'window.GENEALOGY.cardsLanguage === "{lang}"')
+        ui.page.fill('#person-search', 'a')
+        ui.page.fill('#person-search', '')
+        ui.fit()
+        for pid in (ROOT_ID, MOTHER, FATHER, SIBLING, GRANDMOTHER_DEAD, GRANDFATHER_NO_DATES, GRANDFATHER_ABOUT, AUNT, COUSIN, UNKNOWN_NAME):
+            ui.page.evaluate(f'document.querySelector(".person-node[data-person={pid}]").click()')
+            ui.page.evaluate(f'document.querySelector(".person-node[data-person={pid}]").click()')
+            ui.page.wait_for_function(f'document.getElementById("person-dialog").open && !document.querySelector("#person-details .details-wait")')
+            ui.page.click('#close-person')
+        paths = ui.mock.api_paths()
+        self.assertEqual(len([p for p in paths if p.endswith('/tree')]), 1)
+        self.assertEqual(len([p for p in paths if '/people?' in p]), 4)
+        self.assertEqual(len([p for p in paths if '/details' in p]), 10)
+        self.assertLess(len(paths), 120)
+        ui.allowed = ['429']
+        ui.mock.api_fault = lambda path: (429, {'error': 'rate_limited'}) if 'person_0011' in path else None
+        ui.page.evaluate('document.querySelector(".person-node[data-person=person_0011]").click()')
+        ui.page.evaluate('document.querySelector(".person-node[data-person=person_0011]").click()')
+        expect(ui.page.locator('#family-panel')).to_be_visible()
+        self.assertEqual(ui.page.locator('.person-node').count(), 0)
+
+
+class FamilyInterface(FamilyCase):
+    def test_TC_STORY_027_18_texts_in_every_language_and_the_header_does_not_grow(self):
+        for lang in ('ru', 'en', 'uk', 'pl'):
+            with self.subTest(lang=lang):
+                ui = self.family().open()
+                ui.page.select_option('#language-select', lang)
+                ui.page.wait_for_function(f'window.GENEALOGY.cardsLanguage === "{lang}"')
+                expect(ui.page.locator('#family-sign-in')).to_have_text(locale_text(lang, 'Zaloguj się'))
+                self.tearDown()
+        ui = self.member()
+        expect(ui.page.locator('#family-sign-out')).to_have_text('Wyloguj się')
+        self.assertIn('member@example.test', ui.page.locator('#family-sign-out').get_attribute('aria-label'))
+        expect(ui.page.locator('#family-badge')).to_have_text('Dane z bazy')
+
+    def test_TC_STORY_027_18_keyboard_sign_in_and_focus_visible(self):
+        ui = self.family().open()
+        ui.page.focus('#family-sign-in')
+        self.assertTrue(ui.page.evaluate('document.activeElement.id === "family-sign-in"'))
+        self.auth_next = ui.auth(next='member')
+        ui.page.keyboard.press('Enter')
+        ui.wait_family()
+        expect(ui.page.locator('#family-sign-out')).to_be_visible()
+
+    def test_TC_STORY_027_18_phone_widths_header_and_no_horizontal_scroll(self):
+        for width, height in ((320, 640), (390, 844), (430, 932), (844, 390)):
+            with self.subTest(width=width):
+                plain = Page(viewport={'width': width, 'height': height}, mobile=True, base=URL)
+                plain.page.goto(URL)
+                plain.page.wait_for_selector('.person-node')
+                reference = plain.page.evaluate('document.querySelector(".page-header").getBoundingClientRect().height')
+                plain.close()
+                ui = self.family(viewport={'width': width, 'height': height}, mobile=True).seed()
+                ui.open()
+                ui.wait_family()
+                header = ui.page.evaluate('document.querySelector(".page-header").getBoundingClientRect().height')
+                self.assertLessEqual(header, reference)
+                self.assertLessEqual(ui.page.evaluate('document.documentElement.scrollWidth'), width)
+                expect(ui.page.locator('#family-badge-mobile')).to_be_visible()
+                ui.page.click('#open-mobile-menu')
+                expect(ui.page.locator('#family-sign-out')).to_be_visible()
+                box = ui.page.locator('#family-sign-out').bounding_box()
+                self.assertLessEqual(box['x'] + box['width'], width)
+                self.tearDown()
+
+
+class FamilyRealSdk(FamilyCase):
+    def test_the_vendor_copy_starts_and_finds_no_session(self):
+        ui = self.family().seed(account=None)
+        ui.mock.stub_sdk = False
+        ui.open()
+        self.assertTrue(ui.page.evaluate('typeof window.GenealogyFirebase.connect === "function"'))
+        self.assertEqual(ui.storage_state()['local'], [])  # no stored session: the flag is removed
+        self.assertTrue([url for url in ui.requests if url.endswith('/web/vendor/firebase-auth.js')])
+        self.assertEqual([item for item in ui.mock.log if item['kind'] in ('api', 'firestore', 'storage')], [])
+
+
+class FamilyReviewFixes(FamilyCase):
+    """STORY-027, review of stage B: late answers, sign-out races, token failures, language during the sign-in."""
+
+    def hold_then_sign_out(self, how):
+        ui = self.family().seed()
+        ui.allowed = ['401']
+        ui.context.add_init_script(BLOB_TRACKER)
+        hold = ui.mock.hold('storage')
+        ui.open()
+        ui.wait_family()
+        for _ in range(100):
+            if hold['routes']:
+                break
+            ui.page.wait_for_timeout(50)
+        self.assertTrue(hold['routes'])
+        ui.page.click('#family-sign-out')
+        ui.page.wait_for_function('!document.body.classList.contains("family-mode") && document.querySelectorAll(".person-node .node-name").length > 0 && window.GENEALOGY.cardsLanguage')
+        guest_state = ui.page.evaluate('document.body.innerText')
+        ui.mock.release(hold, fail=401 if how == '401' else None, abort=how == 'abort')
+        ui.page.wait_for_timeout(500)
+        return ui, guest_state
+
+    def test_late_answers_of_the_old_source_after_a_sign_out_change_nothing(self):
+        for how in ('401', 'abort', 'ok'):
+            with self.subTest(how=how):
+                ui, before = self.hold_then_sign_out(how)
+                expect(ui.page.locator('#family-panel')).to_be_hidden()
+                self.assertEqual(ui.page.evaluate('window.__fakeAuth.signOuts'), 1)
+                self.assertEqual(ui.storage_state()['local'], [])
+                self.assertNotIn(family_mock.DIFFERENT_NAME, ui.page.evaluate('document.documentElement.outerHTML'))
+                shown = ui.page.evaluate('[...document.querySelectorAll("img[src]")].map(img => img.getAttribute("src"))')
+                live = ui.page.evaluate('[...window.__blobs.live]')
+                self.assertTrue(set(live) <= set(shown), 'a blob URL of the old source stays alive')
+                self.tearDown()
+
+    def test_a_second_sign_out_while_the_first_runs_is_ignored(self):
+        ui = self.member()
+        ui.page.evaluate('document.getElementById("family-sign-out").click(); document.getElementById("family-sign-out").click()')
+        ui.page.wait_for_function('!document.body.classList.contains("family-mode") && document.querySelectorAll(".person-node .node-name").length > 0')
+        ui.page.wait_for_timeout(200)
+        self.assertEqual(ui.page.evaluate('window.__fakeAuth.signOuts'), 1)
+        self.assertEqual(ui.page.locator('.person-node').count(), 12)
+
+    def test_sign_out_while_the_cards_of_another_language_load(self):
+        ui = self.member()
+        hold = ui.mock.hold('api', 'lang=ru')
+        ui.page.select_option('#language-select', 'ru')
+        for _ in range(100):
+            if hold['routes']:
+                break
+            ui.page.wait_for_timeout(50)
+        ui.page.click('#family-sign-out')
+        ui.page.wait_for_function('!document.body.classList.contains("family-mode") && document.querySelectorAll(".person-node .node-name").length > 0')
+        ui.mock.release(hold)
+        ui.page.wait_for_timeout(400)
+        expect(ui.page.locator('#family-panel')).to_be_hidden()
+        self.assertNotIn(family_mock.DIFFERENT_NAME, ui.page.evaluate('document.documentElement.outerHTML'))
+
+    def test_a_token_that_cannot_be_had_is_a_failure_of_the_request(self):
+        ui = self.family().open()
+        ui.allowed = ['net::']
+        ui.auth(tokenError='auth/network-request-failed')
+        ui.sign_in()
+        expect(ui.page.locator('#family-panel-retry')).to_be_visible()
+        self.assertEqual(ui.page.locator('.person-node').count(), 0)
+        ui.auth(tokenError=None)
+        ui.page.click('#family-panel-retry')
+        ui.wait_family()
+        self.tearDown()
+        ui = self.family().open()
+        ui.auth(tokenError='auth/user-token-expired')
+        ui.sign_in()
+        expect(ui.page.locator('#family-panel-text')).to_have_text('Sesja wygasła lub dostęp został cofnięty. Wylogowano.')
+        self.assertEqual(ui.storage_state()['local'], [])
+        self.assertNotEqual(ui.card(FATHER).locator('.node-name').first.text_content(), family_mock.DIFFERENT_NAME)
+
+    def test_a_language_chosen_while_the_sign_in_loads_is_not_lost(self):
+        ui = self.family().open()
+        hold = ui.mock.hold('api', 'people?lang=pl')
+        ui.sign_in()
+        for _ in range(100):
+            if hold['routes']:
+                break
+            ui.page.wait_for_timeout(50)
+        self.assertTrue(hold['routes'])
+        ui.page.select_option('#language-select', 'ru')
+        ui.page.wait_for_function('window.GENEALOGY.cardsLanguage === "ru"')
+        ui.mock.release(hold)
+        ui.page.wait_for_function('document.body.classList.contains("family-mode") && window.GENEALOGY.cardsLanguage === "ru"', timeout=15000)
+        self.assertEqual(ui.page.evaluate('document.documentElement.lang'), 'ru')
+        expect(ui.card(FATHER).locator('.node-name').first).to_have_text(family_mock.DIFFERENT_NAME)
+
+    def test_the_flag_is_set_as_soon_as_the_sign_in_succeeded(self):
+        ui = self.family().open()
+        hold = ui.mock.hold('api', '/tree')
+        ui.sign_in()
+        for _ in range(100):
+            if hold['routes']:
+                break
+            ui.page.wait_for_timeout(50)
+        self.assertEqual(ui.storage_state()['local'], ['fake-auth-session', 'familyTree.signedIn'])  # the SDK session never lives without the flag
+        ui.mock.release(hold)
+        ui.wait_family()
+
+    def test_another_account_in_another_tab_ends_the_session_here(self):
+        ui = self.member()
+        other = ui.context.new_page()
+        other.goto(ui.base + 'locales/pl.json')
+        other.evaluate('account => localStorage.setItem("fake-auth-session", JSON.stringify(account))', family_mock.ACCOUNTS['member2'])
+        expect(ui.page.locator('#family-panel-text')).to_have_text('Konto zostało zmienione. Pokazano wersję dla gości.')
+        ui.page.wait_for_function('!document.body.classList.contains("family-mode") && document.querySelectorAll(".person-node .node-name").length > 0')
+        ui.page.wait_for_timeout(200)
+        self.assertGreaterEqual(ui.page.evaluate('window.__fakeAuth.signOuts'), 1)
+        self.assertEqual(ui.page.evaluate('localStorage.getItem("fake-auth-session")'), None)  # no session of the new account is left here
+        self.assertNotIn(family_mock.DIFFERENT_NAME, ui.page.evaluate('document.documentElement.outerHTML'))
+
+    def test_the_names_of_the_page_go_with_the_tree_while_only_a_message_is_shown(self):
+        ui = self.member()
+        self.assertNotEqual(ui.page.inner_text('#author-name'), '')
+        ui.allowed = ['503']
+        ui.mock.api_fault = lambda path: (503, {}) if 'lang=ru' in path else None
+        ui.page.select_option('#language-select', 'ru')
+        expect(ui.page.locator('#family-panel')).to_be_visible()
+        for selector in ('#author-name', '#summary', '#mobile-root-name', '#updated-on', '#announcer'):
+            self.assertEqual(ui.page.locator(selector).text_content(), '', selector)
+
+    def test_the_guest_meta_failing_for_a_returning_member_offers_a_retry(self):
+        ui = self.family().seed()
+        ui.allowed = ['503']
+        ui.page.route('**/data/view/meta.json', lambda route: route.fulfill(status=503, body='{}'))
+        ui.page.goto(ui.base)
+        expect(ui.page.locator('#family-panel-retry')).to_be_visible()
+        self.assertEqual(ui.page.locator('.person-node').count(), 0)
+        ui.page.unroute('**/data/view/meta.json')
+        ui.page.click('#family-panel-retry')
+        ui.page.wait_for_function('document.body.classList.contains("family-mode") && window.GENEALOGY.cardsLanguage', timeout=15000)
+
+
+class FamilyPhoneMenu(FamilyCase):
+    """DEF-QA-1: on a phone the sign-in button is in the menu; the menu must not cover what the sign-in shows."""
+
+    def phone(self):
+        ui = self.family(viewport=PHONE, mobile=True)
+        ui.open()
+        ui.page.click('#open-mobile-menu')
+        expect(ui.page.locator('#family-sign-in')).to_be_visible()
+        return ui
+
+    def on_top(self, ui, selector):
+        return ui.page.evaluate("""selector => { const box = document.querySelector(selector).getBoundingClientRect();
+            const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+            return !!hit && !!hit.closest(selector); }""", selector)
+
+    def test_failure_from_the_menu_shows_the_panel_over_a_closed_menu(self):
+        ui = self.phone()
+        ui.allowed = ['503']
+        ui.mock.api_fault = lambda path: (503, {})
+        ui.sign_in()
+        expect(ui.page.locator('#family-panel-retry')).to_be_visible()
+        self.assertFalse(ui.dialog_open('mobile-menu'))
+        self.assertTrue(self.on_top(ui, '#family-panel'))
+        ui.mock.api_fault = None
+        ui.page.click('#family-panel-retry')
+        ui.wait_family()
+
+    def test_refused_account_from_the_menu_shows_the_notice_over_a_closed_menu(self):
+        ui = self.phone()
+        ui.allowed = ['403']
+        ui.sign_in('nomember')
+        expect(ui.page.locator('#family-panel-ok')).to_be_visible()
+        self.assertFalse(ui.dialog_open('mobile-menu'))
+        self.assertTrue(self.on_top(ui, '#family-panel'))
+        ui.page.click('#family-panel-ok')
+        expect(ui.page.locator('#family-panel')).to_be_hidden()
+
+    def test_success_from_the_menu_leaves_the_menu_closed_and_sign_out_closes_it_too(self):
+        ui = self.phone()
+        ui.sign_in()
+        ui.wait_family()
+        self.assertFalse(ui.dialog_open('mobile-menu'))
+        ui.page.click('#open-mobile-menu')
+        ui.page.click('#family-sign-out')
+        ui.page.wait_for_function('!document.body.classList.contains("family-mode") && document.querySelectorAll(".person-node .node-name").length > 0')
+        self.assertFalse(ui.dialog_open('mobile-menu'))
+
+
+class StagedLoading(E2ETestCase):
+    """STORY-021: the guest loads the tree and cards, Details only on request."""
+
+    def requests(self):
+        urls = []
+        self.page.on('request', lambda request: urls.append(request.url))
+        return urls
+
+    def test_TC_STORY_021_11_start_loads_only_tree_cards_and_thumbnails(self):
+        seen = []
+        def record(response):
+            if '/data/view/' in response.url:
+                seen.append((response.url[len(URL):], response.text()))
+        self.page.on('response', record)
+        self.page.reload()
+        self.page.wait_for_function('window.GENEALOGY?.cardsLanguage')
+        self.page.wait_for_function('document.querySelectorAll(".person-node .node-skeleton").length === 0')
+        names = sorted(name for name, _ in seen)
+        self.assertEqual(names, ['data/view/meta.json', 'data/view/people.pl.json', 'data/view/tree.json'])
+        for name, text in seen:
+            for word in ('"notes"', '"issues"', '"patronymic"', '"deathPlace"', '"sources"', 'data:image'):
+                self.assertNotIn(word, text, name)
+
+    def test_TC_STORY_021_12_details_wait_cache_error_and_retry(self):
+        state = {'mother': 0, 'root': []}
+        def handle(route, request):
+            if request.url.endswith(f'/details/pl/{ROOT_ID}.json'):
+                state['root'].append(route)
+            elif request.url.endswith(f'/details/pl/{MOTHER}.json'):
+                state['mother'] += 1
+                if state['mother'] == 1:
+                    return route.fulfill(status=500, body='{}')
+                route.continue_()
+            else:
+                route.continue_()
+        self.page.route('**/data/view/details/**', handle)
+        self.ui.fit()
+        self.ui.tap_card(ROOT_ID)
+        self.ui.tap_card(ROOT_ID)
+        expect(self.page.locator('#person-details .details-wait')).to_be_visible()
+        expect(self.page.locator('#person-details .hero-life')).to_be_visible()
+        state['root'][0].continue_()
+        expect(self.page.locator('#person-details .notes')).to_be_visible()
+        self.page.click('#close-person')
+        self.ui.tap_card(ROOT_ID)
+        expect(self.page.locator('#person-details .notes')).to_be_visible()
+        self.assertEqual(len(state['root']), 1, 'the second opening does not ask again')
+        self.page.click('#close-person')
+        self.ui.tap_card(MOTHER)
+        self.ui.tap_card(MOTHER)
+        expect(self.page.locator('#person-details .details-error')).to_be_visible()
+        self.ui.errors[:] = [e for e in self.ui.errors if '500' not in e]
+        self.page.click('#retry-details')
+        expect(self.page.locator('#person-details .life-section')).to_be_visible()
+        self.assertEqual(self.page.locator('.person-node').count(), 12)
+
+    def test_TC_STORY_021_13_fast_language_switch_keeps_the_last_language(self):
+        slow = []
+        self.page.route('**/data/view/people.ru.json', lambda route: slow.append(route))
+        requests = self.requests()
+        self.ui.open_details(ROOT_ID)
+        self.page.evaluate('''for (const language of ['ru', 'en', 'uk']) {
+            const s = document.getElementById('language-select'); s.value = language; s.dispatchEvent(new Event('change')); }''')
+        self.page.wait_for_function('document.documentElement.lang === "uk"')
+        slow[0].continue_()
+        self.page.wait_for_timeout(300)
+        self.assertEqual(self.page.evaluate('document.documentElement.lang'), 'uk')
+        self.assertEqual(self.page.input_value('#language-select'), 'uk')
+        uk = json.loads(urllib.request.urlopen(f'{URL}data/view/people.uk.json').read())['people'][ROOT_ID]['firstName']
+        expect(self.page.locator('#person-name')).to_contain_text(uk)
+        for kind in ('people.ru', 'people.en', 'people.uk'):
+            self.assertEqual(sum(1 for url in requests if f'/{kind}.json' in url), 1, kind)
+        self.assertEqual(sum(1 for url in requests if f'/details/uk/{ROOT_ID}.json' in url), 1)
+
+    def test_TC_STORY_021_14_search_and_pdf_do_not_load_details(self):
+        requests = self.requests()
+        self.page.fill('#person-search', 'Testowa')
+        self.assertGreater(self.page.locator('#search-results button').count(), 0)
+        with self.page.expect_download(timeout=60000):
+            self.page.click('#download-pdf')
+        self.assertEqual([url for url in requests if '/details/' in url], [])
+
+
+class OlderSnapshotFormat(unittest.TestCase):
+    """STORY-021 (criterion 8): a site without data/view (format v2) still opens, with its portraits at once."""
+
+    def test_site_without_guest_snapshot_uses_the_legacy_files(self):
+        ui = Page(base=URL_LEGACY)
+        try:
+            requests = []
+            ui.page.on('request', lambda request: requests.append(request.url))
+            ui.open()
+            self.assertEqual(ui.page.locator('.person-node').count(), 12)
+            expect(ui.card(ROOT_ID).locator('img.node-photo')).to_have_count(1)
+            self.assertEqual(ui.page.locator('.node-skeleton').count(), 0)
+            self.assertTrue(any(url.endswith('data/tree.json') for url in requests))
+            self.assertFalse(ui.page.evaluate('!!window.GENEALOGY.viewData'))
+            ui.open_details(ROOT_ID)
+            expect(ui.page.locator('#person-details .notes')).to_be_visible()
+            self.assertEqual(ui.errors, [])
+        finally:
+            ui.close()
 
 
 if __name__ == '__main__':

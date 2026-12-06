@@ -11,6 +11,9 @@
   <link rel="stylesheet" href="web/generation-scale.css">
   <link rel="stylesheet" href="web/viewer-shell.css">
   <script defer src="web/vendor/pdf-lib.min.js"></script>
+  <script defer src="web/data-source.js"></script>
+  <script defer src="web/family-session.js"></script>
+  <script defer src="web/family-source.js"></script>
   <script defer src="web/data-loader.js"></script>
   <script defer src="web/locale-bundle.js"></script>
   <script defer src="web/i18n.js"></script>
@@ -27,13 +30,14 @@
   <script defer src="web/generation-scale.js"></script>
   <script defer src="web/source-info.js"></script>
   <script defer src="web/lineage.js"></script>
+  <script defer src="web/family-model.js"></script>
   <script defer src="web/app.js"></script>
 </head>
 <body>
   <header class="page-header">
-    <div class="mobile-title"><span>Drzewo rodzinne</span><small id="mobile-root-name" data-i18n-ignore></small></div>
+    <div class="mobile-title"><span>Drzewo rodzinne <span id="family-badge-mobile" class="family-badge" hidden>Dane z bazy</span></span><small id="mobile-root-name" data-i18n-ignore></small></div>
     <div id="desktop-identity"><div id="identity" class="identity"><span class="eyebrow">HISTORIA MOJEJ RODZINY</span><h1>Moje drzewo genealogiczne</h1><p>Autor/Autorka: <span id="author-name"></span> <span class="separator">·</span> <span id="summary"></span></p></div></div>
-    <div id="desktop-actions"><div id="header-actions" class="header-actions"><label class="language-control"><span>Język</span><select id="language-select" aria-label="Język"><option value="pl" lang="pl">Polski</option><option value="ru" lang="ru">Русский</option><option value="en" lang="en">English</option><option value="uk" lang="uk">Українська</option></select></label><button class="primary" id="download-pdf" type="button" aria-label="Pobierz PDF"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><span>Pobierz PDF</span></button></div></div>
+    <div id="desktop-actions"><div id="header-actions" class="header-actions"><label class="language-control"><span>Język</span><select id="language-select" aria-label="Język"><option value="pl" lang="pl">Polski</option><option value="ru" lang="ru">Русский</option><option value="en" lang="en">English</option><option value="uk" lang="uk">Українська</option></select></label><div id="family-account" class="family-account" hidden><button id="family-sign-in" type="button" class="family-sign-in">Zaloguj się</button><span id="family-user" class="family-user" hidden><span id="family-badge" class="family-badge">Dane z bazy</span><span id="family-email" class="family-email" data-i18n-ignore></span><button id="family-sign-out" type="button">Wyloguj się</button></span></div><button class="primary" id="download-pdf" type="button" aria-label="Pobierz PDF"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><span>Pobierz PDF</span></button></div></div>
     <button id="open-mobile-menu" class="menu-toggle" type="button" aria-haspopup="dialog" aria-controls="mobile-menu">Menu</button>
   </header>
   <main>
@@ -48,6 +52,9 @@
   <dialog id="person-dialog" class="person-dialog" aria-labelledby="person-name"><header class="dialog-bar"><div class="person-heading"><span>KARTA OSOBY</span><button id="show-in-tree" class="mobile-only" type="button">Pokaż w drzewie</button></div><div class="dialog-actions"><select id="person-language-select" aria-label="Język"><option value="pl" lang="pl">PL</option><option value="ru" lang="ru">RU</option><option value="en" lang="en">EN</option><option value="uk" lang="uk">UK</option></select><button id="toggle-person-size" class="mobile-only" type="button" aria-expanded="false">Rozwiń</button><button id="edit-person" type="button">Edit</button><button id="close-person" class="icon-button" aria-label="Zamknij kartę osoby" type="button">×</button></div></header><div id="person-status" class="person-status" role="status" hidden></div><div id="person-details"></div></dialog>
   <dialog id="photo-dialog" class="photo-dialog" aria-label="Powiększone zdjęcie"><button id="close-photo" class="icon-button" aria-label="Zamknij zdjęcie" type="button">×</button><img id="full-photo" alt=""></dialog>
   <div id="announcer" class="sr-only" aria-live="polite"></div><div id="export-message" class="export-message" role="status" hidden></div>
+  <div id="family-wait" class="family-wait" role="status" hidden>Wczytuję dane rodziny…</div>
+  <div id="family-panel" class="family-panel" role="alert" hidden><p id="family-panel-text"></p><div class="family-panel-actions"><button id="family-panel-retry" type="button" hidden>Spróbuj ponownie</button><button id="family-panel-signout" type="button" hidden>Wyloguj się</button><button id="family-panel-ok" type="button" hidden>OK</button></div></div>
+  <div id="load-error" class="load-error" role="alert" hidden><span id="load-error-text"></span><button id="load-error-retry" type="button">Spróbuj ponownie</button></div>
   <noscript>Włącz JavaScript, aby przeglądać drzewo i pobierać PDF.</noscript>
 </body>
 </html>

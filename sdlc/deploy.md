@@ -294,6 +294,20 @@ EOF
 
 **Откат.** Данные сайта и локальные файлы не затронуты. Откат — вернуть Rules (шаг 2). Документы `apps/familyTree/photos` и объекты можно оставить: на сайт и на `trees/main` они не влияют.
 
+## Вход на сайте и режим «семья» (STORY-027, этап B; выполняет владелец или devops)
+
+Код этапа B (вход, API-источник, портреты из Storage) в production не выпускался. Гость не меняется: кнопка «Zaloguj się» и два небольших скрипта (`web/family-session.js`, `web/family-source.js`, около 14 КБ, 5,4 КБ gzip); Firebase SDK (`web/vendor/firebase-auth.js`, 112,7 КБ, firebase 12.19.0, SHA-256 в `web/vendor/firebase-README.md`) и `data/view/config.json` запрашиваются только после «Войти» или у браузера с флагом `familyTree.signedIn`. Пересборка копии SDK: `sh scripts/build_vendor_firebase.sh` (нужны npm-пакеты `../platform`); `sh scripts/build_vendor_firebase.sh --check` проверяет, что копия воспроизводится из firebase 12.19.0 и что SHA-256 в README верен. SHA-256 копии записан только в README (не в манифест Hosting, он описывает данные); автотест проверяет согласованность файла и README, а подлинность и целостность копии проверяет ревью при каждом обновлении SDK.
+
+**Что нужно сделать до первой публикации с этим кодом (порядок важен).**
+1. Authorized domains (Firebase Console → Authentication → Settings, проект `vynogradskyi-platform`): добавить `family-tree.vynogradskyi.com`, `familytree-9505c.web.app`, `familytree-9505c.firebaseapp.com` (уже есть `localhost` и домен самого проекта). Без этого окно Google на сайте отвечает `auth/unauthorized-domain`.
+2. CORS bucket `vynogradskyi-platform.firebasestorage.app` (иначе браузер блокирует портреты и в режиме «семья» остаются инициалы): файл `cors.json`
+   `[{"origin":["https://family-tree.vynogradskyi.com","https://familytree-9505c.web.app","https://familytree-9505c.firebaseapp.com"],"method":["GET"],"responseHeader":["Authorization","Content-Type"],"maxAgeSeconds":3600}]`
+   и команда `gcloud storage buckets update gs://vynogradskyi-platform.firebasestorage.app --cors-file=cors.json`. Тот же список origins уже стоит в CORS `platform-api` (`FAMILY_TREE_ORIGINS`); Firestore REST CORS задаёт Google.
+3. Web-config: `Data/Project/platform-web.json` (тот же файл, что у редактора: `apiKey`, `authDomain`, `projectId`, `appId`, `apiBase`; необязательное `storageBucket`, по умолчанию `<projectId>.firebasestorage.app`). Если у API-ключа стоят ограничения по HTTP-реферрерам, добавить три origins сайта. Из файла в сайт попадают только публичные идентификаторы (`data/view/config.json`, схема `familyTree/web-config@1`), `authEmulator` и прочее не копируются; без файла сайт собирается как раньше, без кнопки входа.
+4. Публикация семейным запуском `publish_family.py --bundle <экспорт>` (явное действие владельца); `build_hosted.py` проверяет `config.json` и согласованность с `meta.family.signIn`. После публикации — ручные проверки TC-STORY-027-09 и 021 (реальный Google на трёх доменах и телефоне, закрытость bucket).
+
+Вход — всплывающее окно Google (`signInWithPopup`) по нажатию кнопки; SDK при входе и при восстановлении сессии у вернувшегося (флаг) сам подгружает с доменов Google служебные скрипты и фреймы авторизации (`apis.google.com`, reCAPTCHA, адрес авторизации проекта) и обращается к сервисам Firebase Auth: утверждение «SDK без внешних адресов» относится только к файлу копии, не к его работе; гость без флага этого не загружает. Откат — опубликовать предыдущий выпуск; у пользователей остаётся только флаг `familyTree.signedIn`, который новая страница без входа удаляет.
+
 ## Разделение доставки platform и дерева
 
 | Изменение | Где реализовать и выпускать |
@@ -328,7 +342,7 @@ EOF
 
 Используется **Firebase Hosting**, а не App Hosting. Для текущего статического сайта используется Spark; он сохраняется по выбранной архитектуре. Blaze относится к отдельному backend-проекту `vynogradskyi-platform`. Не переносить billing backend на проект публичного дерева.
 
-`.firebaserc` выбирает Firebase-проект, `firebase.json` задаёт сайт, папку публикации и HTTP-заголовки. Эти файлы содержат конфигурацию, без секретов. Для файлов настроены `Cache-Control: no-cache`, `X-Content-Type-Options: nosniff` и `Referrer-Policy: strict-origin-when-cross-origin`.
+`.firebaserc` выбирает Firebase-проект, `firebase.json` задаёт сайт, папку публикации и HTTP-заголовки. Эти файлы содержат конфигурацию, без секретов. Для файлов настроены `Cache-Control: no-cache`, `X-Content-Type-Options: nosniff` и `Referrer-Policy: strict-origin-when-cross-origin`. Для миниатюр `photos/thumb/**` (имя файла содержит хеш содержимого) отдельное правило `Cache-Control: public, max-age=31536000, immutable` (решение владельца 06.12.2026; проверить заголовок после публикации).
 
 ## Где находятся код, данные и фото
 
@@ -416,6 +430,7 @@ firebase login
 - Локальный источник переводов — `Data/Information/family-tree.ru.json`, `.en.json` и `.uk.json`. Блок `translation` в них хранит польский текст, с которого сделан каждый перевод. При изменении исходного польского поля его прежний перевод перестаёт применяться до обновления. Если польский файл не менялся вручную, правку текста прямо в RU/EN-файле редактор примет как новый перевод.
 - `build_html.py` и `publish_family.py --build-only` готовят JSON и офлайн JS без PDF. Изменения переводов публикуются тем же явным семейным деплоем, что и сведения/фото; обычный push не отправляет локальный источник переводов.
 - `hosting-data.json` версии 2 включает контрольные суммы четырёх JSON, офлайн-снимка и фото. `build_hosted.py` принимает только версию 2 (поддержка версии 1 удалена 27.11.2026: live-сайт уже на версии 2). Все размещённые JSON и фото сохраняются без изменения байтов; несовпадение JSON и офлайн-снимка останавливает сборку.
+- Гостевой снимок формата v3 (STORY-021, этап A; в production не публиковался): `hosting-data.json` версии 3 содержит всё из версии 2 и `data/view/*` (meta, tree, people.{lang}, details/{lang}/{id}) и `photos/thumb/<sha12>.jpg`; файлы views — те же байты, что отдаёт API (`scripts/static_snapshot.py`, контракт `familyTree/view@1`). `build_hosted.py` принимает версии 2 и 3 (до 5000 файлов), для 3 проверяет по схеме каждый view, `personOrder` и портреты относительно офлайн-снимка и точный состав манифеста, затем SHA-256. Старый сайт (версия 2) после выхода нового кода открывается прежним путём (`data/tree.json`; запрос `data/view/meta.json` даёт 404). `publish_family.py --translations-only` при live-версии 3 останавливается: публикуйте снимок целиком из экспорта (`--bundle`). `data/view/config.json` (публичная web-конфигурация семейного режима, STORY-027) в этапе A не создаётся.
 - Интерфейс берёт тексты из `locales/{pl,ru,en}.json`. После изменения словарей выполнить `python3 scripts/build_locales.py`: это обновляет только публичный `web/locale-bundle.js`, необходимый для открытия через `file://`. JSON, запрошенные hosted-страницей, обязательны: ошибка не подменяет реальное дерево примером.
 
 ## Пользовательский домен
@@ -468,7 +483,7 @@ curl --head https://family-tree.vynogradskyi.com/
 .venv/bin/python scripts/publish_family.py --translations-only
 ```
 
-Команда скачивает и проверяет live-снимок/фото по манифесту, накладывает только локальные переводы с совпадающим польским источником, пропускает устаревшие поля и создаёт новые контрольные суммы. Канонические записи и исходные фото live-релиза не заменяются локальными. Если подходящих переводов нет, публикация останавливается. Результат и состав кандидата проверить до отправки; не запускать одновременно с Actions.
+Команда скачивает и проверяет live-снимок/фото по манифесту, накладывает только локальные переводы с совпадающим польским источником, пропускает устаревшие поля и создаёт новые контрольные суммы. Канонические записи и исходные фото live-релиза не заменяются локальными. Если подходящих переводов нет, публикация останавливается. **После выпуска гостевого снимка v3 (STORY-021) `--translations-only` недоступен**: команда останавливается при live-манифесте версии 3, переводы публикуются только целиком из экспорта (`--bundle`). Результат и состав кандидата проверить до отправки; не запускать одновременно с Actions.
 
 Node-проверки запускаются одной командой `node tests/check_viewer.cjs`: синтаксис всех `web/*.js`, языки, семейные области, геометрия, контракты страницы и эталон раскладки. Хранилище `Data/Information` проверяет `tests/test_family_store.py`. Изменение workflow требует OAuth scope `workflow` при push по HTTPS.
 

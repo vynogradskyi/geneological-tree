@@ -18,7 +18,7 @@ import subprocess
 from build_readonly import build_snapshot
 from build_hosted import build_hosted, download
 from build_html import write_payload
-from readonly_assets import write_manifest
+from readonly_assets import MANIFEST, write_manifest
 import family_store
 from family_store import TRANSLATED, load_translations
 from tree_json import read_json_payload, merge_translation, translation_digest
@@ -36,6 +36,9 @@ def build_translation_update(root=ROOT, fetch=download):
     """Overlay only translations whose Polish source still matches the live tree."""
     root=Path(root);site=root/'output/firebase/translations-candidate'
     build_hosted(SOURCE,site,root,fetch)
+    if json.loads((site/MANIFEST).read_text()).get('version')!=2:
+        raise ValueError('The live site holds the guest snapshot v3 (data/view): publish it whole from a Firestore export '
+                         '(--bundle); --translations-only changes only the offline snapshot v2.')
     payload=read_json_payload(site);before=copy.deepcopy(payload['data'])
     people={p['id']:p for p in payload['data']['people']}
     issues={issue['id']:issue.get('question',issue.get('topic')) for issue in payload.get('issues',[])}

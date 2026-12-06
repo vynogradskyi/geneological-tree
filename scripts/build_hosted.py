@@ -13,11 +13,21 @@ import tempfile
 from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
 
+from concurrent.futures import ThreadPoolExecutor
+
+import family_store
+import static_snapshot
+import view_model
 from readonly_assets import DATA_FILE, MANIFEST, prepare_viewer
 from tree_json import JSON_FILES, read_json_payload
 
 ROOT = Path(__file__).resolve().parents[1]
 PHOTO_PATH = re.compile(r'photos/[A-Za-z0-9_.-]+\.(?:png|jpg|jpeg|webp|gif)', re.I)
+THUMB_PATH = re.compile(r'photos/thumb/[0-9a-f]{12}\.jpg')
+VIEW_PATH = re.compile(r'data/view/(?:meta|tree|config|people\.(?:pl|ru|en|uk))\.json'
+                       r'|data/view/details/(?:pl|ru|en|uk)/person_[0-9]{4,}\.json')
+MAX_FILES = {2: 2000, 3: static_snapshot.MAX_FILES}
+SUPPORTED = (2, 3)  # 2: offline snapshot and data/tree*.json; 3: the same plus the guest snapshot data/view
 
 
 def download(url):
@@ -41,12 +51,14 @@ def build_hosted(source, output, root=ROOT, fetch=download):
     manifest_bytes = fetch(source + '/' + MANIFEST)
     manifest = json.loads(manifest_bytes)
     files = manifest.get('files', {})
-    if manifest.get('version') != 2 or not isinstance(files, dict) or DATA_FILE not in files:
+    version = manifest.get('version')
+    if version not in SUPPORTED or not isinstance(files, dict) or DATA_FILE not in files:
         raise ValueError('No supported hosted family snapshot. Bootstrap from local data first.')
-    if len(files) > 2000:
+    if len(files) > MAX_FILES[version]:
         raise ValueError('Too many hosted files')
     for name, digest in files.items():
-        if name != DATA_FILE and name not in JSON_FILES and not PHOTO_PATH.fullmatch(name):
+        allowed = (PHOTO_PATH.fullmatch(name) or version == 3 and (VIEW_PATH.fullmatch(name) or THUMB_PATH.fullmatch(name)))
+        if name != DATA_FILE and name not in JSON_FILES and not allowed:
             raise ValueError('Unexpected path in hosted data manifest')
         if not isinstance(digest, str) or not re.fullmatch('[0-9a-f]{64}', digest):
             raise ValueError('Invalid hosted SHA-256')
@@ -54,13 +66,18 @@ def build_hosted(source, output, root=ROOT, fetch=download):
     with tempfile.TemporaryDirectory(prefix='.viewer-', dir=output.parent) as temp:
         site = Path(temp) / 'site'
         prepare_viewer(root, site)
-        for name, digest in files.items():
+        def get(item):
+            name, digest = item
             content = fetch(source + '/' + quote(name) + '?sha256=' + digest)
             if hashlib.sha256(content).hexdigest() != digest:
                 raise ValueError('Hosted file checksum mismatch; deployment stopped')
-            destination = site / name
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            destination.write_bytes(content)
+            return name, content
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            for name, content in pool.map(get, files.items()):
+                destination = site / name
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                destination.write_bytes(content)
         snapshot = (site / DATA_FILE).read_text()
         prefix, suffix = 'window.GENEALOGY = ', ';\n'
         if not snapshot.startswith(prefix) or not snapshot.endswith(suffix):
@@ -69,7 +86,10 @@ def build_hosted(source, output, root=ROOT, fetch=download):
         if payload.get('isExample') or not payload['data']['people']:
             raise ValueError('Refusing to replace the real site with an example')
         photos = {p['photo'] for p in payload['data']['people'] if p.get('photo')}
-        if set(files) != {DATA_FILE, *JSON_FILES, *photos}:
+        expected = {DATA_FILE, *JSON_FILES, *photos}
+        if version == 3:
+            expected |= verify_view_snapshot(site, root, payload, photos, files)
+        if set(files) != expected:
             raise ValueError('Hosted manifest does not match the family snapshot')
         if set(payload['nodes']) != {p['id'] for p in payload['data']['people']}:
             raise ValueError('Hosted layout does not match people')
@@ -86,6 +106,99 @@ def build_hosted(source, output, root=ROOT, fetch=download):
             shutil.rmtree(output)
         shutil.move(str(site), output)
     return len(payload['data']['people']), len(photos)
+
+
+def jpeg_size(content):
+    """(width, height) of a baseline or progressive JPEG, read from its header (no imaging library in CI)."""
+    if content[:2] != b'\xff\xd8':
+        raise ValueError('Guest snapshot thumbnail is not a JPEG')
+    i = 2
+    while i + 9 < len(content):
+        if content[i] != 0xFF:
+            i += 1
+            continue
+        marker = content[i + 1]
+        if marker in (0xD8, 0x01) or 0xD0 <= marker <= 0xD7 or marker == 0xFF:
+            i += 1 if marker == 0xFF else 2
+            continue
+        length = int.from_bytes(content[i + 2:i + 4], 'big')
+        if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
+            return int.from_bytes(content[i + 7:i + 9], 'big'), int.from_bytes(content[i + 5:i + 7], 'big')
+        i += 2 + length
+    raise ValueError('Guest snapshot thumbnail has no size')
+
+
+HEX64 = re.compile('[0-9a-f]{64}')
+
+
+def verify_view_snapshot(site, root, payload, photos, files):
+    """The guest snapshot v3 (data/view) of a downloaded site against the offline snapshot of the same manifest.
+    Returns the names of its files. Raises ValueError when something does not fit together."""
+    schema = static_snapshot.schema(root)
+    if static_snapshot.META not in files or f'{static_snapshot.VIEW_DIR}/tree.json' not in files:
+        raise ValueError('Guest snapshot file is missing from the manifest')
+    meta = json.loads((site / static_snapshot.META).read_text())
+    if meta.get('schema') != static_snapshot.SNAPSHOT_SCHEMA:
+        raise ValueError('Unsupported guest snapshot')
+    view = lambda name: json.loads((site / name).read_text())
+    tree = view(f'{static_snapshot.VIEW_DIR}/tree.json')
+    people = [p['id'] for p in payload['data']['people']]
+    if tree.get('kind') != 'tree' or tree['personOrder'] != people or tree['rootPersonId'] != payload['data']['rootPersonId']:
+        raise ValueError('Guest snapshot does not match the offline snapshot (people)')
+    if meta['treeVersion'] != tree['version'] or meta['isExample'] or meta['family']['people'] != len(people):
+        raise ValueError('Guest snapshot meta does not match the tree')
+    names = static_snapshot.view_file_names(people)
+    names |= {static_snapshot.META}
+    if static_snapshot.CONFIG in files:
+        names.add(static_snapshot.CONFIG)
+    portraits = meta['portraits']
+    if set(portraits) != {p['id'] for p in payload['data']['people'] if p.get('photo')} \
+            or {pid for pid, person in tree['people'].items() if person['hasPortrait']} != set(portraits):
+        raise ValueError('Guest snapshot portraits do not match the people')
+    for pid, portrait in portraits.items():
+        person = next(p for p in payload['data']['people'] if p['id'] == pid)
+        if portrait['original'] != person['photo'] or not THUMB_PATH.fullmatch(portrait['thumb']):
+            raise ValueError('Guest snapshot portrait does not match the person')
+        if portrait['thumb'] not in files or portrait['original'] not in photos:
+            raise ValueError('Guest snapshot portrait is missing from the manifest')
+        content = (site / portrait['thumb']).read_bytes()
+        if portrait['thumb'] != static_snapshot.thumb_name(content):
+            raise ValueError('Guest snapshot thumbnail name does not match its content')
+        if (portrait.get('width'), portrait.get('height')) != jpeg_size(content):
+            raise ValueError('Guest snapshot thumbnail size does not match meta')
+        names.add(portrait['thumb'])
+    for name in sorted(names - {static_snapshot.META, static_snapshot.CONFIG}):
+        if name not in files:
+            raise ValueError('Guest snapshot file is missing from the manifest')
+        if name.startswith(static_snapshot.VIEW_DIR):
+            view_model.validate_view(view(name), schema)
+    versions = [meta['treeVersion'], meta['documentsVersion']]
+    for lang in family_store.LANGUAGES:
+        cards = view(f'{static_snapshot.VIEW_DIR}/people.{lang}.json')
+        if cards['language'] != lang or list(cards['people']) != people or cards['treeId'] != tree['treeId']:
+            raise ValueError('Guest snapshot cards do not match the people')
+        versions.append(cards['version'])
+        for pid in people:
+            details = view(f'{static_snapshot.VIEW_DIR}/details/{lang}/{pid}.json')
+            if (details['personId'], details['language'], details['treeId']) != (pid, lang, tree['treeId']):
+                raise ValueError('Guest snapshot Details do not match their file')
+            versions.append(details['version'])
+    if not all(isinstance(v, str) and HEX64.fullmatch(v) for v in versions) or meta['family']['languages'] != tree['languages']:
+        raise ValueError('Guest snapshot versions are inconsistent')
+    if static_snapshot.CONFIG in files:
+        config = view(static_snapshot.CONFIG)
+        if not isinstance(config, dict) or len((site / static_snapshot.CONFIG).read_bytes()) > 20_000:
+            raise ValueError('Guest snapshot config.json must be a small JSON object')
+        firebase, api = config.get('firebase'), config.get('api')
+        if (config.get('schema') != static_snapshot.CONFIG_SCHEMA or set(config) != {'schema', 'firebase', 'api'}
+                or not isinstance(firebase, dict) or set(firebase) != {'apiKey', 'authDomain', 'projectId', 'appId', 'storageBucket'}
+                or not all(isinstance(value, str) and value for value in firebase.values())
+                or not isinstance(api, dict) or set(api) != {'baseUrl'}
+                or not isinstance(api['baseUrl'], str) or not api['baseUrl'].startswith('https://') or api['baseUrl'].count('/') != 2):
+            raise ValueError('Guest snapshot config.json is not the public web configuration (familyTree/web-config@1)')
+    if bool(meta['family'].get('signIn')) != (static_snapshot.CONFIG in files):
+        raise ValueError('meta.family.signIn and config.json do not agree')
+    return names
 
 
 if __name__ == '__main__':

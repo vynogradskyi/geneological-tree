@@ -21,28 +21,40 @@ FIXTURE = ROOT / 'tests/fixtures/e2e'
 sys.path.insert(0, str(ROOT / 'scripts'))
 
 
-def build_site(target):
-    """Create a published-like site in `target` from the synthetic fixture."""
+def build_site(target, view=True, all_portraits=False, config=None):
+    """Create a published-like site in `target` from the synthetic fixture: the offline snapshot and data/tree*.json
+    (format v2) and, unless view=False, the guest snapshot data/view (format v3, scripts/static_snapshot.py). all_portraits: every person has a portrait (skeleton tests); config: the public web configuration of the family mode (data/view/config.json)."""
     from PIL import Image
     import family_store
     from readonly_assets import prepare_viewer
     from build_html import build_payload, write_payload
+    import firestore_model
+    import static_snapshot
     target = Path(target)
     with tempfile.TemporaryDirectory(prefix='e2e-data-') as temp:
         data_root = Path(temp)
         shutil.copytree(FIXTURE / family_store.DATA, data_root / family_store.DATA)
         shutil.copyfile(family_store.schema_path(ROOT), family_store.schema_path(data_root))
+        if all_portraits:
+            pl = family_store.read_json(family_store.information_path(data_root, 'pl'))
+            for person in pl['people']:
+                person['photo'] = f"photos/{person['id']}.png"
+            family_store.information_path(data_root, 'pl').write_text(family_store.dumps(pl))
         data = family_store.load_data(data_root)
         (data_root / family_store.PHOTOS).mkdir()
-        for person in data['people']:
+        for number, person in enumerate(p for p in data['people'] if p['photo']):
             if person['photo']:
-                # Plain two-tone synthetic portrait (3:4), generated on the fly.
+                # Two-tone synthetic portrait (3:4), generated on the fly; every portrait differs (its own thumbnail file).
                 image = Image.new('RGB', (300, 400), '#6e8a74')
-                image.paste('#d9c9a3', (60, 60, 240, 300))
+                image.paste('#d9c9a3', (60 + number, 60, 240, 300))
                 image.save(family_store.photo_file(data_root, person['photo']))
         payload = build_payload(root=data_root)
         prepare_viewer(ROOT, target)
         write_payload(target, payload)
+        if view:
+            documents = firestore_model.to_documents(payload['data'], payload['translations'],
+                                                     family_store.load_review(data_root))
+            static_snapshot.write(target, static_snapshot.build(documents, payload, config=config)[0])
         shutil.copytree(data_root / family_store.PHOTOS, target / 'photos', dirs_exist_ok=True)
     return data
 

@@ -1,7 +1,7 @@
 {
   "schema": "familyTree/write-cases@1",
   "description": "Shared write contract (STORY-024): request -> sha256 of every changed document (plus sorted changedFields and translatedFields), or the error code. Base: the documents of expected-bundle.json; person schema: Data/Information/family-tree.schema.json (both copied to platform next to this file). basePerson/baseMarriages/baseTranslation are compared with the stored values canonically: objects regardless of key order, arrays in order. The first failing check names the code (order: scripts/person_change.py, editor_validation.py). Record metadata (updatedAt/updatedBy) is not part of the sealed documents; it belongs to the audit record. Reference: scripts/write_model.py.",
-  "bundleVersion": "59e04ca44be4368c402b888ab8a2b48898125f3783d6f65d017b3c4e584446d9",
+  "bundleVersion": "cd3613328a93163eaf48b4cd507af49326d99c10a6da5a07968c2a72ed193f49",
   "personSchemaSha256": "e936f75791cba917196171a24b892a36079ed2fd5818a692d519ec8bec395c65",
   "cases": [
     {
@@ -68,30 +68,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -174,30 +174,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -208,7 +208,7 @@
       "expect": {
         "ok": true,
         "changed": {
-          "apps/familyTree/trees/main/cards/pl": "29ae3c4b076764e014a759b20c59a5ed0d14482c85d4f877811bada712ebc814"
+          "apps/familyTree/trees/main/cards/pl": "9066559d58dd757690f46ccf5b99e007e74dfec26cd8d88c5f4def5b6f572044"
         },
         "changedFields": [
           "birthDate"
@@ -286,7 +286,7 @@
       "expect": {
         "ok": true,
         "changed": {
-          "apps/familyTree/trees/main/cards/pl": "e54129ac5c4b6da0c9b72d34fe876a8daa00ddebec741459387855d8f1f1ff66"
+          "apps/familyTree/trees/main/cards/pl": "315fa1128a9d95480f941aabb4d1fadf3f4c18297f5382018e35c89b00b59a21"
         },
         "changedFields": [
           "firstName"
@@ -358,30 +358,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -458,30 +458,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0005",
+            "type": "małżeństwo",
             "personIds": [
               "person_0007",
               "person_0008"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "zakończone",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0005",
+            "type": "małżeństwo",
             "personIds": [
               "person_0007",
               "person_0008"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "zakończone",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -492,7 +492,7 @@
       "expect": {
         "ok": true,
         "changed": {
-          "apps/familyTree/trees/main/cards/pl": "f8a7c0a7a236947a5cba8c135a34907054e7cc505e6181f76f133877e6c6e53d"
+          "apps/familyTree/trees/main/cards/pl": "eb37f0472eaf52b0eb2a9076174583d69792c33b9ab91205cfa3555ea3fd8507"
         },
         "changedFields": [
           "deathDate",
@@ -564,30 +564,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0002",
+            "type": "małżeństwo",
             "personIds": [
               "person_0009",
               "person_0011"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0002",
+            "type": "małżeństwo",
             "personIds": [
               "person_0009",
               "person_0011"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -670,30 +670,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0002",
+            "type": "małżeństwo",
             "personIds": [
               "person_0009",
               "person_0011"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0002",
+            "type": "małżeństwo",
             "personIds": [
               "person_0009",
               "person_0011"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -776,54 +776,54 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           },
           {
-            "endYear": null,
             "id": "relation_0003",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0012"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "rozwiedzeni",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           },
           {
-            "endYear": null,
             "id": "relation_0003",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0012"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "rozwiedzeni",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -904,30 +904,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0002",
+            "type": "małżeństwo",
             "personIds": [
               "person_0009",
               "person_0011"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0002",
+            "type": "małżeństwo",
             "personIds": [
               "person_0009",
               "person_0011"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           },
           {
             "id": "relation_0006",
@@ -1018,30 +1018,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0002",
+            "type": "małżeństwo",
             "personIds": [
               "person_0009",
               "person_0011"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": 2000,
             "id": "relation_0002",
+            "type": "małżeństwo",
             "personIds": [
               "person_0009",
               "person_0011"
             ],
-            "previousRelationshipId": null,
-            "startYear": 1990,
             "status": "zakończone",
-            "type": "małżeństwo"
+            "startYear": 1990,
+            "endYear": 2000,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -1120,16 +1120,16 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0003",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0012"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "rozwiedzeni",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [],
@@ -1211,30 +1211,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -1352,30 +1352,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -1421,7 +1421,7 @@
       "expect": {
         "ok": true,
         "changed": {
-          "apps/familyTree/trees/main/cards/ru": "9e1a8f9b9efa2a8f4346c7697a0a6f4145113792d0a8f39fb75fc345590b66da"
+          "apps/familyTree/trees/main/cards/ru": "6c07bbfcec2dd0e4db193facee331374012109ae3ca7b0459b58a1795291dcc9"
         },
         "changedFields": [],
         "translatedFields": [
@@ -1493,30 +1493,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -1562,7 +1562,7 @@
       "expect": {
         "ok": true,
         "changed": {
-          "apps/familyTree/trees/main/cards/pl": "29ae3c4b076764e014a759b20c59a5ed0d14482c85d4f877811bada712ebc814",
+          "apps/familyTree/trees/main/cards/pl": "9066559d58dd757690f46ccf5b99e007e74dfec26cd8d88c5f4def5b6f572044",
           "apps/familyTree/trees/main/details/person_0002_ru": "bcf149c2cf2f8902f2f6edccd47a723fd4a65d21b674068a723cf736be9964a2"
         },
         "changedFields": [
@@ -1639,54 +1639,54 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           },
           {
-            "endYear": null,
             "id": "relation_0003",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0012"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "rozwiedzeni",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           },
           {
-            "endYear": null,
             "id": "relation_0003",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0012"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "rozwiedzeni",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -1732,7 +1732,7 @@
       "expect": {
         "ok": true,
         "changed": {
-          "apps/familyTree/trees/main/cards/ru": "81dec16758ab4276c6d25484ed2579f5948fcde7ae2048c66edaf9af906006e2"
+          "apps/familyTree/trees/main/cards/ru": "84b3700a7618153215b9176e4bc5b656fda43467d5dece4f4c7c4fa2dac92c93"
         },
         "changedFields": [],
         "translatedFields": [
@@ -1804,30 +1804,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -1940,54 +1940,54 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           },
           {
-            "endYear": null,
             "id": "relation_0003",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0012"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "rozwiedzeni",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           },
           {
-            "endYear": null,
             "id": "relation_0003",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0012"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "rozwiedzeni",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -2217,30 +2217,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -2316,16 +2316,16 @@
         "baseMarriages": [],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0002",
+            "type": "małżeństwo",
             "personIds": [
               "person_0009",
               "person_0011"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -2402,30 +2402,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -2537,30 +2537,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -2637,30 +2637,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -2735,30 +2735,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0002",
+            "type": "małżeństwo",
             "personIds": [
               "person_0009",
               "person_0011"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0002",
+            "type": "małżeństwo",
             "personIds": [
               "person_0009",
               "person_0011"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -2835,30 +2835,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0002",
+            "type": "małżeństwo",
             "personIds": [
               "person_0009",
               "person_0011"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0002",
+            "type": "małżeństwo",
             "personIds": [
               "person_0009",
               "person_0011"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -2933,30 +2933,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0002",
+            "type": "małżeństwo",
             "personIds": [
               "person_0009",
               "person_0011"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0002",
+            "type": "małżeństwo",
             "personIds": [
               "person_0009",
               "person_0011"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           },
           {
             "id": "relation_0006",
@@ -3045,30 +3045,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -3143,30 +3143,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0002",
+            "type": "małżeństwo",
             "personIds": [
               "person_0009",
               "person_0011"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0002",
+            "type": "małżeństwo",
             "personIds": [
               "person_0009",
               "person_0011"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -3241,30 +3241,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0002",
+            "type": "małżeństwo",
             "personIds": [
               "person_0009",
               "person_0011"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0002",
+            "type": "małżeństwo",
             "personIds": [
               "person_0009",
               "person_0011"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -3341,30 +3341,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0002",
+            "type": "małżeństwo",
             "personIds": [
               "person_0009",
               "person_0011"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0002",
+            "type": "małżeństwo",
             "personIds": [
               "person_0009",
               "person_0011"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -3439,30 +3439,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0005",
+            "type": "małżeństwo",
             "personIds": [
               "person_0007",
               "person_0008"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "zakończone",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0005",
+            "type": "małżeństwo",
             "personIds": [
               "person_0007",
               "person_0008"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "zakończone",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -3539,30 +3539,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0005",
+            "type": "małżeństwo",
             "personIds": [
               "person_0007",
               "person_0008"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "zakończone",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0005",
+            "type": "małżeństwo",
             "personIds": [
               "person_0007",
               "person_0008"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "zakończone",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -3639,30 +3639,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -3740,30 +3740,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -3841,30 +3841,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -3941,30 +3941,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -4039,30 +4039,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0002",
+            "type": "małżeństwo",
             "personIds": [
               "person_0009",
               "person_0011"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0002",
+            "type": "małżeństwo",
             "personIds": [
               "person_0009",
               "person_0011"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           },
           {
             "id": "relation_0006",
@@ -4149,30 +4149,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0002",
+            "type": "małżeństwo",
             "personIds": [
               "person_0009",
               "person_0011"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0002",
+            "type": "małżeństwo",
             "personIds": [
               "person_0009",
               "person_0011"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           },
           {
             "id": "relation_0004",
@@ -4259,30 +4259,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0002",
+            "type": "małżeństwo",
             "personIds": [
               "person_0009",
               "person_0011"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": 1990,
             "id": "relation_0002",
+            "type": "małżeństwo",
             "personIds": [
               "person_0009",
               "person_0011"
             ],
-            "previousRelationshipId": null,
-            "startYear": 2000,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": 2000,
+            "endYear": 1990,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -4357,30 +4357,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0002",
+            "type": "małżeństwo",
             "personIds": [
               "person_0009",
               "person_0011"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0002",
+            "type": "małżeństwo",
             "personIds": [
               "person_0009",
               "person_0011"
             ],
-            "previousRelationshipId": "relation_0999",
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": "relation_0999"
           }
         ],
         "photo": null,
@@ -4457,30 +4457,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -4592,30 +4592,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -4727,30 +4727,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -4855,30 +4855,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -4990,30 +4990,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": {
@@ -5164,30 +5164,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -5246,30 +5246,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -5346,16 +5346,16 @@
         },
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -5432,16 +5432,16 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -5518,30 +5518,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -5645,30 +5645,30 @@
         },
         "baseMarriages": [
           {
-            "type": "małżeństwo",
-            "status": "trwa",
-            "startYear": null,
             "previousRelationshipId": null,
+            "endYear": null,
+            "startYear": null,
+            "status": "trwa",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "id": "relation_0001",
-            "endYear": null
+            "type": "małżeństwo",
+            "id": "relation_0001"
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -5751,30 +5751,30 @@
         },
         "baseMarriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "marriages": [
           {
-            "endYear": null,
             "id": "relation_0001",
+            "type": "małżeństwo",
             "personIds": [
               "person_0003",
               "person_0002"
             ],
-            "previousRelationshipId": null,
-            "startYear": null,
             "status": "trwa",
-            "type": "małżeństwo"
+            "startYear": null,
+            "endYear": null,
+            "previousRelationshipId": null
           }
         ],
         "photo": null,
@@ -5894,8 +5894,8 @@
       "expect": {
         "ok": true,
         "changed": {
-          "apps/familyTree/trees/main/cards/pl": "1cece44c4976aacc2bfdbf619c36e9fcd7d3968036b6d18df518f88b13d18e18",
-          "apps/familyTree/trees/main/details/person_0001_pl": "f360f4a6ec722b5ae4575372b012f70804eb53425cf4e2b1234d2023d80a7f4a"
+          "apps/familyTree/trees/main/cards/pl": "5a684bbafdf111f5c1e8c846755d04758122e82673837480817f775b89e0b21c",
+          "apps/familyTree/trees/main/details/person_0001_pl": "2fda1600e6f617c86d1f5930b3268749f7ddd3721611baac21495726dc2c2457"
         },
         "changedFields": [
           "notes"

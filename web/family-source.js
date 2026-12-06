@@ -1,0 +1,131 @@
+/* The family source of the viewer (STORY-027): the views of the family API (platform-api, contract familyTree/view@1)
+   and the portraits of Cloud Storage, both with the ID token of the signed-in account. It plugs into the adapter of
+   STORY-021 as the mode 'family' and returns exactly what the guest source returns (same views, same portrait
+   entries), so the rest of the page does not know the difference.
+
+   - The views: GET <api>/v1/family-tree/{tree, people?lang=, people/<id>/details?lang=} with `Authorization: Bearer`.
+     The ETag of an answer is kept in the memory of the tab (never in a persistent store) and sent back as
+     If-None-Match; a 304 returns the kept answer. fetch uses cache:'no-store': the browser's HTTP cache keeps nothing.
+   - 401: one more try with a fresh token; then SourceError 'auth'. 403: 'forbidden' (no right to the family tree).
+     429 'rate', 5xx 'server', no answer or timeout 'network', not a view of this tree 'corrupt'.
+   - The portraits: the links are the documents apps/familyTree/photos/{personId} (familyTree/photo@1), listed through
+     the Firestore REST API with the same token; the objects are read through the Cloud Storage REST API
+     (firebasestorage.googleapis.com … ?alt=media, `Authorization: Firebase <token>`), no download tokens, no public
+     links. A thumbnail is requested with low priority; the original only when the full-size view is opened.
+   Nothing here is stored beyond the memory of the tab; GenealogySource.reset() revokes the object URLs.
+   meta(): presentation and credits are the public data of the guest snapshot (given as `base`); portraits(): the
+   portraits of the documents, asked only when a portrait is needed; there is no publication date in the family mode (Q8). */
+window.GenealogyFamilySource = (() => {
+  const {SourceError, GenealogySource} = window.GenealogyDataSource;
+  const VIEW = 'familyTree/view@1', PREFIX = '/v1/family-tree', TIMEOUT = 20000;
+  const typeOf = status => status === 401 ? 'auth' : status === 403 ? 'forbidden' : status === 404 ? 'notfound' : status === 429 ? 'rate' : 'server';
+
+  /* Firestore REST value → plain value (the fields of familyTree/photo@1 are strings, integers and maps). */
+  function plain(value) {
+    if ('stringValue' in value) return value.stringValue;
+    if ('integerValue' in value) return Number(value.integerValue);
+    if ('mapValue' in value) return Object.fromEntries(Object.entries(value.mapValue.fields || {}).map(([key, item]) => [key, plain(item)]));
+    return null;
+  }
+  const objectPath = /^apps\/familyTree\/photos\/[0-9a-f]{64}\/(original\.[a-z0-9]+|thumb-[a-z0-9-]+\.jpg)$/;
+
+  function transport({session, config, base = {}, fetchImpl, timeout = TIMEOUT}) {
+    const doFetch = fetchImpl || ((...args) => window.fetch(...args));
+    const api = config.api.baseUrl.replace(/\/$/, ''), project = config.firebase.projectId, bucket = config.firebase.storageBucket;
+    const etags = new Map();  // url → {etag, text}: the memory of this tab only
+    const stats = {api: 0, notModified: 0, photoDocuments: 0, objects: 0, bytes: 0};
+
+    /* One request. `consume(response)` reads the answer inside the same time limit (a stalled body is a failure too).
+       A token that cannot be had is a failure of the request: 'network' when the SDK could not reach its servers,
+       otherwise 'auth'. 401: one more try with a fresh token. */
+    async function send(url, headers, kind, init, consume) {
+      for (let attempt = 0; ; attempt++) {
+        let token;
+        try { token = await session.token(attempt > 0); }
+        catch (error) { throw new SourceError(/network|timeout/i.test(`${error?.code} ${error?.message}`) ? 'network' : 'auth', 'No token', {cause: error}); }
+        if (!token) throw new SourceError('auth', 'No signed-in account', {status: 401});
+        const controller = new AbortController(), timer = setTimeout(() => controller.abort(), timeout);
+        try {
+          let response;
+          try {
+            response = await doFetch(url, {...init, cache: 'no-store', credentials: 'omit', signal: controller.signal,
+              headers: {...headers, Authorization: (kind === 'storage' ? 'Firebase ' : 'Bearer ') + token}});
+          } catch (error) { throw new SourceError('network', `Request failed: ${kind}`, {cause: error}); }
+          if (response.status === 401 && attempt === 0) continue;  // the token may have just expired: ask for a fresh one once
+          return await consume(response);
+        } finally { clearTimeout(timer); }
+      }
+    }
+    const cut = (what, error) => error instanceof SourceError ? error : new SourceError('network', `${what} was cut off`, {cause: error});
+    async function view(path, expected) {
+      const url = api + PREFIX + path, known = etags.get(url);
+      stats.api++;
+      const text = await send(url, {Accept: 'application/json', ...(known ? {'If-None-Match': known.etag} : {})}, 'api', {}, async response => {
+        if (response.status === 304 && known) { stats.notModified++; return known.text; }
+        if (!response.ok) throw new SourceError(typeOf(response.status), `HTTP ${response.status}: ${path}`, {status: response.status});
+        let body;
+        try { body = await response.text(); } catch (error) { throw cut('The answer', error); }
+        const etag = response.headers.get('ETag');
+        if (etag) etags.set(url, {etag, text: body});
+        return body;
+      });
+      let value;
+      try { value = JSON.parse(text); } catch (error) { throw new SourceError('corrupt', `Not JSON: ${path}`, {cause: error}); }
+      if (!value || value.schema !== VIEW || value.kind !== expected) throw new SourceError('corrupt', `Not a ${expected} view: ${path}`);
+      return value;
+    }
+
+    async function photoLinks() {
+      const portraits = {};
+      let page = '';
+      do {
+        const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(project)}/databases/(default)/documents/apps/familyTree/photos?pageSize=300${page ? '&pageToken=' + encodeURIComponent(page) : ''}`;
+        const body = await send(url, {Accept: 'application/json'}, 'firestore', {}, async response => {
+          if (!response.ok) throw new SourceError(typeOf(response.status), `HTTP ${response.status}: photos`, {status: response.status});
+          try { return await response.json(); } catch (error) { throw error instanceof SyntaxError ? new SourceError('corrupt', 'Photo documents are not JSON', {cause: error}) : cut('The list', error); }
+        });
+        for (const document of body.documents || []) {
+          stats.photoDocuments++;
+          const id = document.name.split('/').pop(), fields = plain({mapValue: {fields: document.fields}});
+          const {original, thumb} = fields;
+          if (fields.personId !== id || !objectPath.test(original?.object || '') || !objectPath.test(thumb?.object || '')) continue;  // not a portrait of this format: initials
+          portraits[id] = {thumb: thumb.object, original: original.object, width: thumb.width, height: thumb.height};
+        }
+        page = body.nextPageToken || '';
+      } while (page);
+      return portraits;
+    }
+    async function object(path, priority) {
+      stats.objects++;
+      return send(`https://firebasestorage.googleapis.com/v0/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(path)}?alt=media`,
+        {}, 'storage', priority ? {priority} : {}, async response => {
+          if (!response.ok) throw new SourceError(typeOf(response.status), `HTTP ${response.status}: portrait`, {status: response.status});
+          try { const blob = await response.blob(); stats.bytes += blob.size; return blob; } catch (error) { throw cut('The portrait', error); }
+        });
+    }
+
+    return {
+      stats,
+      /* The public part of the meta (presentation, credits) needs no request. */
+      async meta() {
+        return {schema: 'familyTree/family-meta@1', treeVersion: null, updatedOn: null, isExample: false, family: {signIn: true},
+          presentation: base.presentation || {}, credits: base.credits || [], portraits: {}};
+      },
+      /* The portraits of the documents. A failure is not cached (the next request asks again) and costs the portraits
+         only: they stay initials; it never ends the session (the views of the API decide about the right). */
+      portraits: photoLinks,
+      tree: () => view('/tree', 'tree'),
+      people: lang => view(`/people?lang=${encodeURIComponent(lang)}`, 'people'),
+      details: (id, lang) => view(`/people/${encodeURIComponent(id)}/details?lang=${encodeURIComponent(lang)}`, 'details'),
+      thumbBlob: portrait => object(portrait.thumb, 'low'),
+      originalBlob: portrait => object(portrait.original)
+    };
+  }
+
+  window.GenealogyDataSource.register('family', options => {
+    const source = new GenealogySource(transport(options), options.adapter);
+    source.stats = source.transport.stats;
+    return source;
+  });
+  return {transport, plain};
+})();

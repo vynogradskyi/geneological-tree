@@ -1,0 +1,208 @@
+// TC-UNIT-FAMILY (STORY-027): the sign-in session and the API/Storage source of the family mode, without a browser.
+// Synthetic views only; the SDK, the API, Firestore and Storage are stand-ins.
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
+const root=path.join(__dirname,'..'),read=file=>fs.readFileSync(path.join(root,file),'utf8');
+const listeners={};
+const context={window:{addEventListener:(name,callback)=>{listeners[name]=callback;}},structuredClone,URL,AbortController,setTimeout,clearTimeout};
+vm.createContext(context);
+for(const name of ['data-source','family-session','family-source'])vm.runInContext(read('web/'+name+'.js'),context);
+const W=context.window,S=W.GenealogyDataSource,Session=W.GenealogyFamilySession,Family=W.GenealogyFamilySource;
+const views=JSON.parse(read('tests/fixtures/firestore/expected-view.json')).views,P='/v1/family-tree';
+const config={schema:'familyTree/web-config@1',firebase:{apiKey:'k',authDomain:'d.example',projectId:'demo',appId:'a',storageBucket:'demo.firebasestorage.app'},api:{baseUrl:'https://api.example'}};
+const memory=()=>{const items=new Map();return {getItem:key=>items.has(key)?items.get(key):null,setItem:(key,value)=>items.set(key,String(value)),removeItem:key=>items.delete(key),items};};
+const reply=(status,body,headers={})=>({ok:status>=200&&status<300,status,headers:{get:name=>headers[name]??headers[name.toLowerCase()]??null},text:async()=>typeof body==='string'?body:JSON.stringify(body),json:async()=>{if(body===undefined)throw SyntaxError('no json');return typeof body==='string'?JSON.parse(body):body;},blob:async()=>({size:3,body})});
+const same=(a,b)=>assert.equal(JSON.stringify(a),JSON.stringify(b));  // objects of the vm context are not reference-equal to ours
+const rejects=async(promise,type,Class=S.SourceError)=>{try{await promise;}catch(error){assert(error instanceof Class,String(error));assert.equal(error.type,type,error.message);return error;}assert.fail('No error, expected '+type);};
+
+// A stand-in of the SDK wrapper: the account of the stored session, the sign-in outcome, the order of calls.
+function fakeSdk(account=null){
+ const calls=[],changes=[];let current=account,outcome={uid:'u1',email:'a@example.test',name:'A'};
+ const client={
+  onChange(callback){changes.push(callback);setTimeout(()=>callback(current),0);},
+  async signIn(){calls.push('signIn');if(outcome instanceof Error)throw outcome;current=outcome;changes.forEach(callback=>callback(current));return current;},
+  async signOut(){calls.push('signOut');current=null;changes.forEach(callback=>callback(null));},
+  async token(force){calls.push(force?'token!':'token');return current?'t-'+current.uid+(force?'-fresh':''):null;}
+ };
+ return {calls,changes,client,outcome:value=>{outcome=value;},current:()=>current,sdk:{connect:cfg=>{calls.push('connect:'+cfg.projectId);return client;}}};
+}
+function sessionOf(fake,{flag=false,fetchStatus=200,body=config}={}){
+ const storage=memory(),log=[];
+ if(flag)storage.setItem(Session.FLAG,'1');
+ const session=Session.create({storage,sdk:()=>fake&&fake.sdk,configUrl:'cfg.json',sdkUrl:'sdk.js',
+  fetchImpl:async url=>{log.push(url);return reply(fetchStatus,body);},
+  loadScript:async url=>{log.push(url);W.__loaded=true;}});
+ return {session,storage,log};
+}
+
+(async()=>{
+ // ---- the session -------------------------------------------------------------------------------------
+ {  // creating a session and asking the flag do not load anything
+  const {session,log}=sessionOf(fakeSdk());
+  assert.equal(session.flagged(),false);assert.deepEqual(log,[]);
+ }
+ {  // sign-in: the configuration, the SDK, the popup; the flag only after the server confirms the right
+  const fake=fakeSdk(),{session,storage,log}=sessionOf(fake);
+  const account=await session.signIn();
+  assert.equal(account.uid,'u1');assert.deepEqual(log,['cfg.json']);  // the SDK stub is already there: no script
+  assert.equal(storage.getItem(Session.FLAG),null);
+  session.markSignedIn();assert.equal(storage.getItem(Session.FLAG),'1');assert.equal(session.flagged(),true);
+  assert.equal(await session.token(),'t-u1');assert.equal(await session.token(true),'t-u1-fresh');
+  await session.signOut();
+  assert.equal(storage.getItem(Session.FLAG),null);assert.equal(session.user,null);assert.equal(fake.calls.filter(call=>call==='signOut').length,1);
+ }
+ {  // the SDK script is loaded only when the stub is absent
+  delete W.GenealogyFirebase;const fake=fakeSdk(),holder={};
+  const storage=memory(),log=[];
+  const session=Session.create({storage,sdk:()=>holder.sdk,configUrl:'cfg.json',sdkUrl:'sdk.js',fetchImpl:async url=>{log.push(url);return reply(200,config);},loadScript:async url=>{log.push(url);holder.sdk=fake.sdk;}});
+  await session.signIn();assert.deepEqual(log,['cfg.json','sdk.js']);
+ }
+ {  // restore: a stored session, or none (the flag is removed)
+  const fake=fakeSdk({uid:'u9',email:'z@example.test',name:'Z'}),{session}=sessionOf(fake,{flag:true});
+  assert.equal(session.flagged(),true);assert.equal((await session.restore()).uid,'u9');
+  const none=sessionOf(fakeSdk(null),{flag:true});
+  assert.equal(await none.session.restore(),null);assert.equal(none.storage.getItem(Session.FLAG),null);
+ }
+ {  // sign-in errors are typed
+  for(const [code,type] of [['auth/popup-closed-by-user','cancelled'],['auth/cancelled-popup-request','cancelled'],['auth/popup-blocked','blocked'],['auth/network-request-failed','network'],['auth/internal-error','failed']]){
+   const fake=fakeSdk();fake.outcome(Object.assign(new Error('x'),{code}));
+   await rejects(sessionOf(fake).session.signIn(),type,Session.SessionError);
+  }
+ }
+ {  // a missing or broken configuration is a 'config' error and is asked again next time
+  await rejects(sessionOf(fakeSdk(),{fetchStatus:404}).session.signIn(),'config',Session.SessionError);
+  await rejects(sessionOf(fakeSdk(),{body:{firebase:{}}}).session.signIn(),'config',Session.SessionError);
+ }
+ {  // sign-out in another place and another account are announced only after the right was confirmed
+  const fake=fakeSdk(),{session,storage}=sessionOf(fake),events=[];
+  session.on(event=>events.push(event));
+  await session.signIn();
+  fake.changes.forEach(callback=>callback(null));assert.deepEqual(events,[]);  // not confirmed yet: the page is still the guest's
+  session.markSignedIn();
+  fake.changes.forEach(callback=>callback(null));assert.deepEqual(events,['signedout']);
+  session.markSignedIn();
+  fake.changes.forEach(callback=>callback({uid:'u1'}));fake.changes.forEach(callback=>callback({uid:'u2'}));assert.deepEqual(events,['signedout','changed']);
+  session.markSignedIn();storage.removeItem(Session.FLAG);listeners.storage({key:Session.FLAG,newValue:null});assert.deepEqual(events,['signedout','changed','signedout']);
+  storage.removeItem(Session.FLAG);listeners.storage({key:Session.FLAG,newValue:null});assert.equal(events.length,3);  // once
+ }
+ {  // an own sign-out is not an event
+  const fake=fakeSdk(),{session}=sessionOf(fake),events=[];
+  session.on(event=>events.push(event));await session.signIn();session.markSignedIn();await session.signOut();assert.deepEqual(events,[]);
+ }
+
+ // ---- the source of the family mode ------------------------------------------------------------------------
+ const tree=views[`${P}/tree`],people=lang=>views[`${P}/people?lang=${lang}`],details=(id,lang)=>views[`${P}/people/${id}/details?lang=${lang}`];
+ const session={tokens:[],async token(force){this.tokens.push(!!force);return this.current?(force?'fresh':'tok'):null;},current:true};
+ function transportOf(handler,extra={}){
+  const log=[];
+  const fetchImpl=async(url,init)=>{log.push({url,init});return handler(url,init,log);};
+  return {log,transport:Family.transport({session,config,base:{presentation:{x:1},credits:[]},fetchImpl,...extra})};
+ }
+ const apiHandler=(overrides={})=>(url,init)=>{
+  if(Object.hasOwn(overrides,url)){const answer=overrides[url];if(answer instanceof Error)throw answer;return typeof answer==='function'?answer(url,init):answer;}
+  let m;
+  if(url===`https://api.example${P}/tree`)return reply(200,tree,{ETag:'W/"t1"'});
+  if(m=url.match(/\/people\?lang=(\w+)$/))return reply(200,people(m[1]),{ETag:'W/"p-'+m[1]+'"'});
+  if(m=url.match(/\/people\/(\w+)\/details\?lang=(\w+)$/))return details(m[1],m[2])?reply(200,details(m[1],m[2]),{ETag:'W/"d"'}):reply(404,{});
+  return reply(404,{});
+ };
+ {  // headers: Bearer token, no cache, no credentials; the views are the views
+  const {transport,log}=transportOf(apiHandler());
+  same(await transport.tree(),tree);same(await transport.people('ru'),people('ru'));
+  const first=log[0];
+  assert.equal(first.url,`https://api.example${P}/tree`);assert.equal(first.init.headers.Authorization,'Bearer tok');
+  assert.equal(first.init.cache,'no-store');assert.equal(first.init.credentials,'omit');assert.equal(first.init.headers['If-None-Match'],undefined);
+  const id=Object.keys(people('pl').people)[0];
+  same(await transport.details(id,'pl'),details(id,'pl'));assert.match(log.at(-1).url,/\/people\/person_\d+\/details\?lang=pl$/);
+ }
+ {  // ETag is kept in memory and sent back; 304 returns the kept answer; another account's transport has none
+  const {transport,log}=transportOf((url,init)=>init.headers['If-None-Match']?reply(304,'',{ETag:'W/"t1"'}):apiHandler()(url,init));
+  const one=await transport.tree(),two=await transport.tree();
+  same(two,one);assert.equal(log[1].init.headers['If-None-Match'],'W/"t1"');assert.equal(transport.stats.notModified,1);
+  const other=transportOf(apiHandler());await other.transport.tree();assert.equal(other.log[0].init.headers['If-None-Match'],undefined);
+ }
+ {  // 401: one more try with a fresh token, then 'auth'; 403 is 'forbidden'; the rest as in the adapter
+  session.tokens.length=0;
+  const answers=[reply(401,{}),reply(200,tree,{ETag:'W/"t1"'})];
+  const {transport,log}=transportOf(()=>answers.shift());
+  same(await transport.tree(),tree);assert.deepEqual(session.tokens,[false,true]);assert.equal(log[1].init.headers.Authorization,'Bearer fresh');
+  session.tokens.length=0;
+  const always=transportOf(()=>reply(401,{}));await rejects(always.transport.tree(),'auth');assert.equal(always.log.length,2);  // not a loop
+  for(const [status,type] of [[403,'forbidden'],[404,'notfound'],[429,'rate'],[500,'server'],[503,'server']])await rejects(transportOf(()=>reply(status,{})).transport.tree(),type);
+  await rejects(transportOf(()=>{throw new TypeError('Failed to fetch');}).transport.tree(),'network');
+  await rejects(transportOf(()=>reply(200,'not json')).transport.tree(),'corrupt');
+  await rejects(transportOf(()=>reply(200,{...tree,kind:'people'})).transport.tree(),'corrupt');  // not the view that was asked for
+  await rejects(transportOf(()=>reply(200,{...tree,schema:'other@1'})).transport.tree(),'corrupt');
+  session.current=false;await rejects(transportOf(apiHandler()).transport.tree(),'auth');session.current=true;  // no account: nothing is sent
+  const hung=transportOf((url,init)=>new Promise((resolve,reject)=>init.signal.addEventListener('abort',()=>reject(new Error('aborted')))),{timeout:20});
+  await rejects(hung.transport.tree(),'network');
+ }
+ // the portraits: Firestore documents, Storage objects
+ const hash=char=>char.repeat(64),obj=(char,file)=>`apps/familyTree/photos/${hash(char)}/${file}`;
+ const doc=(id,char,thumbObject=obj(char,'thumb-fit360x480-q87.jpg'))=>({name:`projects/demo/databases/(default)/documents/apps/familyTree/photos/${id}`,
+  fields:{schema:{stringValue:'familyTree/photo@1'},personId:{stringValue:id},original:{mapValue:{fields:{object:{stringValue:obj(char,'original.png')},size:{integerValue:'10'}}}},
+   thumb:{mapValue:{fields:{object:{stringValue:thumbObject},width:{integerValue:'270'},height:{integerValue:'360'}}}}}});
+ {
+  const pages=[{documents:[doc('person_0001','a'),doc('person_0002','b',obj('b','../x.jpg')),{...doc('person_0003','c'),name:'projects/demo/databases/(default)/documents/apps/familyTree/photos/person_0009'}],nextPageToken:'next'},{documents:[doc('person_0004','d')]}];
+  const {transport,log}=transportOf(()=>reply(200,pages.shift()));
+  const portraits=await transport.portraits();
+  assert.deepEqual(Object.keys(portraits),['person_0001','person_0004']);  // a document that is not of this format means initials, not an error
+  same(portraits.person_0001,{thumb:obj('a','thumb-fit360x480-q87.jpg'),original:obj('a','original.png'),width:270,height:360});
+  assert.match(log[0].url,/^https:\/\/firestore\.googleapis\.com\/v1\/projects\/demo\/databases\/\(default\)\/documents\/apps\/familyTree\/photos\?pageSize=300$/);
+  assert.match(log[1].url,/pageToken=next$/);assert.equal(log[0].init.headers.Authorization,'Bearer tok');
+  assert.equal(transport.stats.photoDocuments,4);
+ }
+ {  // an object: Authorization: Firebase, alt=media, a low priority for a thumbnail, no token in the address
+  const {transport,log}=transportOf(()=>reply(200,'x'));
+  const entry={thumb:obj('a','thumb-fit360x480-q87.jpg'),original:obj('a','original.png')};
+  await transport.thumbBlob(entry);await transport.originalBlob(entry);
+  assert.equal(log[0].url,`https://firebasestorage.googleapis.com/v0/b/demo.firebasestorage.app/o/${encodeURIComponent(entry.thumb)}?alt=media`);
+  assert.equal(log[0].init.headers.Authorization,'Firebase tok');assert.equal(log[0].init.priority,'low');assert.equal(log[1].init.priority,undefined);
+  for(const item of log)assert(!/token=/i.test(item.url));
+  await rejects(transportOf(()=>reply(404,{})).transport.thumbBlob(entry),'notfound');
+  await rejects(transportOf(()=>reply(403,{})).transport.thumbBlob(entry),'forbidden');
+ }
+ {  // the adapter: the mode 'family', portraits asked once, an original as an object URL of the session, released with it
+  const created=[],revoked=[];let n=0;
+  const handler=url=>url.startsWith('https://firestore.')?reply(200,{documents:[doc('person_0001','a')]}):url.startsWith('https://firebasestorage.')?reply(200,'image'):apiHandler()(url,{headers:{}});
+  const log=[],fetchImpl=async(url,init)=>{log.push(url);return handler(url,init);};
+  const source=S.create('family',{session,config,base:{presentation:{},credits:[]},fetchImpl,adapter:{decode:async()=>{},createUrl:()=>{created.push(++n);return 'blob:'+n;},revokeUrl:url=>revoked.push(url)}});
+  const [thumb,thumbAgain]=await Promise.all([source.thumb('person_0001'),source.thumb('person_0001')]);
+  assert.equal(thumb,thumbAgain);assert.equal(log.filter(url=>url.startsWith('https://firestore.')).length,1);
+  const original=await source.original('person_0001');assert.equal(original,'blob:2');assert.equal(await source.original('person_0001'),original);
+  await rejects(source.thumb('person_0002'),'notfound');  // no document: no portrait
+  source.reset();assert.deepEqual(revoked.sort(),['blob:1','blob:2']);  // nothing of the account stays
+  assert.equal((await source.meta()).updatedOn,null);assert.equal(source.stats.objects,2);
+ }
+ {  // a failed list is not cached: the next thumbnail asks again; the session does not end by it
+  let calls=0;
+  const source=S.create('family',{session,config,base:{},fetchImpl:async url=>{if(url.startsWith('https://firestore.')){calls++;return calls===1?reply(503,{}):reply(200,{documents:[doc('person_0001','a')]});}return reply(200,'image');},
+   adapter:{decode:async()=>{},createUrl:()=>'blob:x',revokeUrl(){}}});
+  await rejects(source.thumb('person_0001'),'server');assert.equal(await source.thumb('person_0001'),'blob:x');assert.equal(calls,2);
+ }
+ {  // an answer that arrives after the session was closed is stale, whatever it says (no state is changed by a late 401/403/network error)
+  for(const failure of [()=>reply(401,{}),()=>reply(403,{}),()=>{throw new TypeError('Failed to fetch');}]){
+   let release;const gate=new Promise(resolve=>release=resolve);
+   const source=S.create('family',{session,config,base:{},fetchImpl:async url=>{await gate;return url.startsWith('https://firestore.')?reply(200,{documents:[doc('person_0001','a')]}):failure();},adapter:{decode:async()=>{},createUrl:()=>'blob:z',revokeUrl(){}}});
+   const pending=source.thumb('person_0001');source.reset();release();
+   const error=await rejects(pending,'network');assert.equal(error.stale,true);
+  }
+ }
+ {  // a token that cannot be had: network for the SDK's network codes, otherwise auth
+  const failing=code=>({async token(){throw Object.assign(new Error('token'),{code});}});
+  for(const [code,type] of [['auth/network-request-failed','network'],['auth/user-token-expired','auth'],[undefined,'auth']]){
+   const transport=Family.transport({session:failing(code),config,base:{},fetchImpl:async()=>reply(200,tree)});
+   await rejects(transport.tree(),type);
+  }
+ }
+ {  // the time limit covers the reading of the body
+  const hang=(url,init)=>Promise.resolve({ok:true,status:200,headers:{get:()=>null},text:()=>new Promise((resolve,reject)=>init.signal.addEventListener('abort',()=>reject(new Error('aborted'))))});
+  await rejects(Family.transport({session,config,base:{},fetchImpl:hang,timeout:20}).tree(),'network');
+ }
+ {  // the API address must be an https origin without a path
+  for(const baseUrl of ['http://api.example','https://api.example/v1','https://api.example/?x=1','https://user@api.example','api.example',42]){
+   await rejects(sessionOf(fakeSdk(),{body:{...config,api:{baseUrl}}}).session.signIn(),'config',Session.SessionError);
+  }
+  await sessionOf(fakeSdk(),{body:{...config,api:{baseUrl:'https://api.example/'}}}).session.signIn();
+ }
+ console.log('Family mode: session (flag, SDK on demand, restore, sign-in errors, events), API source (Bearer, ETag/304, 401 refresh, typed errors, timeout), portraits (Firestore documents, Storage objects, release) verified.');
+})().catch(error=>{console.error(error);process.exit(1);});
