@@ -300,6 +300,17 @@ class HostedGuestSnapshotTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'signIn'):
             self.build()  # a configuration the guest is never told about
 
+    def test_card_key_order_is_not_the_person_order(self):
+        """The API serialises the cards with sorted keys while personOrder follows the tree: the order of keys carries no meaning."""
+        def shuffle(cards):
+            cards['people'] = dict(reversed(list(cards['people'].items())))
+        for lang in ('pl', 'ru', 'en', 'uk'):
+            self.changed, self.manifest = {}, json.loads((self.site / MANIFEST).read_text())
+            self.alter(f'data/view/people.{lang}.json', shuffle)
+            self.build()
+        self.changed, self.manifest = {}, json.loads((self.site / MANIFEST).read_text())
+        self.build()
+
     def test_inconsistent_snapshot_with_valid_checksums_is_refused(self):
         def person_order(tree):
             tree['personOrder'].reverse()

@@ -175,7 +175,7 @@ def verify_view_snapshot(site, root, payload, photos, files):
     versions = [meta['treeVersion'], meta['documentsVersion']]
     for lang in family_store.LANGUAGES:
         cards = view(f'{static_snapshot.VIEW_DIR}/people.{lang}.json')
-        if cards['language'] != lang or list(cards['people']) != people or cards['treeId'] != tree['treeId']:
+        if cards['language'] != lang or set(cards['people']) != set(people) or len(cards['people']) != len(people) or cards['treeId'] != tree['treeId']:
             raise ValueError('Guest snapshot cards do not match the people')
         versions.append(cards['version'])
         for pid in people:
