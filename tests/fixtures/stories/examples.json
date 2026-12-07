@@ -1,0 +1,1502 @@
+{
+  "schema": "familyTree/story-examples@1",
+  "description": "Synthetic examples of Data/Information/family-tree-story.schema.json (STORY-029): invented names and texts only; person IDs and names of tests/fixtures/firestore/expected-bundle.json. valid: def -> examples that must pass; invalid: examples that must fail, field names the part the error must point to. Copied to platform tests/fixtures/family-stories/.",
+  "valid": {
+    "story": [
+      {
+        "schema": "familyTree/story@1",
+        "id": "synthStory0000000001",
+        "treeId": "main",
+        "title": "Wakacje nad morzem",
+        "language": "pl",
+        "body": [
+          {
+            "type": "text",
+            "text": "Latem "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": null,
+            "savedName": "Zofia Testowa"
+          },
+          {
+            "type": "text",
+            "text": " pojechała z "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0002",
+            "text": "wujkiem Jasiem",
+            "savedName": "Jan Testowy"
+          },
+          {
+            "type": "text",
+            "text": " nad morze.\nBył tam też kuzyn."
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "mention"
+            ],
+            "savedName": "Zofia Testowa"
+          },
+          {
+            "personId": "person_0002",
+            "via": [
+              "mention",
+              "plus"
+            ],
+            "savedName": "Jan Testowy"
+          },
+          {
+            "personId": "person_0003",
+            "via": [
+              "plus"
+            ],
+            "savedName": "Anna Testowa"
+          }
+        ],
+        "personIds": [
+          "person_0001",
+          "person_0002",
+          "person_0003"
+        ],
+        "photos": [],
+        "authorUid": "viewerA",
+        "createdAt": "2026-12-07T10:00:00.000Z",
+        "updatedAt": "2026-12-07T10:00:00.000Z",
+        "updatedBy": "viewerA",
+        "version": 1
+      }
+    ],
+    "storyWrite": [
+      {
+        "id": "synthStory0000000001",
+        "title": "Wakacje nad morzem",
+        "language": "pl",
+        "body": [
+          {
+            "type": "text",
+            "text": "Latem "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": null
+          },
+          {
+            "type": "text",
+            "text": " pojechała z "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0002",
+            "text": "wujkiem Jasiem"
+          },
+          {
+            "type": "text",
+            "text": " nad morze.\nBył tam też kuzyn."
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "mention"
+            ]
+          },
+          {
+            "personId": "person_0002",
+            "via": [
+              "mention",
+              "plus"
+            ]
+          },
+          {
+            "personId": "person_0003",
+            "via": [
+              "plus"
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Wakacje nad morzem",
+        "language": "pl",
+        "body": [
+          {
+            "type": "text",
+            "text": "Latem "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": null
+          },
+          {
+            "type": "text",
+            "text": " pojechała z "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0002",
+            "text": "wujkiem Jasiem"
+          },
+          {
+            "type": "text",
+            "text": " nad morze.\nBył tam też kuzyn."
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "mention"
+            ]
+          },
+          {
+            "personId": "person_0002",
+            "via": [
+              "mention",
+              "plus"
+            ]
+          },
+          {
+            "personId": "person_0003",
+            "via": [
+              "plus"
+            ]
+          }
+        ],
+        "baseVersion": 1
+      }
+    ],
+    "storyView": [
+      {
+        "schema": "familyTree/story@1",
+        "id": "synthStory0000000001",
+        "treeId": "main",
+        "title": "Wakacje nad morzem",
+        "language": "pl",
+        "body": [
+          {
+            "type": "text",
+            "text": "Latem "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": null,
+            "savedName": "Zofia Testowa"
+          },
+          {
+            "type": "text",
+            "text": " pojechała z "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0002",
+            "text": "wujkiem Jasiem",
+            "savedName": "Jan Testowy"
+          },
+          {
+            "type": "text",
+            "text": " nad morze.\nBył tam też kuzyn."
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "mention"
+            ],
+            "savedName": "Zofia Testowa"
+          },
+          {
+            "personId": "person_0002",
+            "via": [
+              "mention",
+              "plus"
+            ],
+            "savedName": "Jan Testowy"
+          },
+          {
+            "personId": "person_0003",
+            "via": [
+              "plus"
+            ],
+            "savedName": "Anna Testowa"
+          }
+        ],
+        "personIds": [
+          "person_0001",
+          "person_0002",
+          "person_0003"
+        ],
+        "photos": [],
+        "createdAt": "2026-12-07T10:00:00.000Z",
+        "updatedAt": "2026-12-07T10:00:00.000Z",
+        "version": 1,
+        "authorPersonId": "person_0004",
+        "canEdit": true
+      }
+    ],
+    "member": [
+      {
+        "personId": "person_0004",
+        "linkedBy": "adminUid",
+        "linkedAt": "2026-12-07T09:00:00.000Z",
+        "source": "admin"
+      }
+    ],
+    "storiesExport": [
+      {
+        "schema": "familyTree/stories-export@1",
+        "generatedAt": "2026-12-07T12:00:00.000Z",
+        "source": {
+          "project": "demo-platform",
+          "emulator": true
+        },
+        "treeId": "main",
+        "summary": {
+          "stories": 0,
+          "comments": 0,
+          "likes": 0
+        },
+        "stories": {},
+        "comments": {},
+        "likes": {}
+      },
+      {
+        "schema": "familyTree/stories-export@1",
+        "generatedAt": "2026-12-07T12:00:00.000Z",
+        "source": {
+          "project": "demo-platform",
+          "emulator": true
+        },
+        "treeId": "main",
+        "summary": {
+          "stories": 1,
+          "comments": 0,
+          "likes": 0
+        },
+        "stories": {
+          "synthStory0000000001": {
+            "schema": "familyTree/story@1",
+            "id": "synthStory0000000001",
+            "treeId": "main",
+            "title": "Wakacje nad morzem",
+            "language": "pl",
+            "body": [
+              {
+                "type": "text",
+                "text": "Latem "
+              },
+              {
+                "type": "mention",
+                "personId": "person_0001",
+                "text": null,
+                "savedName": "Zofia Testowa"
+              },
+              {
+                "type": "text",
+                "text": " pojechała z "
+              },
+              {
+                "type": "mention",
+                "personId": "person_0002",
+                "text": "wujkiem Jasiem",
+                "savedName": "Jan Testowy"
+              },
+              {
+                "type": "text",
+                "text": " nad morze.\nBył tam też kuzyn."
+              }
+            ],
+            "participants": [
+              {
+                "personId": "person_0001",
+                "via": [
+                  "mention"
+                ],
+                "savedName": "Zofia Testowa"
+              },
+              {
+                "personId": "person_0002",
+                "via": [
+                  "mention",
+                  "plus"
+                ],
+                "savedName": "Jan Testowy"
+              },
+              {
+                "personId": "person_0003",
+                "via": [
+                  "plus"
+                ],
+                "savedName": "Anna Testowa"
+              }
+            ],
+            "personIds": [
+              "person_0001",
+              "person_0002",
+              "person_0003"
+            ],
+            "photos": [],
+            "authorUid": "viewerA",
+            "createdAt": "2026-12-07T10:00:00.000Z",
+            "updatedAt": "2026-12-07T10:00:00.000Z",
+            "updatedBy": "viewerA",
+            "version": 1
+          }
+        },
+        "comments": {},
+        "likes": {}
+      }
+    ],
+    "storyTombstone": [
+      {
+        "schema": "familyTree/story-tombstone@1",
+        "id": "synthStory0000000002",
+        "treeId": "main",
+        "authorUid": "viewerA",
+        "deletedAt": "2026-12-07T11:00:00.000Z"
+      }
+    ]
+  },
+  "invalid": [
+    {
+      "name": "story-without-title",
+      "def": "story",
+      "value": {
+        "schema": "familyTree/story@1",
+        "id": "synthStory0000000001",
+        "treeId": "main",
+        "language": "pl",
+        "body": [
+          {
+            "type": "text",
+            "text": "Latem "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": null,
+            "savedName": "Zofia Testowa"
+          },
+          {
+            "type": "text",
+            "text": " pojechała z "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0002",
+            "text": "wujkiem Jasiem",
+            "savedName": "Jan Testowy"
+          },
+          {
+            "type": "text",
+            "text": " nad morze.\nBył tam też kuzyn."
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "mention"
+            ],
+            "savedName": "Zofia Testowa"
+          },
+          {
+            "personId": "person_0002",
+            "via": [
+              "mention",
+              "plus"
+            ],
+            "savedName": "Jan Testowy"
+          },
+          {
+            "personId": "person_0003",
+            "via": [
+              "plus"
+            ],
+            "savedName": "Anna Testowa"
+          }
+        ],
+        "personIds": [
+          "person_0001",
+          "person_0002",
+          "person_0003"
+        ],
+        "photos": [],
+        "authorUid": "viewerA",
+        "createdAt": "2026-12-07T10:00:00.000Z",
+        "updatedAt": "2026-12-07T10:00:00.000Z",
+        "updatedBy": "viewerA",
+        "version": 1
+      },
+      "field": "title"
+    },
+    {
+      "name": "story-mention-without-personId",
+      "def": "story",
+      "value": {
+        "schema": "familyTree/story@1",
+        "id": "synthStory0000000001",
+        "treeId": "main",
+        "title": "Wakacje nad morzem",
+        "language": "pl",
+        "body": [
+          {
+            "type": "text",
+            "text": "Latem "
+          },
+          {
+            "type": "mention",
+            "text": null,
+            "savedName": "Zofia Testowa"
+          },
+          {
+            "type": "text",
+            "text": " pojechała z "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0002",
+            "text": "wujkiem Jasiem",
+            "savedName": "Jan Testowy"
+          },
+          {
+            "type": "text",
+            "text": " nad morze.\nBył tam też kuzyn."
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "mention"
+            ],
+            "savedName": "Zofia Testowa"
+          },
+          {
+            "personId": "person_0002",
+            "via": [
+              "mention",
+              "plus"
+            ],
+            "savedName": "Jan Testowy"
+          },
+          {
+            "personId": "person_0003",
+            "via": [
+              "plus"
+            ],
+            "savedName": "Anna Testowa"
+          }
+        ],
+        "personIds": [
+          "person_0001",
+          "person_0002",
+          "person_0003"
+        ],
+        "photos": [],
+        "authorUid": "viewerA",
+        "createdAt": "2026-12-07T10:00:00.000Z",
+        "updatedAt": "2026-12-07T10:00:00.000Z",
+        "updatedBy": "viewerA",
+        "version": 1
+      },
+      "field": "body[1].personId"
+    },
+    {
+      "name": "story-participant-unknown-via",
+      "def": "story",
+      "value": {
+        "schema": "familyTree/story@1",
+        "id": "synthStory0000000001",
+        "treeId": "main",
+        "title": "Wakacje nad morzem",
+        "language": "pl",
+        "body": [
+          {
+            "type": "text",
+            "text": "Latem "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": null,
+            "savedName": "Zofia Testowa"
+          },
+          {
+            "type": "text",
+            "text": " pojechała z "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0002",
+            "text": "wujkiem Jasiem",
+            "savedName": "Jan Testowy"
+          },
+          {
+            "type": "text",
+            "text": " nad morze.\nBył tam też kuzyn."
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "tag"
+            ],
+            "savedName": "Zofia Testowa"
+          },
+          {
+            "personId": "person_0002",
+            "via": [
+              "mention",
+              "plus"
+            ],
+            "savedName": "Jan Testowy"
+          },
+          {
+            "personId": "person_0003",
+            "via": [
+              "plus"
+            ],
+            "savedName": "Anna Testowa"
+          }
+        ],
+        "personIds": [
+          "person_0001",
+          "person_0002",
+          "person_0003"
+        ],
+        "photos": [],
+        "authorUid": "viewerA",
+        "createdAt": "2026-12-07T10:00:00.000Z",
+        "updatedAt": "2026-12-07T10:00:00.000Z",
+        "updatedBy": "viewerA",
+        "version": 1
+      },
+      "field": "participants[0].via"
+    },
+    {
+      "name": "story-bad-date",
+      "def": "story",
+      "value": {
+        "schema": "familyTree/story@1",
+        "id": "synthStory0000000001",
+        "treeId": "main",
+        "title": "Wakacje nad morzem",
+        "language": "pl",
+        "body": [
+          {
+            "type": "text",
+            "text": "Latem "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": null,
+            "savedName": "Zofia Testowa"
+          },
+          {
+            "type": "text",
+            "text": " pojechała z "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0002",
+            "text": "wujkiem Jasiem",
+            "savedName": "Jan Testowy"
+          },
+          {
+            "type": "text",
+            "text": " nad morze.\nBył tam też kuzyn."
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "mention"
+            ],
+            "savedName": "Zofia Testowa"
+          },
+          {
+            "personId": "person_0002",
+            "via": [
+              "mention",
+              "plus"
+            ],
+            "savedName": "Jan Testowy"
+          },
+          {
+            "personId": "person_0003",
+            "via": [
+              "plus"
+            ],
+            "savedName": "Anna Testowa"
+          }
+        ],
+        "personIds": [
+          "person_0001",
+          "person_0002",
+          "person_0003"
+        ],
+        "photos": [],
+        "authorUid": "viewerA",
+        "createdAt": "2026-12-07 10:00",
+        "updatedAt": "2026-12-07T10:00:00.000Z",
+        "updatedBy": "viewerA",
+        "version": 1
+      },
+      "field": "createdAt"
+    },
+    {
+      "name": "story-extra-field",
+      "def": "story",
+      "value": {
+        "schema": "familyTree/story@1",
+        "id": "synthStory0000000001",
+        "treeId": "main",
+        "title": "Wakacje nad morzem",
+        "language": "pl",
+        "body": [
+          {
+            "type": "text",
+            "text": "Latem "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": null,
+            "savedName": "Zofia Testowa"
+          },
+          {
+            "type": "text",
+            "text": " pojechała z "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0002",
+            "text": "wujkiem Jasiem",
+            "savedName": "Jan Testowy"
+          },
+          {
+            "type": "text",
+            "text": " nad morze.\nBył tam też kuzyn."
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "mention"
+            ],
+            "savedName": "Zofia Testowa"
+          },
+          {
+            "personId": "person_0002",
+            "via": [
+              "mention",
+              "plus"
+            ],
+            "savedName": "Jan Testowy"
+          },
+          {
+            "personId": "person_0003",
+            "via": [
+              "plus"
+            ],
+            "savedName": "Anna Testowa"
+          }
+        ],
+        "personIds": [
+          "person_0001",
+          "person_0002",
+          "person_0003"
+        ],
+        "photos": [],
+        "authorUid": "viewerA",
+        "createdAt": "2026-12-07T10:00:00.000Z",
+        "updatedAt": "2026-12-07T10:00:00.000Z",
+        "updatedBy": "viewerA",
+        "version": 1,
+        "html": "<b>x</b>"
+      },
+      "field": "html"
+    },
+    {
+      "name": "story-title-too-long",
+      "def": "story",
+      "value": {
+        "schema": "familyTree/story@1",
+        "id": "synthStory0000000001",
+        "treeId": "main",
+        "title": "żżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżż",
+        "language": "pl",
+        "body": [
+          {
+            "type": "text",
+            "text": "Latem "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": null,
+            "savedName": "Zofia Testowa"
+          },
+          {
+            "type": "text",
+            "text": " pojechała z "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0002",
+            "text": "wujkiem Jasiem",
+            "savedName": "Jan Testowy"
+          },
+          {
+            "type": "text",
+            "text": " nad morze.\nBył tam też kuzyn."
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "mention"
+            ],
+            "savedName": "Zofia Testowa"
+          },
+          {
+            "personId": "person_0002",
+            "via": [
+              "mention",
+              "plus"
+            ],
+            "savedName": "Jan Testowy"
+          },
+          {
+            "personId": "person_0003",
+            "via": [
+              "plus"
+            ],
+            "savedName": "Anna Testowa"
+          }
+        ],
+        "personIds": [
+          "person_0001",
+          "person_0002",
+          "person_0003"
+        ],
+        "photos": [],
+        "authorUid": "viewerA",
+        "createdAt": "2026-12-07T10:00:00.000Z",
+        "updatedAt": "2026-12-07T10:00:00.000Z",
+        "updatedBy": "viewerA",
+        "version": 1
+      },
+      "field": "title"
+    },
+    {
+      "name": "story-mention-text-too-long",
+      "def": "story",
+      "value": {
+        "schema": "familyTree/story@1",
+        "id": "synthStory0000000001",
+        "treeId": "main",
+        "title": "Wakacje nad morzem",
+        "language": "pl",
+        "body": [
+          {
+            "type": "text",
+            "text": "Latem "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": null,
+            "savedName": "Zofia Testowa"
+          },
+          {
+            "type": "text",
+            "text": " pojechała z "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0002",
+            "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "savedName": "Jan Testowy"
+          },
+          {
+            "type": "text",
+            "text": " nad morze.\nBył tam też kuzyn."
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "mention"
+            ],
+            "savedName": "Zofia Testowa"
+          },
+          {
+            "personId": "person_0002",
+            "via": [
+              "mention",
+              "plus"
+            ],
+            "savedName": "Jan Testowy"
+          },
+          {
+            "personId": "person_0003",
+            "via": [
+              "plus"
+            ],
+            "savedName": "Anna Testowa"
+          }
+        ],
+        "personIds": [
+          "person_0001",
+          "person_0002",
+          "person_0003"
+        ],
+        "photos": [],
+        "authorUid": "viewerA",
+        "createdAt": "2026-12-07T10:00:00.000Z",
+        "updatedAt": "2026-12-07T10:00:00.000Z",
+        "updatedBy": "viewerA",
+        "version": 1
+      },
+      "field": "body[3].text"
+    },
+    {
+      "name": "story-no-participants",
+      "def": "story",
+      "value": {
+        "schema": "familyTree/story@1",
+        "id": "synthStory0000000001",
+        "treeId": "main",
+        "title": "Wakacje nad morzem",
+        "language": "pl",
+        "body": [
+          {
+            "type": "text",
+            "text": "Latem "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": null,
+            "savedName": "Zofia Testowa"
+          },
+          {
+            "type": "text",
+            "text": " pojechała z "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0002",
+            "text": "wujkiem Jasiem",
+            "savedName": "Jan Testowy"
+          },
+          {
+            "type": "text",
+            "text": " nad morze.\nBył tam też kuzyn."
+          }
+        ],
+        "participants": [],
+        "personIds": [
+          "person_0001",
+          "person_0002",
+          "person_0003"
+        ],
+        "photos": [],
+        "authorUid": "viewerA",
+        "createdAt": "2026-12-07T10:00:00.000Z",
+        "updatedAt": "2026-12-07T10:00:00.000Z",
+        "updatedBy": "viewerA",
+        "version": 1
+      },
+      "field": "participants"
+    },
+    {
+      "name": "story-four-photos",
+      "def": "story",
+      "value": {
+        "schema": "familyTree/story@1",
+        "id": "synthStory0000000001",
+        "treeId": "main",
+        "title": "Wakacje nad morzem",
+        "language": "pl",
+        "body": [
+          {
+            "type": "text",
+            "text": "Latem "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": null,
+            "savedName": "Zofia Testowa"
+          },
+          {
+            "type": "text",
+            "text": " pojechała z "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0002",
+            "text": "wujkiem Jasiem",
+            "savedName": "Jan Testowy"
+          },
+          {
+            "type": "text",
+            "text": " nad morze.\nBył tam też kuzyn."
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "mention"
+            ],
+            "savedName": "Zofia Testowa"
+          },
+          {
+            "personId": "person_0002",
+            "via": [
+              "mention",
+              "plus"
+            ],
+            "savedName": "Jan Testowy"
+          },
+          {
+            "personId": "person_0003",
+            "via": [
+              "plus"
+            ],
+            "savedName": "Anna Testowa"
+          }
+        ],
+        "personIds": [
+          "person_0001",
+          "person_0002",
+          "person_0003"
+        ],
+        "photos": [
+          {},
+          {},
+          {},
+          {}
+        ],
+        "authorUid": "viewerA",
+        "createdAt": "2026-12-07T10:00:00.000Z",
+        "updatedAt": "2026-12-07T10:00:00.000Z",
+        "updatedBy": "viewerA",
+        "version": 1
+      },
+      "field": "photos"
+    },
+    {
+      "name": "story-version-zero",
+      "def": "story",
+      "value": {
+        "schema": "familyTree/story@1",
+        "id": "synthStory0000000001",
+        "treeId": "main",
+        "title": "Wakacje nad morzem",
+        "language": "pl",
+        "body": [
+          {
+            "type": "text",
+            "text": "Latem "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": null,
+            "savedName": "Zofia Testowa"
+          },
+          {
+            "type": "text",
+            "text": " pojechała z "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0002",
+            "text": "wujkiem Jasiem",
+            "savedName": "Jan Testowy"
+          },
+          {
+            "type": "text",
+            "text": " nad morze.\nBył tam też kuzyn."
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "mention"
+            ],
+            "savedName": "Zofia Testowa"
+          },
+          {
+            "personId": "person_0002",
+            "via": [
+              "mention",
+              "plus"
+            ],
+            "savedName": "Jan Testowy"
+          },
+          {
+            "personId": "person_0003",
+            "via": [
+              "plus"
+            ],
+            "savedName": "Anna Testowa"
+          }
+        ],
+        "personIds": [
+          "person_0001",
+          "person_0002",
+          "person_0003"
+        ],
+        "photos": [],
+        "authorUid": "viewerA",
+        "createdAt": "2026-12-07T10:00:00.000Z",
+        "updatedAt": "2026-12-07T10:00:00.000Z",
+        "updatedBy": "viewerA",
+        "version": 0
+      },
+      "field": "version"
+    },
+    {
+      "name": "write-without-title",
+      "def": "storyWrite",
+      "value": {
+        "id": "synthStory0000000001",
+        "language": "pl",
+        "body": [
+          {
+            "type": "text",
+            "text": "Latem "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": null
+          },
+          {
+            "type": "text",
+            "text": " pojechała z "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0002",
+            "text": "wujkiem Jasiem"
+          },
+          {
+            "type": "text",
+            "text": " nad morze.\nBył tam też kuzyn."
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "mention"
+            ]
+          },
+          {
+            "personId": "person_0002",
+            "via": [
+              "mention",
+              "plus"
+            ]
+          },
+          {
+            "personId": "person_0003",
+            "via": [
+              "plus"
+            ]
+          }
+        ]
+      },
+      "field": "title"
+    },
+    {
+      "name": "write-mention-without-personId",
+      "def": "storyWrite",
+      "value": {
+        "id": "synthStory0000000001",
+        "title": "Wakacje nad morzem",
+        "language": "pl",
+        "body": [
+          {
+            "type": "text",
+            "text": "Latem "
+          },
+          {
+            "type": "mention",
+            "text": null
+          },
+          {
+            "type": "text",
+            "text": " pojechała z "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0002",
+            "text": "wujkiem Jasiem"
+          },
+          {
+            "type": "text",
+            "text": " nad morze.\nBył tam też kuzyn."
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "mention"
+            ]
+          },
+          {
+            "personId": "person_0002",
+            "via": [
+              "mention",
+              "plus"
+            ]
+          },
+          {
+            "personId": "person_0003",
+            "via": [
+              "plus"
+            ]
+          }
+        ]
+      },
+      "field": "body[1].personId"
+    },
+    {
+      "name": "write-bad-language",
+      "def": "storyWrite",
+      "value": {
+        "id": "synthStory0000000001",
+        "title": "Wakacje nad morzem",
+        "language": "de",
+        "body": [
+          {
+            "type": "text",
+            "text": "Latem "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": null
+          },
+          {
+            "type": "text",
+            "text": " pojechała z "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0002",
+            "text": "wujkiem Jasiem"
+          },
+          {
+            "type": "text",
+            "text": " nad morze.\nBył tam też kuzyn."
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "mention"
+            ]
+          },
+          {
+            "personId": "person_0002",
+            "via": [
+              "mention",
+              "plus"
+            ]
+          },
+          {
+            "personId": "person_0003",
+            "via": [
+              "plus"
+            ]
+          }
+        ]
+      },
+      "field": "language"
+    },
+    {
+      "name": "write-bad-story-id",
+      "def": "storyWrite",
+      "value": {
+        "id": "short",
+        "title": "Wakacje nad morzem",
+        "language": "pl",
+        "body": [
+          {
+            "type": "text",
+            "text": "Latem "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": null
+          },
+          {
+            "type": "text",
+            "text": " pojechała z "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0002",
+            "text": "wujkiem Jasiem"
+          },
+          {
+            "type": "text",
+            "text": " nad morze.\nBył tam też kuzyn."
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "mention"
+            ]
+          },
+          {
+            "personId": "person_0002",
+            "via": [
+              "mention",
+              "plus"
+            ]
+          },
+          {
+            "personId": "person_0003",
+            "via": [
+              "plus"
+            ]
+          }
+        ]
+      },
+      "field": "id"
+    },
+    {
+      "name": "write-empty-text-segment",
+      "def": "storyWrite",
+      "value": {
+        "id": "synthStory0000000001",
+        "title": "Wakacje nad morzem",
+        "language": "pl",
+        "body": [
+          {
+            "type": "text",
+            "text": ""
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": null
+          },
+          {
+            "type": "text",
+            "text": " pojechała z "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0002",
+            "text": "wujkiem Jasiem"
+          },
+          {
+            "type": "text",
+            "text": " nad morze.\nBył tam też kuzyn."
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "mention"
+            ]
+          },
+          {
+            "personId": "person_0002",
+            "via": [
+              "mention",
+              "plus"
+            ]
+          },
+          {
+            "personId": "person_0003",
+            "via": [
+              "plus"
+            ]
+          }
+        ]
+      },
+      "field": "body[0].text"
+    },
+    {
+      "name": "member-bad-source",
+      "def": "member",
+      "value": {
+        "personId": "person_0004",
+        "linkedBy": "adminUid",
+        "linkedAt": "2026-12-07T09:00:00.000Z",
+        "source": "guess"
+      },
+      "field": "source"
+    },
+    {
+      "name": "export-without-likes",
+      "def": "storiesExport",
+      "value": {
+        "schema": "familyTree/stories-export@1",
+        "generatedAt": "2026-12-07T12:00:00.000Z",
+        "source": {
+          "project": "demo-platform",
+          "emulator": true
+        },
+        "treeId": "main",
+        "summary": {
+          "stories": 0,
+          "comments": 0,
+          "likes": 0
+        },
+        "stories": {},
+        "comments": {}
+      },
+      "field": "likes"
+    },
+    {
+      "name": "export-bad-story",
+      "def": "storiesExport",
+      "value": {
+        "schema": "familyTree/stories-export@1",
+        "generatedAt": "2026-12-07T12:00:00.000Z",
+        "source": {
+          "project": "demo-platform",
+          "emulator": true
+        },
+        "treeId": "main",
+        "summary": {
+          "stories": 1,
+          "comments": 0,
+          "likes": 0
+        },
+        "stories": {
+          "synthStory0000000001": {
+            "schema": "familyTree/story@1",
+            "id": "synthStory0000000001",
+            "treeId": "main",
+            "title": "Wakacje nad morzem",
+            "language": "pl",
+            "body": [
+              {
+                "type": "text",
+                "text": "Latem "
+              },
+              {
+                "type": "mention",
+                "personId": "person_0001",
+                "text": null,
+                "savedName": "Zofia Testowa"
+              },
+              {
+                "type": "text",
+                "text": " pojechała z "
+              },
+              {
+                "type": "mention",
+                "personId": "person_0002",
+                "text": "wujkiem Jasiem",
+                "savedName": "Jan Testowy"
+              },
+              {
+                "type": "text",
+                "text": " nad morze.\nBył tam też kuzyn."
+              }
+            ],
+            "participants": [
+              {
+                "personId": "person_0001",
+                "via": [
+                  "mention"
+                ],
+                "savedName": "Zofia Testowa"
+              },
+              {
+                "personId": "person_0002",
+                "via": [
+                  "mention",
+                  "plus"
+                ],
+                "savedName": "Jan Testowy"
+              },
+              {
+                "personId": "person_0003",
+                "via": [
+                  "plus"
+                ],
+                "savedName": "Anna Testowa"
+              }
+            ],
+            "personIds": [
+              "person_0001",
+              "person_0002",
+              "person_0003"
+            ],
+            "photos": [],
+            "createdAt": "2026-12-07T10:00:00.000Z",
+            "updatedAt": "2026-12-07T10:00:00.000Z",
+            "updatedBy": "viewerA",
+            "version": 1
+          }
+        },
+        "comments": {},
+        "likes": {}
+      },
+      "field": "authorUid"
+    },
+    {
+      "name": "tombstone-with-content",
+      "def": "storyTombstone",
+      "value": {
+        "schema": "familyTree/story-tombstone@1",
+        "id": "synthStory0000000002",
+        "treeId": "main",
+        "authorUid": "viewerA",
+        "deletedAt": "2026-12-07T11:00:00.000Z",
+        "title": "Left over"
+      },
+      "field": "title"
+    },
+    {
+      "name": "tombstone-without-author",
+      "def": "storyTombstone",
+      "value": {
+        "schema": "familyTree/story-tombstone@1",
+        "id": "synthStory0000000002",
+        "treeId": "main",
+        "deletedAt": "2026-12-07T11:00:00.000Z"
+      },
+      "field": "authorUid"
+    }
+  ]
+}

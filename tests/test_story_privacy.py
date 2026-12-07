@@ -1,0 +1,111 @@
+"""Family stories never reach the public snapshot, the file:// package, the PDF input or Git (STORY-029, criterion 11,
+TC-STORY-029-09 step 2). Synthetic data only; needs Pillow like the other snapshot tests.
+
+Stories live only in Firestore platform (apps/familyTree/stories) and in private exports outside Git
+(familyTree/stories-export@1). The guest snapshot is built from the tree export, which has no story documents; a story
+export left in the private Data/ folder must not leak into the snapshot either. The guest request check (no request to
+Firebase/API/Storage before "Sign in") is TC-STORY-027-01 in tests/test_e2e.py.
+"""
+import json
+import re
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'scripts'))
+FIXTURES = ROOT / 'tests/fixtures/stories'
+EXAMPLES = json.loads((FIXTURES / 'examples.json').read_text(encoding='utf-8'))
+STORY = EXAMPLES['valid']['story'][0]
+STORY_NAME = re.compile(r'(?<![a-z])stor(y|ies)(?![a-z])', re.IGNORECASE)  # story/stories, not history
+# Markers of the story contract: paths, schema names and distinctive synthetic contents.
+MARKERS = ['apps/familyTree/stories', 'storyAudit', 'familyTree/story@1', 'familyTree/stories-export@1', 'familyTree/story-tombstone@1',
+           'family-tree-story', STORY['id'], STORY['title'], 'wujkiem Jasiem', 'savedName', 'authorUid']
+
+
+class StoryPrivacyTest(unittest.TestCase):
+    def setUp(self):
+        import shutil
+        from PIL import Image
+        import family_store
+        self.temp = tempfile.TemporaryDirectory(dir=ROOT / 'tmp')
+        self.root = Path(self.temp.name)
+        shutil.copytree(ROOT / 'tests/fixtures/e2e/Data', self.root / 'Data')
+        shutil.copyfile(family_store.schema_path(ROOT), family_store.schema_path(self.root))
+        review = json.loads(family_store.review_path(self.root).read_text())
+        review['isExample'] = False
+        family_store.review_path(self.root).write_text(family_store.dumps(review))
+        (self.root / 'Data/Photos').mkdir()
+        Image.new('RGB', (30, 40), (120, 90, 60)).save(self.root / 'Data/Photos/person_0001.png')
+        # A private story export lying in the owner's Data/ (the recommended backup place) must not leak.
+        backups = self.root / 'Data/Backups/stories'
+        backups.mkdir(parents=True)
+        export = EXAMPLES['valid']['storiesExport'][1]
+        (backups / 'stories-20261207.json').write_text(json.dumps(export, ensure_ascii=False))
+        shutil.copyfile(ROOT / 'index.html', self.root / 'index.html')
+        from readonly_assets import ASSETS
+        for asset in ASSETS:
+            path = self.root / asset
+            path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / asset, path)
+        import export_firestore_bundle
+        bundle, _ = export_firestore_bundle.build_bundle(self.root, generated_at='2026-12-07T00:00:00+00:00')
+        bundle['source'] = {'kind': 'firestore', 'project': 'demo-platform', 'emulator': True}
+        self.bundle_data = bundle
+        self.bundle = self.root / 'export.json'
+        self.bundle.write_text(json.dumps(bundle, ensure_ascii=False, sort_keys=True))
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def assert_clean(self, name, text):
+        for marker in MARKERS:
+            self.assertNotIn(marker, text, f'{marker!r} found in {name}')
+
+    def test_snapshot_manifest_and_file_package_have_no_stories(self):
+        from build_readonly import build_snapshot
+        from readonly_assets import DATA_FILE, MANIFEST
+        site, archive, payload, _ = build_snapshot(self.root, self.bundle, allow_emulator=True)
+        data_files = [path for path in site.rglob('*') if path.is_file() and (
+            path.relative_to(site).as_posix().startswith('data/') or path.relative_to(site).as_posix() in (DATA_FILE, MANIFEST))]
+        self.assertTrue((site / MANIFEST).exists() and (site / DATA_FILE).exists())
+        self.assertGreater(len(data_files), 5)
+        for path in data_files:
+            self.assert_clean(path.relative_to(site).as_posix(), path.read_text(encoding='utf-8'))
+        manifest = json.loads((site / MANIFEST).read_text())
+        self.assertFalse([name for name in manifest['files'] if STORY_NAME.search(name)])
+        with zipfile.ZipFile(archive) as package:  # the file:// package
+            for name in package.namelist():
+                self.assertIsNone(STORY_NAME.search(name), name)
+                if name.startswith('data/') or name in (DATA_FILE, MANIFEST):
+                    self.assert_clean('zip:' + name, package.read(name).decode('utf-8'))
+        # PDF input: the payload the print layout is built from (records, translations, presentation).
+        self.assert_clean('payload', json.dumps(payload, ensure_ascii=False))
+
+    def test_tree_bundle_rejects_story_documents(self):
+        """A story document smuggled into the tree export is refused before it can reach Data/ or the snapshot."""
+        from import_firestore_bundle import read_bundle
+        bundle = json.loads(json.dumps(self.bundle_data))
+        bundle['documents'][f'apps/familyTree/stories/{STORY["id"]}'] = STORY
+        smuggled = self.root / 'smuggled.json'
+        smuggled.write_text(json.dumps(bundle, ensure_ascii=False))
+        with self.assertRaises(SystemExit):
+            read_bundle(smuggled, allow_emulator=True, schema_root=ROOT)
+
+    def test_git_tracks_only_the_schema_and_synthetic_fixtures(self):
+        tracked = subprocess.run(['git', 'ls-files', '--cached', '--others', '--exclude-standard'], cwd=ROOT, capture_output=True, text=True, check=True).stdout.splitlines()
+        story_files = {name for name in tracked if STORY_NAME.search(name) and not name.startswith('sdlc/')}
+        allowed = {'Data/Information/family-tree-story.schema.json', 'tests/fixtures/stories/examples.json',
+                   'tests/fixtures/stories/story-cases.json', 'tests/test_story_model.py', 'tests/test_story_privacy.py'}
+        self.assertLessEqual(story_files, allowed)  # tracked or committable story files: only these
+        self.assertFalse([name for name in tracked if name.startswith('Data/') and not name.endswith('.schema.json')])
+        for path in ('Data/Backups/stories/stories-20261207.json', 'Data/Project/stories-export.json', 'Data/stories/x.md'):
+            ignored = subprocess.run(['git', 'check-ignore', '-q', path], cwd=ROOT)
+            self.assertEqual(ignored.returncode, 0, path)
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=1)

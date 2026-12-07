@@ -1,0 +1,1051 @@
+{
+  "schema": "familyTree/story-cases@1",
+  "description": "Shared story write contract (STORY-029): POST /v1/family-tree/stories by a linked family member over the tree of tests/fixtures/firestore/expected-bundle.json. Each request gets a fresh story id from the test. {\"$repeat\": s, \"count\": n} is expanded to s repeated n times (lengths are Unicode code points). schemaValid: whether the request (without the server-owned fields authorUid, updatedBy, createdAt, updatedAt, version, personIds, schema, treeId, photos) passes $defs/storyWrite of Data/Information/family-tree-story.schema.json. Copied to platform tests/fixtures/family-stories/.",
+  "cases": [
+    {
+      "name": "valid-mixed-participants",
+      "request": {
+        "title": "Wakacje nad morzem",
+        "language": "pl",
+        "body": [
+          {
+            "type": "text",
+            "text": "Latem "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": null
+          },
+          {
+            "type": "text",
+            "text": " pojechała z "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0002",
+            "text": "wujkiem Jasiem"
+          },
+          {
+            "type": "text",
+            "text": " nad morze.\nBył tam też kuzyn."
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "mention"
+            ]
+          },
+          {
+            "personId": "person_0002",
+            "via": [
+              "mention",
+              "plus"
+            ]
+          },
+          {
+            "personId": "person_0003",
+            "via": [
+              "plus"
+            ]
+          }
+        ]
+      },
+      "status": 201,
+      "code": null,
+      "schemaValid": true
+    },
+    {
+      "name": "title-at-limit",
+      "request": {
+        "title": {
+          "$repeat": "𝄞",
+          "count": 200
+        },
+        "language": "pl",
+        "body": [
+          {
+            "type": "text",
+            "text": "Latem "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": null
+          },
+          {
+            "type": "text",
+            "text": " pojechała z "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0002",
+            "text": "wujkiem Jasiem"
+          },
+          {
+            "type": "text",
+            "text": " nad morze.\nBył tam też kuzyn."
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "mention"
+            ]
+          },
+          {
+            "personId": "person_0002",
+            "via": [
+              "mention",
+              "plus"
+            ]
+          },
+          {
+            "personId": "person_0003",
+            "via": [
+              "plus"
+            ]
+          }
+        ]
+      },
+      "status": 201,
+      "code": null,
+      "schemaValid": true,
+      "note": "200 code points, 400 UTF-16 units"
+    },
+    {
+      "name": "text-at-limit",
+      "request": {
+        "title": "Wakacje nad morzem",
+        "language": "pl",
+        "body": [
+          {
+            "type": "text",
+            "text": {
+              "$repeat": "ż",
+              "count": 19990
+            }
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": null
+          },
+          {
+            "type": "text",
+            "text": {
+              "$repeat": "a",
+              "count": 10
+            }
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "mention"
+            ]
+          }
+        ]
+      },
+      "status": 201,
+      "code": null,
+      "schemaValid": true
+    },
+    {
+      "name": "title-over-limit",
+      "request": {
+        "title": {
+          "$repeat": "𝄞",
+          "count": 201
+        },
+        "language": "pl",
+        "body": [
+          {
+            "type": "text",
+            "text": "Latem "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": null
+          },
+          {
+            "type": "text",
+            "text": " pojechała z "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0002",
+            "text": "wujkiem Jasiem"
+          },
+          {
+            "type": "text",
+            "text": " nad morze.\nBył tam też kuzyn."
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "mention"
+            ]
+          },
+          {
+            "personId": "person_0002",
+            "via": [
+              "mention",
+              "plus"
+            ]
+          },
+          {
+            "personId": "person_0003",
+            "via": [
+              "plus"
+            ]
+          }
+        ]
+      },
+      "status": 400,
+      "code": "title_invalid",
+      "schemaValid": false
+    },
+    {
+      "name": "title-blank",
+      "request": {
+        "title": "   ",
+        "language": "pl",
+        "body": [
+          {
+            "type": "text",
+            "text": "Latem "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": null
+          },
+          {
+            "type": "text",
+            "text": " pojechała z "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0002",
+            "text": "wujkiem Jasiem"
+          },
+          {
+            "type": "text",
+            "text": " nad morze.\nBył tam też kuzyn."
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "mention"
+            ]
+          },
+          {
+            "personId": "person_0002",
+            "via": [
+              "mention",
+              "plus"
+            ]
+          },
+          {
+            "personId": "person_0003",
+            "via": [
+              "plus"
+            ]
+          }
+        ]
+      },
+      "status": 400,
+      "code": "title_invalid",
+      "schemaValid": true
+    },
+    {
+      "name": "text-over-limit",
+      "request": {
+        "title": "Wakacje nad morzem",
+        "language": "pl",
+        "body": [
+          {
+            "type": "text",
+            "text": {
+              "$repeat": "ż",
+              "count": 19991
+            }
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": null
+          },
+          {
+            "type": "text",
+            "text": {
+              "$repeat": "a",
+              "count": 10
+            }
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "mention"
+            ]
+          }
+        ]
+      },
+      "status": 400,
+      "code": "text_invalid",
+      "schemaValid": true
+    },
+    {
+      "name": "text-blank",
+      "request": {
+        "title": "Wakacje nad morzem",
+        "language": "pl",
+        "body": [
+          {
+            "type": "text",
+            "text": " \n "
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "plus"
+            ]
+          }
+        ]
+      },
+      "status": 400,
+      "code": "text_invalid",
+      "schemaValid": true
+    },
+    {
+      "name": "text-with-nul",
+      "request": {
+        "title": "Wakacje nad morzem",
+        "language": "pl",
+        "body": [
+          {
+            "type": "text",
+            "text": "a\u0000b"
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": null
+          },
+          {
+            "type": "text",
+            "text": " pojechała z "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0002",
+            "text": "wujkiem Jasiem"
+          },
+          {
+            "type": "text",
+            "text": " nad morze.\nBył tam też kuzyn."
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "mention"
+            ]
+          },
+          {
+            "personId": "person_0002",
+            "via": [
+              "mention",
+              "plus"
+            ]
+          },
+          {
+            "personId": "person_0003",
+            "via": [
+              "plus"
+            ]
+          }
+        ]
+      },
+      "status": 400,
+      "code": "text_invalid",
+      "schemaValid": true
+    },
+    {
+      "name": "mention-text-over-limit",
+      "request": {
+        "title": "Wakacje nad morzem",
+        "language": "pl",
+        "body": [
+          {
+            "type": "text",
+            "text": "Latem "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": null
+          },
+          {
+            "type": "text",
+            "text": " pojechała z "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0002",
+            "text": {
+              "$repeat": "a",
+              "count": 101
+            }
+          },
+          {
+            "type": "text",
+            "text": " nad morze.\nBył tam też kuzyn."
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "mention"
+            ]
+          },
+          {
+            "personId": "person_0002",
+            "via": [
+              "mention",
+              "plus"
+            ]
+          },
+          {
+            "personId": "person_0003",
+            "via": [
+              "plus"
+            ]
+          }
+        ]
+      },
+      "status": 400,
+      "code": "request_invalid",
+      "schemaValid": false
+    },
+    {
+      "name": "missing-title",
+      "request": {
+        "language": "pl",
+        "body": [
+          {
+            "type": "text",
+            "text": "Latem "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": null
+          },
+          {
+            "type": "text",
+            "text": " pojechała z "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0002",
+            "text": "wujkiem Jasiem"
+          },
+          {
+            "type": "text",
+            "text": " nad morze.\nBył tam też kuzyn."
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "mention"
+            ]
+          },
+          {
+            "personId": "person_0002",
+            "via": [
+              "mention",
+              "plus"
+            ]
+          },
+          {
+            "personId": "person_0003",
+            "via": [
+              "plus"
+            ]
+          }
+        ]
+      },
+      "status": 400,
+      "code": "request_invalid",
+      "schemaValid": false
+    },
+    {
+      "name": "unknown-field",
+      "request": {
+        "title": "Wakacje nad morzem",
+        "language": "pl",
+        "body": [
+          {
+            "type": "text",
+            "text": "Latem "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": null
+          },
+          {
+            "type": "text",
+            "text": " pojechała z "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0002",
+            "text": "wujkiem Jasiem"
+          },
+          {
+            "type": "text",
+            "text": " nad morze.\nBył tam też kuzyn."
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "mention"
+            ]
+          },
+          {
+            "personId": "person_0002",
+            "via": [
+              "mention",
+              "plus"
+            ]
+          },
+          {
+            "personId": "person_0003",
+            "via": [
+              "plus"
+            ]
+          }
+        ],
+        "html": "x"
+      },
+      "status": 400,
+      "code": "request_invalid",
+      "schemaValid": false
+    },
+    {
+      "name": "bad-language",
+      "request": {
+        "title": "Wakacje nad morzem",
+        "language": "de",
+        "body": [
+          {
+            "type": "text",
+            "text": "Latem "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": null
+          },
+          {
+            "type": "text",
+            "text": " pojechała z "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0002",
+            "text": "wujkiem Jasiem"
+          },
+          {
+            "type": "text",
+            "text": " nad morze.\nBył tam też kuzyn."
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "mention"
+            ]
+          },
+          {
+            "personId": "person_0002",
+            "via": [
+              "mention",
+              "plus"
+            ]
+          },
+          {
+            "personId": "person_0003",
+            "via": [
+              "plus"
+            ]
+          }
+        ]
+      },
+      "status": 400,
+      "code": "request_invalid",
+      "schemaValid": false
+    },
+    {
+      "name": "no-participants",
+      "request": {
+        "title": "Wakacje nad morzem",
+        "language": "pl",
+        "body": [
+          {
+            "type": "text",
+            "text": "Tekst"
+          }
+        ],
+        "participants": []
+      },
+      "status": 400,
+      "code": "participants_invalid",
+      "schemaValid": false
+    },
+    {
+      "name": "duplicate-participant",
+      "request": {
+        "title": "Wakacje nad morzem",
+        "language": "pl",
+        "body": [
+          {
+            "type": "text",
+            "text": "Latem "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": null
+          },
+          {
+            "type": "text",
+            "text": " pojechała z "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0002",
+            "text": "wujkiem Jasiem"
+          },
+          {
+            "type": "text",
+            "text": " nad morze.\nBył tam też kuzyn."
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "mention"
+            ]
+          },
+          {
+            "personId": "person_0002",
+            "via": [
+              "mention",
+              "plus"
+            ]
+          },
+          {
+            "personId": "person_0003",
+            "via": [
+              "plus"
+            ]
+          },
+          {
+            "personId": "person_0003",
+            "via": [
+              "plus"
+            ]
+          }
+        ]
+      },
+      "status": 400,
+      "code": "participants_invalid",
+      "schemaValid": true
+    },
+    {
+      "name": "unknown-participant",
+      "request": {
+        "title": "Wakacje nad morzem",
+        "language": "pl",
+        "body": [
+          {
+            "type": "text",
+            "text": "Latem "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": null
+          },
+          {
+            "type": "text",
+            "text": " pojechała z "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0002",
+            "text": "wujkiem Jasiem"
+          },
+          {
+            "type": "text",
+            "text": " nad morze.\nBył tam też kuzyn."
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "mention"
+            ]
+          },
+          {
+            "personId": "person_0002",
+            "via": [
+              "mention",
+              "plus"
+            ]
+          },
+          {
+            "personId": "person_0003",
+            "via": [
+              "plus"
+            ]
+          },
+          {
+            "personId": "person_9999",
+            "via": [
+              "plus"
+            ]
+          }
+        ]
+      },
+      "status": 400,
+      "code": "unknown_person",
+      "schemaValid": true
+    },
+    {
+      "name": "unknown-mention",
+      "request": {
+        "title": "Wakacje nad morzem",
+        "language": "pl",
+        "body": [
+          {
+            "type": "text",
+            "text": "Latem "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": null
+          },
+          {
+            "type": "text",
+            "text": " pojechała z "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0002",
+            "text": "wujkiem Jasiem"
+          },
+          {
+            "type": "text",
+            "text": " nad morze.\nBył tam też kuzyn."
+          },
+          {
+            "type": "mention",
+            "personId": "person_9998",
+            "text": null
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "mention"
+            ]
+          },
+          {
+            "personId": "person_0002",
+            "via": [
+              "mention",
+              "plus"
+            ]
+          },
+          {
+            "personId": "person_0003",
+            "via": [
+              "plus"
+            ]
+          },
+          {
+            "personId": "person_9998",
+            "via": [
+              "mention"
+            ]
+          }
+        ]
+      },
+      "status": 400,
+      "code": "unknown_person",
+      "schemaValid": true
+    },
+    {
+      "name": "mention-not-participant",
+      "request": {
+        "title": "Wakacje nad morzem",
+        "language": "pl",
+        "body": [
+          {
+            "type": "text",
+            "text": "Latem "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": null
+          },
+          {
+            "type": "text",
+            "text": " pojechała z "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0002",
+            "text": "wujkiem Jasiem"
+          },
+          {
+            "type": "text",
+            "text": " nad morze.\nBył tam też kuzyn."
+          },
+          {
+            "type": "mention",
+            "personId": "person_0005",
+            "text": null
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "mention"
+            ]
+          },
+          {
+            "personId": "person_0002",
+            "via": [
+              "mention",
+              "plus"
+            ]
+          },
+          {
+            "personId": "person_0003",
+            "via": [
+              "plus"
+            ]
+          }
+        ]
+      },
+      "status": 400,
+      "code": "mention_not_participant",
+      "schemaValid": true
+    },
+    {
+      "name": "via-mention-without-mention",
+      "request": {
+        "title": "Wakacje nad morzem",
+        "language": "pl",
+        "body": [
+          {
+            "type": "text",
+            "text": "Latem "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": null
+          },
+          {
+            "type": "text",
+            "text": " pojechała z "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0002",
+            "text": "wujkiem Jasiem"
+          },
+          {
+            "type": "text",
+            "text": " nad morze.\nBył tam też kuzyn."
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "mention"
+            ]
+          },
+          {
+            "personId": "person_0002",
+            "via": [
+              "mention",
+              "plus"
+            ]
+          },
+          {
+            "personId": "person_0003",
+            "via": [
+              "mention",
+              "plus"
+            ]
+          }
+        ]
+      },
+      "status": 400,
+      "code": "participant_via_mismatch",
+      "schemaValid": true
+    },
+    {
+      "name": "mentioned-without-via-mention",
+      "request": {
+        "title": "Wakacje nad morzem",
+        "language": "pl",
+        "body": [
+          {
+            "type": "text",
+            "text": "Latem "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": null
+          },
+          {
+            "type": "text",
+            "text": " pojechała z "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0002",
+            "text": "wujkiem Jasiem"
+          },
+          {
+            "type": "text",
+            "text": " nad morze.\nBył tam też kuzyn."
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "plus"
+            ]
+          },
+          {
+            "personId": "person_0002",
+            "via": [
+              "mention",
+              "plus"
+            ]
+          },
+          {
+            "personId": "person_0003",
+            "via": [
+              "plus"
+            ]
+          }
+        ]
+      },
+      "status": 400,
+      "code": "participant_via_mismatch",
+      "schemaValid": true
+    },
+    {
+      "name": "server-fields-ignored",
+      "request": {
+        "title": "Wakacje nad morzem",
+        "language": "pl",
+        "body": [
+          {
+            "type": "text",
+            "text": "Latem "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": null
+          },
+          {
+            "type": "text",
+            "text": " pojechała z "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0002",
+            "text": "wujkiem Jasiem"
+          },
+          {
+            "type": "text",
+            "text": " nad morze.\nBył tam też kuzyn."
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "mention"
+            ]
+          },
+          {
+            "personId": "person_0002",
+            "via": [
+              "mention",
+              "plus"
+            ]
+          },
+          {
+            "personId": "person_0003",
+            "via": [
+              "plus"
+            ]
+          }
+        ],
+        "authorUid": "viewerB",
+        "createdAt": "2000-01-01T00:00:00.000Z",
+        "version": 7,
+        "personIds": [
+          "person_0009"
+        ]
+      },
+      "status": 201,
+      "code": null,
+      "schemaValid": true,
+      "note": "authorUid, dates, version and personIds are set by the server; the request values are ignored"
+    }
+  ]
+}

@@ -11,6 +11,8 @@ echo "== Контракт чтения API семьи familyTree/view@1 (STORY-0
 echo "== Эталон записи и общий контракт write-cases (STORY-024)"; "$PY" tests/test_write_model.py
 echo "== Сборка для Firebase"; "$PY" tests/test_hosted_build.py
 echo "== Снимок сайта из выгрузки Firestore = из Data/ (STORY-024)"; "$PY" tests/test_snapshot_source.py
+echo "== Контракт семейных историй (STORY-029)"; "$PY" tests/test_story_model.py
+echo "== Истории не попадают в снимок, file://-пакет и Git (STORY-029)"; "$PY" tests/test_story_privacy.py
 echo "== Пакеты изменений данных (STORY-025)"; "$PY" tests/test_apply_family_changes.py
 echo "== Инвентаризация портретов и пакет для Cloud Storage (STORY-023)"; "$PY" tests/test_photo_inventory.py
 echo "== Локальный редактор"; "$PY" tests/test_editor.py

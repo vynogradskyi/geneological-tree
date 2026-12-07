@@ -18,15 +18,27 @@ class ValidationError(ValueError):
 
 def validate_schema(data, schema, rule=None, path='dane'):
     """JSON Schema subset used by the project schemas: $ref, anyOf, type, const, enum, required, properties,
-    additionalProperties (false or a schema for map values), items, min/maxItems, uniqueItems, minLength,
-    pattern, minimum/maximum."""
-    def check(value, rule, path):
-        if '$ref' in rule:
+    additionalProperties (false or a schema for map values), items, min/maxItems, uniqueItems, min/maxLength
+    (Unicode code points, as JSON Schema and Ajv count them), pattern, minimum/maximum."""
+    def resolve(rule):
+        while '$ref' in rule:
             target = schema
             for part in rule['$ref'].removeprefix('#/').split('/'):
                 target = target[part]
-            return check(value, target, path)
+            rule = target
+        return rule
+
+    def check(value, rule, path):
+        if '$ref' in rule:
+            return check(value, resolve(rule), path)
         if 'anyOf' in rule:
+            # An object whose "type" selects exactly one option (story body segments) is checked against that option,
+            # so the error names the field (body[1].personId), not only the segment.
+            if isinstance(value, dict) and 'type' in value:
+                chosen = [option for option in rule['anyOf']
+                          if resolve(option).get('properties', {}).get('type', {}).get('const', object()) == value['type']]
+                if len(chosen) == 1:
+                    return check(value, chosen[0], path)
             for option in rule['anyOf']:
                 try:
                     check(value, option, path)
@@ -44,12 +56,14 @@ def validate_schema(data, schema, rule=None, path='dane'):
         if 'const' in rule and value != rule['const'] or 'enum' in rule and value not in rule['enum']:
             raise ValidationError('schema', f'{path}: niedozwolona wartość.')
         if isinstance(value, dict):
-            if not set(rule.get('required', [])) <= value.keys():
-                raise ValidationError('schema', f'{path}: brakuje wymaganych pól.')
+            missing = [key for key in rule.get('required', []) if key not in value]
+            if missing:
+                raise ValidationError('schema', f'brakuje wymaganych pól: {", ".join(f"{path}.{key}" for key in missing)}.')
             props = rule.get('properties', {})
             extra = rule.get('additionalProperties')
             if extra is False and not value.keys() <= props.keys():
-                raise ValidationError('schema', f'{path}: nierozpoznane pole.')
+                unknown = sorted(value.keys() - props.keys())
+                raise ValidationError('schema', f'nierozpoznane pole: {", ".join(f"{path}.{key}" for key in unknown)}.')
             for key in value.keys() & props.keys():
                 check(value[key], props[key], f'{path}.{key}')
             if isinstance(extra, dict):
@@ -64,7 +78,8 @@ def validate_schema(data, schema, rule=None, path='dane'):
                 if 'items' in rule:
                     check(item, rule['items'], f'{path}[{i}]')
         if isinstance(value, str):
-            if len(value) < rule.get('minLength', 0) or 'pattern' in rule and not re.search(rule['pattern'], value):
+            if len(value) < rule.get('minLength', 0) or len(value) > rule.get('maxLength', len(value)) \
+                    or 'pattern' in rule and not re.search(rule['pattern'], value):
                 raise ValidationError('schema', f'{path}: nieprawidłowy format.')
         if type(value) is int and not rule.get('minimum', value) <= value <= rule.get('maximum', value):
             raise ValidationError('schema', f'{path}: liczba poza zakresem.')

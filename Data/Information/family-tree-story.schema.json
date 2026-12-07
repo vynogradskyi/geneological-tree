@@ -1,0 +1,572 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Семейные истории: документ familyTree/story@1, запрос записи, ответ API, связь аккаунта с карточкой и выгрузка (STORY-029, EPIC-001)",
+  "description": "История хранится в Firestore platform одним документом apps/familyTree/stories/{storyId}; комментарии и лайки — в его подколлекциях comments/ и likes/ (STORY-037/038), закрытый аудит — apps/familyTree/storyAudit/{id} (при правке — полный срез «до»; при удалении — только метаданные familyTree/story-deleted@1: ID, заголовок, authorUid, участники с savedName и via, версия, createdAt, язык, без текста; при удалении из всех прежних записей правки этой истории тоже стирается текст (body с текстами отметок; остаётся textRemoved: true) — после удаления текста истории нигде нет, решение владельца 07.12.2026), связь аккаунта с карточкой — apps/familyTree/members/{uid} (назначает STORY-030/031). Клиенты пишут и читают только через platform-api (/v1/family-tree/stories); Firestore Rules запрещают им прямой доступ. Текст — массив отрезков: обычный текст хранится как есть (без интерпретации HTML), отметка — personId и свой отображаемый текст автора (null — показывать имя с карточки); savedName — имя с карточки на языке истории на момент сохранения, его вычисляет сервер, чтобы показать после удаления человека из дерева. Участник с via 'mention' обязан быть отмечен в тексте, каждая отметка — на участника. Длины считаются в кодовых точках Unicode; лимиты общей длины текста (20000) и числа отметок (200) проверяет сервер. Даты — ISO 8601 UTC. Удалённая история оставляет только надгробие familyTree/story-tombstone@1 (ID, дерево, authorUid, время удаления, без содержимого): ID нельзя создать заново, повторный DELETE автора или admin дочищает подчинённые документы и тексты аудита (остальным — 404); транзакции комментариев и лайков (STORY-037/038) обязаны проверять, что родитель — не надгробие; надгробия не читаются и не выгружаются. Выгрузка familyTree/stories-export@1 (npm run family:stories в platform) хранится только вне Git.",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/story"
+    },
+    {
+      "$ref": "#/$defs/storyWrite"
+    },
+    {
+      "$ref": "#/$defs/storyView"
+    },
+    {
+      "$ref": "#/$defs/storyTombstone"
+    },
+    {
+      "$ref": "#/$defs/member"
+    },
+    {
+      "$ref": "#/$defs/storiesExport"
+    }
+  ],
+  "$defs": {
+    "personId": {
+      "type": "string",
+      "pattern": "^person_[0-9]{4,}$"
+    },
+    "storyId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9]{20}$"
+    },
+    "uid": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,128}$"
+    },
+    "treeId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "language": {
+      "enum": [
+        "pl",
+        "ru",
+        "en",
+        "uk"
+      ]
+    },
+    "timestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "savedName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "textSegment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "text"
+      ],
+      "properties": {
+        "type": {
+          "const": "text"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+        }
+      }
+    },
+    "mentionText": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "mentionWrite": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "personId",
+        "text"
+      ],
+      "properties": {
+        "type": {
+          "const": "mention"
+        },
+        "personId": {
+          "$ref": "#/$defs/personId"
+        },
+        "text": {
+          "$ref": "#/$defs/mentionText"
+        }
+      }
+    },
+    "mention": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "personId",
+        "text",
+        "savedName"
+      ],
+      "properties": {
+        "type": {
+          "const": "mention"
+        },
+        "personId": {
+          "$ref": "#/$defs/personId"
+        },
+        "text": {
+          "$ref": "#/$defs/mentionText"
+        },
+        "savedName": {
+          "$ref": "#/$defs/savedName"
+        }
+      }
+    },
+    "via": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "mention",
+          "plus"
+        ]
+      }
+    },
+    "participantWrite": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "personId",
+        "via"
+      ],
+      "properties": {
+        "personId": {
+          "$ref": "#/$defs/personId"
+        },
+        "via": {
+          "$ref": "#/$defs/via"
+        }
+      }
+    },
+    "participant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "personId",
+        "via",
+        "savedName"
+      ],
+      "properties": {
+        "personId": {
+          "$ref": "#/$defs/personId"
+        },
+        "via": {
+          "$ref": "#/$defs/via"
+        },
+        "savedName": {
+          "$ref": "#/$defs/savedName"
+        }
+      }
+    },
+    "photos": {
+      "description": "Ссылки на фото истории в Cloud Storage; структуру элемента задаёт STORY-034.",
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "object"
+      }
+    },
+    "story": {
+      "description": "Документ истории (в Firestore даты — Timestamp, здесь и в выгрузке — ISO 8601). authorUid, даты, version и savedName выставляет сервер.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "id",
+        "treeId",
+        "title",
+        "language",
+        "body",
+        "participants",
+        "personIds",
+        "photos",
+        "authorUid",
+        "createdAt",
+        "updatedAt",
+        "updatedBy",
+        "version"
+      ],
+      "properties": {
+        "schema": {
+          "const": "familyTree/story@1"
+        },
+        "id": {
+          "$ref": "#/$defs/storyId"
+        },
+        "treeId": {
+          "$ref": "#/$defs/treeId"
+        },
+        "title": {
+          "$ref": "#/$defs/title"
+        },
+        "language": {
+          "$ref": "#/$defs/language"
+        },
+        "body": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2000,
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/textSegment"
+              },
+              {
+                "$ref": "#/$defs/mention"
+              }
+            ]
+          }
+        },
+        "participants": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 50,
+          "items": {
+            "$ref": "#/$defs/participant"
+          }
+        },
+        "personIds": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 50,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/personId"
+          }
+        },
+        "photos": {
+          "$ref": "#/$defs/photos"
+        },
+        "authorUid": {
+          "$ref": "#/$defs/uid"
+        },
+        "createdAt": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "updatedAt": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "updatedBy": {
+          "$ref": "#/$defs/uid"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "storyWrite": {
+      "description": "Тело POST /v1/family-tree/stories (id обязателен: ID генерирует клиент, повтор того же запроса идемпотентен) и PUT /v1/family-tree/stories/{id} (baseVersion обязателен, id не передаётся). Это форма запроса без серверных полей: authorUid, updatedBy, даты, version, personIds, schema, treeId и photos клиент не передаёт, а если передаст — сервер их молча отбрасывает. Схема не проверяет строки только из пробелов (заголовок, текст отметки), общую длину текста и число отметок — это проверяет сервер.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "language",
+        "body",
+        "participants"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/storyId"
+        },
+        "baseVersion": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "title": {
+          "$ref": "#/$defs/title"
+        },
+        "language": {
+          "$ref": "#/$defs/language"
+        },
+        "body": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2000,
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/textSegment"
+              },
+              {
+                "$ref": "#/$defs/mentionWrite"
+              }
+            ]
+          }
+        },
+        "participants": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 50,
+          "items": {
+            "$ref": "#/$defs/participantWrite"
+          }
+        }
+      }
+    },
+    "storyView": {
+      "description": "История в ответе API: без UID аккаунтов; authorPersonId — карточка автора по текущей связи (null, если связи нет или человек удалён из дерева); canEdit — право текущего аккаунта править и удалять (подсказка интерфейсу, защита — на сервере).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "id",
+        "treeId",
+        "title",
+        "language",
+        "body",
+        "participants",
+        "personIds",
+        "photos",
+        "createdAt",
+        "updatedAt",
+        "version",
+        "authorPersonId",
+        "canEdit"
+      ],
+      "properties": {
+        "schema": {
+          "const": "familyTree/story@1"
+        },
+        "id": {
+          "$ref": "#/$defs/storyId"
+        },
+        "treeId": {
+          "$ref": "#/$defs/treeId"
+        },
+        "title": {
+          "$ref": "#/$defs/title"
+        },
+        "language": {
+          "$ref": "#/$defs/language"
+        },
+        "body": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2000,
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/textSegment"
+              },
+              {
+                "$ref": "#/$defs/mention"
+              }
+            ]
+          }
+        },
+        "participants": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 50,
+          "items": {
+            "$ref": "#/$defs/participant"
+          }
+        },
+        "personIds": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 50,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/personId"
+          }
+        },
+        "photos": {
+          "$ref": "#/$defs/photos"
+        },
+        "createdAt": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "updatedAt": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "authorPersonId": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/personId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "canEdit": {
+          "type": "boolean"
+        }
+      }
+    },
+    "storyTombstone": {
+      "description": "Остаток удалённой истории в apps/familyTree/stories/{storyId}: без заголовка, текста и людей; authorUid — только чтобы повторный DELETE (дочистка) был доступен автору; в Firestore deletedAt — Timestamp.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "id",
+        "treeId",
+        "authorUid",
+        "deletedAt"
+      ],
+      "properties": {
+        "schema": {
+          "const": "familyTree/story-tombstone@1"
+        },
+        "id": {
+          "$ref": "#/$defs/storyId"
+        },
+        "treeId": {
+          "$ref": "#/$defs/treeId"
+        },
+        "authorUid": {
+          "$ref": "#/$defs/uid"
+        },
+        "deletedAt": {
+          "$ref": "#/$defs/timestamp"
+        }
+      }
+    },
+    "member": {
+      "description": "Связь аккаунта входа с карточкой дерева apps/familyTree/members/{uid} (контракт STORY-029/030/031). Нет документа или personId нет в personOrder дерева — аккаунт не связан: запись историй отклоняется (403 not_linked). Пишет только административная команда platform (STORY-030) или API самопривязки (STORY-031); клиентская запись запрещена Rules.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "personId",
+        "linkedBy",
+        "linkedAt",
+        "source"
+      ],
+      "properties": {
+        "personId": {
+          "$ref": "#/$defs/personId"
+        },
+        "linkedBy": {
+          "$ref": "#/$defs/uid"
+        },
+        "linkedAt": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "source": {
+          "enum": [
+            "admin",
+            "self"
+          ]
+        }
+      }
+    },
+    "storyMap": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/story"
+      }
+    },
+    "childMap": {
+      "description": "storyId -> (ID документа Firestore -> документ). Структуру комментария и лайка задают STORY-037/038. Любая дата внутри документа в выгрузке записана как {\"$date\": ISO 8601} и при восстановлении снова становится датой; обычные строки не преобразуются.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "object"
+        }
+      }
+    },
+    "storiesExport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "generatedAt",
+        "source",
+        "treeId",
+        "summary",
+        "stories",
+        "comments",
+        "likes"
+      ],
+      "properties": {
+        "schema": {
+          "const": "familyTree/stories-export@1"
+        },
+        "generatedAt": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "project",
+            "emulator"
+          ],
+          "properties": {
+            "project": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]+$"
+            },
+            "emulator": {
+              "type": "boolean"
+            }
+          }
+        },
+        "treeId": {
+          "$ref": "#/$defs/treeId"
+        },
+        "summary": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "stories",
+            "comments",
+            "likes"
+          ],
+          "properties": {
+            "stories": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "comments": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "likes": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "stories": {
+          "$ref": "#/$defs/storyMap"
+        },
+        "comments": {
+          "$ref": "#/$defs/childMap"
+        },
+        "likes": {
+          "$ref": "#/$defs/childMap"
+        }
+      }
+    }
+  }
+}

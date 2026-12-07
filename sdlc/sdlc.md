@@ -2,6 +2,10 @@
 
 Актуализировано: 27.11.2026. Правила — [rules.md](rules.md), эксплуатация и публикация — [deploy.md](deploy.md).
 
+## STORY-029 — модель и хранение семейных историй — 07.12.2026
+
+Реализовано (не закоммичено, в production не выпущено): контракт `familyTree/story@1` и выгрузки `familyTree/stories-export@1` — `Data/Information/family-tree-story.schema.json`, синтетика `tests/fixtures/stories/`, тесты `tests/test_story_model.py`, `tests/test_story_privacy.py`; в platform — API `/v1/family-tree/stories` за флагом `FAMILY_TREE_STORIES_ENABLED` (права, связь `apps/familyTree/members/{uid}`, версии, аудит `storyAudit`, каскадное удаление), запрещающие Rules, индекс, команда `npm run family:stories`. Проверено локально: дерево `sh tests/run_all.sh`; platform `check`, `test:rules`, `api:test`, `test:family-stories`, `test:family-tree-api` (кроме одного теста STORY-024, падающего и на чистом HEAD platform). Интерфейс сайта не менялся; назначение связей — STORY-030. Выпуск — [deploy.md](deploy.md), «Семейные истории».
+
 ## Новая постановка по процессу ai — 27.11.2026
 
 Подготовлен черновик STORY-018 — дополнить фамилию существующего человека по подписанному скриншоту. Координатор выполнил роли product-manager (дубликаты, привязка записи, четыре критерия) и qa-tester (четыре тест-кейса: три автоматизируемых на синтетических данных и один ручной) по `ai/skills/create-backlog-item/SKILL.md`. Существующая запись найдена read-only в трёх языковых файлах; персональные сведения не перенесены в рабочие Markdown, в задаче дан путь к предоставленному оригиналу. Статус — «Черновик», приоритет не определён; ожидается утверждение постановки владельцем. Вопросов по самому уточнению нет. Код, `Data/`, исходник фото, production и PDF в этом чате не менялись, реализационные тесты не запускались.

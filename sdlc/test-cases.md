@@ -190,6 +190,22 @@
 | — | Гонки и поздние ответы после выхода, отказ токена, язык во время входа, смена аккаунта, сбой `meta.json` | Состояние не меняется; сообщения и повторы корректны | E2E `FamilyReviewFixes`, U `test_family_source.cjs` |
 | — | Настоящая копия SDK, сессии нет | Загружается, флаг удалён, гость | E2E `FamilyRealSdk` |
 
+## 16. Модель и хранение семейных историй (STORY-029)
+
+Синтетика: схема `Data/Information/family-tree-story.schema.json`, `tests/fixtures/stories/` (копии в platform `tests/fixtures/family-stories/`), дерево `tests/fixtures/firestore/expected-bundle.json`. Эмуляторы Auth/Firestore platform (`demo-platform`, нужна Java 21); production не используется. **P** — тест в репозитории platform: `api/tests/stories.emulator.test.ts` (`npm run test:family-stories`), `api/tests/stories.test.ts` (`npm run api:test`), `tests/family-stories{.test,.emulator.test}.ts` (`npm run check` / `test:family-stories`), `tests/rules.test.ts` (`npm run test:rules`).
+
+| ID | Сценарий | Ожидаемый результат | Авто |
+|---|---|---|---|
+| TC-STORY-029-01 | Контракт: валидные и нарушающие примеры; локально — сверка фикстур с `Data/Information` | Валидные проходят, нарушающие отклоняются с указанием поля или отрезка; копии контракта в platform совпадают; совпадений с реальными людьми 0 (выводится только число) | U `tests/test_story_model.py`; P `api/tests/stories.test.ts`, `tests/family-stories.test.ts` |
+| TC-STORY-029-02 | viewer A со связью создаёт историю (подложен `authorUid` B); B читает | То же содержимое, `savedName` отметки, `via` участников; автор = UID токена; даты и версия от сервера; повтор POST без дубля | P `stories.emulator` TC-02 |
+| TC-STORY-029-03 | Создание без токена, без `access`, `enabled:false`, без `familyTree`, без связи, с неизвестным человеком, с отметкой вне участников, длина лимит+1; длина = лимит | 401/403/400, база не изменилась; длина = лимит принимается; все общие write-cases | P `stories.emulator` TC-03, `stories.test.ts` |
+| TC-STORY-029-04 | Список: все, по человеку, «все выбранные» на 2 и 3 людях, страницы; без права | Новые сверху; частичные совпадения не возвращаются; последняя страница без `nextCursor`; без права — отказ без данных | P `stories.emulator` TC-04 |
+| TC-STORY-029-05 | Правка и удаление: чужой viewer, editor, без связи; автор; admin (в т.ч. без связи); две параллельные правки | Отказ без изменений; автор и admin — успех; admin без связи правит и удаляет, но не создаёт; 409 `version_conflict` без перезаписи | P `stories.emulator` TC-05, «admin without a link» |
+| TC-STORY-029-06 | `removePerson` участника; удаление истории с подчинёнными | История не меняется, новая с удалённым человеком — `unknown_person`; удалённая и подчинённые не читаются через API и прямым запросом, не выгружаются; остаётся надгробие `familyTree/story-tombstone@1` — только метаданные без текста (`id`, `treeId`, `authorUid`, `deletedAt`; `authorUid` нужен для права дочистки повторным DELETE автором или admin), ID нельзя создать заново (409); сбой дочистки — 503 и дочистка повтором; восстановления нет | P `stories.emulator` TC-06, тесты дочистки; `family-stories.emulator` (`--cleanup`) |
+| TC-STORY-029-07 | Разметка в заголовке и тексте (`<script>`, `<img onerror>`, `javascript:`, сущности, переносы) | Возвращается побайтно | P `stories.emulator` TC-07; U `test_story_model.py` |
+| TC-STORY-029-08 | Выгрузка → восстановление в пустую базу → выгрузка; аудит создания, правки, удаления | Выгрузка проходит схему, повторная совпадает (кроме времени), разделы комментариев и лайков есть; аудит: кто, когда, операция, ID; при правке — полный срез «до», при удалении — метаданные без текста, тексты прежних правок стёрты (`textRemoved`); клиенты аудит не читают | P `family-stories.emulator` TC-08, `stories.emulator` TC-08, `tests/rules.test.ts` |
+| TC-STORY-029-09 | Гость; снимок, манифест, `file://`-пакет, вход PDF, Git | Гость без запросов к Firebase/API/Storage (TC-STORY-027-01); историй и их путей в снимке, пакете, входе PDF и `git ls-files` нет (кроме схемы и синтетики) | U `tests/test_story_privacy.py`; E2E `FamilyGuest` |
+
 ## Только вручную
 
 Эти проверки не автоматизированы (визуальное качество, реальные устройства и production). Выполнять по затронутой области перед выпуском.
