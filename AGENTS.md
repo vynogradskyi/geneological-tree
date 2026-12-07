@@ -1,6 +1,6 @@
 # Инструкции для рабочих сессий проекта
 
-Все рабочие документы проекта лежат в папке `sdlc/`: читать их оттуда и создавать новые там же, не в корне. Роли агентов и процессы — в `ai/`.
+Все рабочие документы проекта лежат в папке `sdlc/`: читать их оттуда и создавать новые там же, не в корне. Роли агентов и процессы — в `ai/` (ссылки на общий кит `.kit/`, см. ниже); профиль проекта для агентов — [sdlc/project.md](sdlc/project.md).
 
 Любое задание ведётся с прогресс-файлом `kt/<ID>.progress.md` (правила — [kt/README.md](kt/README.md)): `START`/`DONE` каждой атомарной операции и решения владельца; после завершения файл удаляется. Если владелец пишет «продолжай» — следуйте `ai/skills/continue-work/SKILL.md`.
 
@@ -16,4 +16,4 @@
 
 ## Роли агентов и рабочие процессы
 
-Роли (product-manager, developer, devops, qa-tester, designer) и процессы постановки и реализации задач хранятся в одной папке [ai/](ai/README.md) — общей для Claude и ChatGPT. `.claude/agents`, `.claude/skills` и `.chatgpt` — ссылки на неё; правки делать только в `ai/`. Перед постановкой задачи следовать `ai/skills/create-backlog-item/SKILL.md`, перед реализацией — `ai/skills/implement-backlog-task/SKILL.md`.
+Роли (product-manager, developer, devops, qa-tester, designer), процессы постановки и реализации задач, правила `kt/` и общие правила проектов владельца хранятся в общем ките [vynog-ai-sdlc-kit](https://github.com/vynogradskyi/vynog-ai-sdlc-kit) (приватный), подключённом submodule в `.kit/` (после клонирования: `git submodule update --init`). `ai/agents`, `ai/skills`, `ai/README.md`, `kt/README.md` — ссылки на кит; `.claude/agents`, `.claude/skills` и `.chatgpt` — ссылки на `ai/`. Общие роли и процессы правятся в ките (затем `git submodule update --remote .kit`), специфика дерева — в [sdlc/project.md](sdlc/project.md). Общие правила — `.kit/rules/common.md`, архитектура подключения к platform — `.kit/rules/platform.md`. Перед постановкой задачи следовать `ai/skills/create-backlog-item/SKILL.md`, перед реализацией — `ai/skills/implement-backlog-task/SKILL.md`.

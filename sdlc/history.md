@@ -6,6 +6,7 @@
 
 | Дата | Задача | Что сделано |
 |---|---|---|
+| 2026-12-07 | ai-sdlc-kit | Роли, скиллы, kt и общие правила вынесены в кит `.kit` (submodule); профиль `sdlc/project.md` |
 | 2026-12-06 | STORY-021, STORY-027 | Снимок v3 со скелетами, вход Google и режим «семья» из API; опубликовано |
 | 2026-12-06 | STORY-023 | 87 портретов (оригиналы+миниатюры) в Cloud Storage, Rules и ссылки в Firestore |
 | 2026-12-06 | rules | GitHub: всегда личная учётка `vynogradskyi` (rules, AGENTS, deploy) |
