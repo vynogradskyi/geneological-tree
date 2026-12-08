@@ -218,6 +218,12 @@ ID участников историй проверяет серверный о�
 
 Закрытые архивные фото выдавать авторизованным пользователям из Storage после проверки прав. Разрешённые публичные портреты копировать в самостоятельный Spark-снимок, без прямых запросов гостя к платному Storage. Публикация снимка — доверенная отдельная операция, не триггер каждого сохранения/открытия. Отдельный Google Cloud CDN пока не предусмотрен; публичное кеширование Storage не заменяет семейные права доступа. [Кеширование Storage](https://docs.cloud.google.com/storage/docs/caching).
 
+Decisions of STORY-034 for items 5, 6, 7 and 8 (09.12.2026 release preparation; they replace the open choices above for the photos of family stories only, the photo archive of EPIC-002 is not decided here):
+
+- The path scheme is not `uploads/{uid}/{fileId}`: two story-specific prefixes with their own rules, `apps/familyTree/storyIncoming/{uid}/{fileId}` (create-only upload of the member, no read, owner may delete) and `apps/familyTree/storyPhotos/{storyId}/{fileId}/{original.<ext>|thumb.webp}` (written only by the server, read by `familyTree` viewer and above). The site never writes a final object and Firestore SDK is not added: the story write goes through `platform-api` (`photos: [{fileId}]`), which checks and processes the file, so the upload and the write are two steps with a retry by the same `fileId` and no duplicate.
+- Type, number and size are checked by the client early and by the rules (size, image type) and the server (first bytes, count, size) for real. HEIC is converted by the server (no client-side library on the site), metadata (GPS) is removed by the server without touching the pixels of JPEG/PNG/WebP, and a 480 px WebP preview is stored next to the original. Photos are read as `blob:` URLs under the ID token and released at sign-out; no download tokens.
+- Cleanup: the site deletes an unused upload at once, the server deletes consumed uploads and the objects of removed photos and deleted stories, a bucket lifecycle rule removes what is left within 2 days at most, `family:stories --cleanup` does it on demand. Backup: `family:stories --export/--restore --photos-dir`.
+
 ## Шаг 6 Проверить доступ и сохранность
 
 До production разработчик выполняет автоматические проверки правил в Emulator Suite и проверяет интеграцию на отдельном тестовом проекте. Используются синтетические материалы. [Тестирование правил](https://firebase.google.com/docs/rules/unit-tests).

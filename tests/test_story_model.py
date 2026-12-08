@@ -26,7 +26,7 @@ EXAMPLES = json.loads((FIXTURES / 'examples.json').read_text(encoding='utf-8'))
 CASES = json.loads((FIXTURES / 'story-cases.json').read_text(encoding='utf-8'))
 E2E = json.loads((FIXTURES / 'e2e.json').read_text(encoding='utf-8'))  # the stories of the browser tests (STORY-032)
 BUNDLE = json.loads((ROOT / 'tests/fixtures/firestore/expected-bundle.json').read_text(encoding='utf-8'))
-SERVER_OWNED = {'authorUid', 'updatedBy', 'createdAt', 'updatedAt', 'version', 'personIds', 'schema', 'treeId', 'photos'}
+SERVER_OWNED = {'authorUid', 'updatedBy', 'createdAt', 'updatedAt', 'version', 'personIds', 'schema', 'treeId'}
 
 
 def check(value, definition):
@@ -84,6 +84,38 @@ class StorySchemaTest(unittest.TestCase):
                     with self.assertRaises(ValidationError):
                         check(request, 'storyWrite')
                 self.assertEqual(case['status'] in (200, 201), case['code'] is None)
+
+    def test_photos_of_a_story_follow_the_contract(self):
+        """STORY-034: the reference of a stored photo ($defs/photoRef) and the list of a write request ($defs/photoWrite)."""
+        ref = {'fileId': 'AbCdEfGhIjKlMnOpQrSt', 'contentType': 'image/jpeg', 'size': 26214400, 'width': 4032, 'height': 3024,
+               'sha256': 'a' * 64, 'convertedFrom': 'heic', 'thumb': {'size': 30000, 'width': 480, 'height': 360, 'sha256': 'b' * 64}}
+        check(ref, 'photoRef')
+        story = json.loads(json.dumps(EXAMPLES['valid']['story'][0]))
+        story['photos'] = [ref, {**ref, 'fileId': 'BbCdEfGhIjKlMnOpQrSt', 'contentType': 'image/webp'}, {**ref, 'fileId': 'CbCdEfGhIjKlMnOpQrSt', 'contentType': 'image/png'}]
+        check(story, 'story')
+        bad = [({**ref, 'size': 26214401}, 'size'), ({**ref, 'size': 0}, 'size'), ({**ref, 'contentType': 'image/gif'}, 'contentType'),
+               ({**ref, 'contentType': 'image/heic'}, 'contentType'), ({**ref, 'fileId': 'short'}, 'fileId'), ({**ref, 'sha256': 'A' * 64}, 'sha256'),
+               ({**ref, 'convertedFrom': 'png'}, 'convertedFrom'), ({**ref, 'url': 'https://x.test/?token=1'}, 'url'),
+               ({key: value for key, value in ref.items() if key != 'thumb'}, 'thumb'), ({**ref, 'thumb': {**ref['thumb'], 'url': 'x'}}, 'url')]
+        for value, field in bad:
+            with self.subTest(field=field, value=json.dumps(value)[:60]):
+                with self.assertRaises(ValidationError) as raised:
+                    check(value, 'photoRef')
+                self.assertIn(field, str(raised.exception))
+        story['photos'] = [{**ref, 'fileId': f'{letter}bCdEfGhIjKlMnOpQrSt'} for letter in 'ABCD']  # a fourth photo
+        with self.assertRaises(ValidationError):
+            check(story, 'story')
+        write = {'id': 'synthStory0000000099', 'title': 'T', 'language': 'pl', 'body': [{'type': 'text', 'text': 'x'}],
+                 'participants': [{'personId': 'person_0003', 'via': ['plus']}]}
+        check(write, 'storyWrite')  # no photos: the stored ones stay
+        check({**write, 'photos': []}, 'storyWrite')
+        check({**write, 'photos': [{'fileId': 'AbCdEfGhIjKlMnOpQrSt'}, {'fileId': 'BbCdEfGhIjKlMnOpQrSt'}, {'fileId': 'CbCdEfGhIjKlMnOpQrSt'}]}, 'storyWrite')
+        for photos in ([{'fileId': f'{letter}bCdEfGhIjKlMnOpQrSt'} for letter in 'ABCD'],  # a fourth
+                       [{'fileId': 'AbCdEfGhIjKlMnOpQrSt'}, {'fileId': 'AbCdEfGhIjKlMnOpQrSt'}],  # a repeat
+                       [{'fileId': 'AbCdEfGhIjKlMnOpQrSt', 'size': 5}], [{'fileId': 'nope'}], ['AbCdEfGhIjKlMnOpQrSt']):
+            with self.subTest(photos=json.dumps(photos)[:50]):
+                with self.assertRaises(ValidationError):
+                    check({**write, 'photos': photos}, 'storyWrite')
 
     def test_fixture_people_exist_in_the_synthetic_tree_and_names_match(self):
         root = BUNDLE['root']

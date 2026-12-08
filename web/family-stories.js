@@ -13,7 +13,8 @@
    GenealogyStories.excerpt(story, nameOf) the plain text of a story (mentions as plain text), for the rows
    GenealogyStories.mentionLabel(segment, nameOf)  what a mention shows: its own text, or the name as on the card
    page: {nameOf(personId) → name in the current language | null (not in the tree), miniCard(personId) → element,
-          open(personId) (a person in the tree), openStory(id), openAll(), retry(), failureText(error)}
+          open(personId) (a person in the tree), openStory(id), openAll(), retry(), failureText(error),
+          photoUrl(story, photo, kind) → Promise<url>, openPhoto(story, index) (STORY-034: the thumbnail of a row, the gallery)}
    Headings the page focuses and names the panel by: the full story <h2 id="story-title">, the list <h2 id="stories-list-title">.
    GenealogyStories.manage(story, page)    «Edytuj» and «Usuń» (STORY-033) with the confirmation of the delete, in the slot
                                            [data-write-slot="story-manage"]; page.edit(story, button), page.remove(story) →
@@ -63,8 +64,9 @@ window.GenealogyStories = (() => {
     const body = make('span', 'story-row-body');
     body.append(authored(make('strong', 'story-row-title', story.title)), byline(story, page),
       authored(make('span', 'story-row-excerpt', excerpt(story, page.nameOf))));
-    const thumb = make('span', 'story-row-thumb');  // the first photo with «+N» (STORY-034)
-    thumb.hidden = true;
+    // The first photo with «+N» (STORY-034): only a story that has photos gets a thumbnail; the image is read under the token
+    const thumb = story.photos?.length && page.photoUrl ? window.GenealogyStoryPhotos.thumb(story, page) : make('span', 'story-row-thumb');
+    if (!thumb.dataset.photos) thumb.hidden = true;
     const counts = make('span', 'story-row-counts');  // the counters of likes and comments (STORY-037/038)
     counts.hidden = true;
     body.append(counts);
@@ -169,8 +171,9 @@ window.GenealogyStories = (() => {
     const text = authored(make('div', 'story-text'));
     text.lang = story.language;
     for (const segment of story.body) text.append(segment.type === 'text' ? document.createTextNode(segment.text) : mention(segment, page));
-    const gallery = make('div', 'story-gallery');  // the photos (STORY-034)
-    gallery.hidden = true;
+    // The photos (STORY-034), after the text: the whole frame on a neutral ground; a photo opens the viewer of the page
+    const gallery = story.photos?.length && page.photoUrl ? window.GenealogyStoryPhotos.gallery(story, page) : make('div', 'story-gallery');
+    if (!story.photos?.length || !page.photoUrl) gallery.hidden = true;
     const reactions = make('div', 'story-reactions');  // the likes and the comments (STORY-037/038)
     reactions.append(slot('story-actions'));
     article.append(...(notice ? [notice] : []), title, manage, author, people, text, gallery, reactions);

@@ -46,18 +46,23 @@ window.GenealogyFamilySource = (() => {
     const ok = value && typeof value === 'object' && value.schema === STORY && STORY_ID.test(value.id) && text(value.title, 200)
       && LANGUAGES.includes(value.language) && typeof value.createdAt === 'string' && !Number.isNaN(Date.parse(value.createdAt))
       && (value.authorPersonId === null || PERSON.test(value.authorPersonId)) && typeof value.canEdit === 'boolean'
-      && Number.isSafeInteger(value.version) && value.version >= 1 && Array.isArray(value.photos) && Array.isArray(value.body) && value.body.length > 0 && value.body.every(segment => segment && (
+      && Number.isSafeInteger(value.version) && value.version >= 1 && Array.isArray(value.photos) && value.photos.length <= 3 && value.photos.every(photoRef) && Array.isArray(value.body) && value.body.length > 0 && value.body.every(segment => segment && (
         segment.type === 'text' ? text(segment.text, 20000)
           : segment.type === 'mention' && PERSON.test(segment.personId) && (segment.text === null || text(segment.text, 100)) && text(segment.savedName, 200)))
       && Array.isArray(value.participants) && value.participants.length > 0
       && value.participants.every(item => item && PERSON.test(item.personId) && (item.savedName === undefined || text(item.savedName, 200)) && Array.isArray(item.via));
     if (!ok) throw new SourceError('corrupt', 'Not a story of the family tree');
     return Object.freeze({id: value.id, title: value.title, language: value.language, createdAt: value.createdAt,
-      version: value.version, authorPersonId: value.authorPersonId, canEdit: value.canEdit, photos: value.photos.length,
+      version: value.version, authorPersonId: value.authorPersonId, canEdit: value.canEdit, photos: value.photos.map(item => Object.freeze({fileId: item.fileId, contentType: item.contentType, width: item.width, height: item.height})),
       body: value.body.map(segment => Object.freeze(segment.type === 'text' ? {type: 'text', text: segment.text}
         : {type: 'mention', personId: segment.personId, text: segment.text, savedName: segment.savedName})),
       participants: value.participants.map(item => Object.freeze({personId: item.personId, savedName: item.savedName ?? null, via: [...item.via]}))});
   }
+  /* A photo of a story (familyTree/story@1, $defs/photoRef); the screen needs the id, the type and the size. */
+  const FILE_ID = /^[A-Za-z0-9]{20}$/, PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+  const photoRef = item => item && typeof item === 'object' && FILE_ID.test(item.fileId) && PHOTO_TYPES.includes(item.contentType)
+    && Number.isSafeInteger(item.width) && item.width > 0 && Number.isSafeInteger(item.height) && item.height > 0;
+  const EXTENSION = {'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp'};
   const objectPath = /^apps\/familyTree\/photos\/[0-9a-f]{64}\/(original\.[a-z0-9]+|thumb-[a-z0-9-]+\.jpg)$/;
 
   function transport({session, config, base = {}, fetchImpl, timeout = TIMEOUT}) {
@@ -65,7 +70,7 @@ window.GenealogyFamilySource = (() => {
     const api = config.api.baseUrl.replace(/\/$/, ''), project = config.firebase.projectId, bucket = config.firebase.storageBucket;
     let limit = timeout;  // the time limit of a request; the page lets the browser tests shorten it (limitTo)
     const etags = new Map();  // url → {etag, text}: the memory of this tab only
-    const stats = {api: 0, notModified: 0, photoDocuments: 0, objects: 0, bytes: 0};
+    const stats = {api: 0, notModified: 0, photoDocuments: 0, objects: 0, bytes: 0, uploads: 0};
 
     /* One request. `consume(response)` reads the answer inside the same time limit (a stalled body is a failure too).
        A token that cannot be had is a failure of the request: 'network' when the SDK could not reach its servers,
@@ -178,7 +183,7 @@ window.GenealogyFamilySource = (() => {
       try { body = await response.json(); } catch {}
       const status = response.status, code = typeof (status === 400 ? body?.code : body?.error) === 'string' ? (status === 400 ? body.code : body.error) : null;
       const type = status === 400 ? 'validation' : status === 413 ? 'toolarge' : status === 409 ? 'conflict' : typeOf(status);
-      return new SourceError(type, `HTTP ${status}: ${path}`, {status, code});
+      return new SourceError(type, `HTTP ${status}: ${path}`, {status, code, index: status === 400 && Number.isInteger(body?.index) ? body.index : null});
     }
     async function storyCall(path, init, wanted) {
       const headers = {Accept: 'application/json', ...(init.body ? {'Content-Type': 'application/json'} : {})};
@@ -204,6 +209,66 @@ window.GenealogyFamilySource = (() => {
       return storyCall(`${storyPath(id)}?baseVersion=${baseVersion}`, {method: 'DELETE'}, 'none');
     };
     const oneStory = async id => storyCall(storyPath(id), {}, 'story');
+
+    /* The photos of the stories (STORY-034). Upload: one simple request to the incoming prefix of the account (the rules
+       allow a create only, no overwrite), with the progress of the bytes; the server checks and processes the file when
+       the story is saved. The photos are read like the portraits, only under the token: `Authorization: Firebase <token>`,
+       no download tokens, no public links. */
+    const storageUrl = (path, query) => `https://firebasestorage.googleapis.com/v0/b/${encodeURIComponent(bucket)}/o${path}${query}`;
+    async function uploadStoryPhoto(fileId, file, type, {onProgress, signal} = {}) {
+      if (typeof fileId !== 'string' || !FILE_ID.test(fileId)) throw new SourceError('validation', 'Not a photo id', {code: 'request_invalid'});
+      for (let attempt = 0; ; attempt++) {
+        let token;
+        try { token = await session.token(attempt > 0); }
+        catch (error) { throw new SourceError(/network|timeout/i.test(`${error?.code} ${error?.message}`) ? 'network' : 'auth', 'No token', {cause: error}); }
+        if (!token) throw new SourceError('auth', 'No signed-in account', {status: 401});
+        const uid = session.user?.uid;
+        if (!uid) throw new SourceError('auth', 'No signed-in account', {status: 401});
+        const url = storageUrl('', `?name=${encodeURIComponent(`apps/familyTree/storyIncoming/${uid}/${fileId}`)}&uploadType=media`);
+        let body;  // the bytes are read once per try: a request with a plain buffer is one a proxy or a test double can see in full
+        try { body = await file.arrayBuffer(); } catch (error) { throw new SourceError('network', 'The file cannot be read', {cause: error}); }
+        const status = await new Promise((resolve, reject) => {
+          const request = new XMLHttpRequest();
+          const abort = () => request.abort();
+          if (signal) { if (signal.aborted) { reject(new SourceError('network', 'Upload cancelled', {cancelled: true})); return; } signal.addEventListener('abort', abort, {once: true}); }
+          request.open('POST', url);
+          request.setRequestHeader('Authorization', 'Firebase ' + token);
+          request.setRequestHeader('Content-Type', type);
+          request.timeout = 10 * 60 * 1000;
+          if (onProgress) request.upload.onprogress = event => { if (event.lengthComputable && event.total) onProgress(Math.min(100, Math.floor(event.loaded * 100 / event.total))); };
+          const done = fn => value => { signal?.removeEventListener('abort', abort); fn(value); };
+          request.onload = done(() => resolve(request.status));
+          request.onerror = done(() => reject(new SourceError('network', 'Upload failed')));
+          request.ontimeout = done(() => reject(new SourceError('network', 'Upload timed out')));
+          request.onabort = done(() => reject(new SourceError('network', 'Upload cancelled', {cancelled: true})));
+          request.send(body);
+        });
+        if (status === 401 && attempt === 0) continue;  // the token may have just expired
+        stats.uploads++;
+        if (status >= 200 && status < 300) { onProgress?.(100); return null; }
+        throw new SourceError(typeOf(status), `HTTP ${status}: story photo upload`, {status});
+      }
+    }
+    /* Removes an uploaded file that no story will use (× or Cancel); the rules let only its owner do it. A failure is
+       not an error of the screen: the bucket's lifecycle rule removes what is left. */
+    async function discardStoryPhoto(fileId) {
+      const uid = session.user?.uid;
+      if (typeof fileId !== 'string' || !FILE_ID.test(fileId) || !uid) return null;
+      try {
+        await send(storageUrl(`/${encodeURIComponent(`apps/familyTree/storyIncoming/${uid}/${fileId}`)}`, ''), {}, 'storage', {method: 'DELETE'}, async response => response.status);
+      } catch {}
+      return null;
+    }
+    async function storyPhotoBlob(storyId, photo, kind) {
+      if (!STORY_ID.test(storyId) || !photoRef(photo) || !['thumb', 'original'].includes(kind)) throw new SourceError('notfound', 'Not a photo of a story');
+      const name = kind === 'thumb' ? 'thumb.webp' : `original.${EXTENSION[photo.contentType]}`;
+      const path = `apps/familyTree/storyPhotos/${storyId}/${photo.fileId}/${name}`;
+      stats.objects++;
+      return send(storageUrl(`/${encodeURIComponent(path)}`, '?alt=media'), {}, 'storage', kind === 'thumb' ? {priority: 'low'} : {}, async response => {
+        if (!response.ok) throw new SourceError(typeOf(response.status), `HTTP ${response.status}: story photo`, {status: response.status});
+        try { const blob = await response.blob(); stats.bytes += blob.size; return blob; } catch (error) { throw cut('The photo', error); }
+      });
+    }
 
     async function photoLinks() {
       const portraits = {};
@@ -255,6 +320,9 @@ window.GenealogyFamilySource = (() => {
       createStory,
       updateStory,
       deleteStory,
+      uploadStoryPhoto,
+      discardStoryPhoto,
+      storyPhotoBlob,
       thumbBlob: portrait => object(portrait.thumb, 'low'),
       originalBlob: portrait => object(portrait.original)
     };

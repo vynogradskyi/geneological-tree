@@ -1,6 +1,6 @@
 {
   "schema": "familyTree/story-cases@1",
-  "description": "Shared story write contract (STORY-029): POST /v1/family-tree/stories by a linked family member over the tree of tests/fixtures/firestore/expected-bundle.json. Each request gets a fresh story id from the test. {\"$repeat\": s, \"count\": n} is expanded to s repeated n times (lengths are Unicode code points). schemaValid: whether the request (without the server-owned fields authorUid, updatedBy, createdAt, updatedAt, version, personIds, schema, treeId, photos) passes $defs/storyWrite of Data/Information/family-tree-story.schema.json. Copied to platform tests/fixtures/family-stories/.",
+  "description": "Shared story write contract (STORY-029): POST /v1/family-tree/stories by a linked family member over the tree of tests/fixtures/firestore/expected-bundle.json. Each request gets a fresh story id from the test. {\"$repeat\": s, \"count\": n} is expanded to s repeated n times (lengths are Unicode code points). schemaValid: whether the request (without the server-owned fields authorUid, updatedBy, createdAt, updatedAt, version, personIds, schema, treeId; photos, STORY-034, is a client field but no case sends one) passes $defs/storyWrite of Data/Information/family-tree-story.schema.json. Copied to platform tests/fixtures/family-stories/.",
   "cases": [
     {
       "name": "valid-mixed-participants",

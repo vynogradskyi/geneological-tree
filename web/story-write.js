@@ -15,7 +15,8 @@
    GenealogyStoryWrite.newId()                        a story id: 20 characters [A-Za-z0-9]
    GenealogyStoryWrite.failure(error)                 {kind, field?} of a SourceError of a write (what the screen says)
    GenealogyStoryWrite.drafts({storage, flagged, now})   the draft of a NEW story, one per account:
-       key familyTree.storyDraft.<uid>, value {v, title, text, participants: [personId], savedAt} — nothing else
+       key familyTree.storyDraft.<uid>, value {v, title, text, participants: [personId], photos?: how many photos
+       the form had (STORY-034: a number only, the photos are never kept), savedAt} — nothing else
        bind(uid)    the account of the family mode: the drafts of every other account are deleted
        unbind()     nobody (sign-out, another account, revoked access, a guest): every draft is deleted, writes stop
        read()       the draft of the bound account or null (a damaged record is deleted and counts as none)
@@ -54,7 +55,7 @@ window.GenealogyStoryWrite = (() => {
   /* POST: {id, title, language, body, participants}; PUT: the same with baseVersion instead of id. The people are added
      by the button (via 'plus'); marks in the text are STORY-035. */
   const flat = story => story.body.map(segment => (segment.type === 'text' ? segment.text : segment.text || segment.savedName)).join('');
-  function request(form, {id, language, baseVersion, base}) {
+  function request(form, {id, language, baseVersion, base, photos}) {
     const value = normalize(form);
     // An edit that leaves the text as it was keeps the marks of the story (and how each person was added).
     // The server wants 'mention' in a person's via exactly when the body marks that person, and every marked person to be a participant:
@@ -68,7 +69,10 @@ window.GenealogyStoryWrite = (() => {
       participants: value.participants.map(personId => {
         const known = (via.get(personId) || []).filter(kind => keep || kind !== 'mention');
         return {personId, via: known.length ? [...known] : ['plus']};
-      })};
+      }),
+      // The photos of the story (STORY-034): the ids of the files in the order of the author; without the field the server
+      // keeps the stored photos, with an empty list it removes them.
+      ...(Array.isArray(photos) ? {photos: photos.map(photo => ({fileId: photo.fileId}))} : {})};
   }
   function fromStory(story) {
     return {title: story.title,
@@ -89,7 +93,8 @@ window.GenealogyStoryWrite = (() => {
   }
 
   /* What the screen says about a failed write. kind: network | rate | server | auth | forbidden | not_linked | gone |
-     version_conflict | story_exists | unknown_person | invalid, or a field of the form (title | text | participants). */
+     version_conflict | story_exists | unknown_person | invalid | photo (a photo the server refused: {code, index}), or a
+     field of the form (title | text | participants). */
   function failure(error) {
     const code = error?.code;
     switch (error?.type) {
@@ -103,6 +108,7 @@ window.GenealogyStoryWrite = (() => {
       case 'validation': {
         const field = {title_invalid: 'title', text_invalid: 'text', participants_invalid: 'participants'}[code];
         if (field) return {kind: 'field', field};
+        if (['photo_missing', 'photo_too_large', 'photo_type', 'photo_unreadable', 'photos_invalid'].includes(code)) return {kind: 'photo', code, index: Number.isInteger(error.index) ? error.index : null};
         return {kind: code === 'unknown_person' ? 'unknown_person' : 'invalid'};
       }
       default: return {kind: 'server'};
@@ -125,6 +131,7 @@ window.GenealogyStoryWrite = (() => {
     function valid(value) {
       return value && typeof value === 'object' && value.v === 1 && typeof value.title === 'string' && typeof value.text === 'string'
         && Array.isArray(value.participants) && value.participants.length <= DRAFT_MAX.participants && value.participants.every(id => typeof id === 'string' && PERSON.test(id))
+        && (value.photos === undefined || (Number.isInteger(value.photos) && value.photos >= 0 && value.photos <= 3))  // how many photos there were (STORY-034): never the photos
         && typeof value.savedAt === 'string' && !Number.isNaN(Date.parse(value.savedAt))
         && value.title.length <= DRAFT_MAX.chars && value.text.length <= DRAFT_MAX.chars;  // over the story limits is still the author's text: Save says «too long», nothing is lost
     }
@@ -141,15 +148,16 @@ window.GenealogyStoryWrite = (() => {
         if (raw === null) return null;
         try { value = JSON.parse(raw); } catch { value = null; }
         if (!valid(value)) { drop(key); return null; }
-        return {title: value.title, text: value.text, participants: [...value.participants], savedAt: value.savedAt};
+        return {title: value.title, text: value.text, participants: [...value.participants], ...(value.photos ? {photos: value.photos} : {}), savedAt: value.savedAt};
       },
       has() { const key = own(); try { return !!key && area().getItem(key) !== null; } catch { return false; } },
       write(form) {
         const key = own();
         if (!key || (flagged && !flagged()) || String(form.title ?? '').length > DRAFT_MAX.chars || String(form.text ?? '').length > DRAFT_MAX.chars || form.participants.length > DRAFT_MAX.participants) return null;
-        const record = {v: 1, title: String(form.title ?? ''), text: String(form.text ?? ''), participants: [...form.participants], savedAt: new Date((now || Date.now)()).toISOString()};
+        const record = {v: 1, title: String(form.title ?? ''), text: String(form.text ?? ''), participants: [...form.participants],
+          ...(form.photos > 0 ? {photos: Math.min(3, Math.floor(form.photos))} : {}), savedAt: new Date((now || Date.now)()).toISOString()};
         try { area().setItem(key, JSON.stringify(record)); broken = false; } catch { broken = true; return null; }
-        return {title: record.title, text: record.text, participants: record.participants, savedAt: record.savedAt};
+        return {title: record.title, text: record.text, participants: record.participants, ...(record.photos ? {photos: record.photos} : {}), savedAt: record.savedAt};
       },
       remove() { const key = own(); if (key) drop(key); },
       available() { return !!uid && !broken && !!area(); }

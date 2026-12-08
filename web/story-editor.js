@@ -16,7 +16,8 @@
           find(query, selectedIds) → [{view, detail}], language() → 'pl'|'ru'|'en'|'uk', drafts (GenealogyStoryWrite.drafts),
           submit(request, {mode, id}) → Promise<story> (rejects with SourceError; the page has already re-checked the right
           of the account after a 403 and has ended the family mode when it is gone), latest(id) → Promise<story>,
-          saved(story, mode), close(reason: 'cancel' | 'gone'), escapeHandled()} */
+          saved(story, mode), close(reason: 'cancel' | 'gone'), escapeHandled(),
+          photos: {upload, discard, url} (STORY-034: the field «Zdjęcia (N z 3)» of web/story-photos.js; without it, no field)} */
 window.GenealogyStoryEditor = (() => {
   const W = () => window.GenealogyStoryWrite;
   const i18n = () => window.GenealogyI18n;
@@ -43,7 +44,7 @@ window.GenealogyStoryEditor = (() => {
     const blank = () => ({title: '', text: '', participants: personId ? [personId] : []});
     const state = {
       mode, form: blank(), initial: null, names: new Map(), errors: {}, banner: null, busy: false, search: null, confirm: null,
-      draftAt: null, dropped: 0, attempt: null, base: story ?? null, baseVersion: story?.version ?? null, disposed: false, draftFailed: false, timer: 0
+      draftAt: null, dropped: 0, draftPhotos: 0, attempt: null, base: story ?? null, baseVersion: story?.version ?? null, disposed: false, draftFailed: false, timer: 0
     };
     if (isNew) {
       const saved = drafts.read();
@@ -51,7 +52,7 @@ window.GenealogyStoryEditor = (() => {
         const known = saved.participants.filter(id => page.nameOf(id) !== null);
         state.dropped = saved.participants.length - known.length;
         state.form = {title: saved.title, text: saved.text, participants: known};
-        state.draftAt = saved.savedAt;
+        state.draftAt = saved.savedAt; state.draftPhotos = saved.photos || 0;
       }
     } else {
       state.form = W().fromStory(story);
@@ -75,6 +76,7 @@ window.GenealogyStoryEditor = (() => {
       textLabel: h('label', {for: ids.text}), textHint: h('p', {id: `${ids.text}-hint`, class: 'story-hint'}), textError: h('p', {id: `${ids.text}-error`, class: 'story-error', hidden: true}),
       draft: h('div', {class: 'story-draft'}), draftText: h('p', {class: 'story-draft-text', role: 'status'}), draftDelete: h('button', {type: 'button', class: 'story-draft-delete'}),
       cancel: h('button', {type: 'button', class: 'story-cancel'}), save: h('button', {type: 'submit', class: 'primary story-save'}),
+      photos: h('div', {class: 'story-field story-photos-wrap'}), photosWait: h('p', {class: 'story-error', role: 'alert', hidden: true}),
       confirm: h('div', {class: 'story-confirm', role: 'alertdialog', hidden: true}), live: h('p', {class: 'sr-only', role: 'status', 'aria-live': 'polite'})
     };
     title.setAttribute('aria-describedby', `${ids.title}-hint ${ids.title}-error`);
@@ -85,7 +87,7 @@ window.GenealogyStoryEditor = (() => {
     const element = h('form', {class: 'story-editor', novalidate: true, 'aria-labelledby': ids.heading},
       h('div', {class: 'story-editor-body'}, ref.eyebrow, ref.heading, ref.help, ref.banner,
         h('div', {class: 'story-field'}, ref.titleLabel, title, ref.titleHint, ref.titleError), fieldset,
-        h('div', {class: 'story-field'}, ref.textLabel, text, ref.textHint, ref.textError), ref.live),
+        h('div', {class: 'story-field'}, ref.textLabel, text, ref.textHint, ref.textError), ref.photos, ref.live),
       actions);
     if (isNew) { element.dataset.storyEditor = 'new'; } else { element.dataset.storyEditor = 'edit'; element.dataset.storyId = story.id; }
 
@@ -96,17 +98,26 @@ window.GenealogyStoryEditor = (() => {
       const start = blank().participants;
       return !state.form.title.trim() && !state.form.text.trim() && state.form.participants.length === start.length && state.form.participants.every((id, index) => id === start[index]);
     };
-    const dirty = () => (isNew ? !isBlank() : !W().same(state.form, state.initial));
+    const dirty = () => (isNew ? !isBlank() || photoCount() > 0 : !W().same(state.form, state.initial) || !!photosField?.changed());
     const nameOf = id => page.nameOf(id) ?? state.names.get(id) ?? null;
     const draftOn = () => isNew && drafts.available() && !state.draftFailed;
     const draftsBound = () => isNew && !!drafts.uid;
+
+    /* ---- the photos (STORY-034): the field draws and uploads; the editor only asks it what to send and when to wait ---- */
+    const photosField = page.photos ? window.GenealogyStoryPhotos.field({page, story, announce: message => say(message), onChange: () => {
+      ref.photosWait.hidden = true;
+      if (state.banner?.kind === 'photo') { state.banner = null; paintBanner(); }
+      changed();
+    }}) : null;
+    if (photosField) { ref.photos.append(photosField.element, ref.photosWait); if (isNew && state.draftPhotos) photosField.restoreHint(state.draftPhotos); }
+    const photoCount = () => photosField?.count() || 0;
 
     /* ---- the draft of a new story ---- */
     function flushDraft() {
       clearTimeout(state.timer); state.timer = 0;
       if (!isNew || state.disposed) return;
       if (isBlank()) { drafts.remove(); state.draftAt = null; paintDraft(); return; }
-      const saved = drafts.write(state.form);
+      const saved = drafts.write({...state.form, photos: photoCount()});
       state.draftFailed = !saved;  // not saved (too big, or this browser signed out elsewhere): say so, never keep an old «saved at»
       if (saved) state.draftAt = saved.savedAt; else { state.draftAt = null; drafts.remove(); }
       paintDraft();
@@ -157,6 +168,8 @@ window.GenealogyStoryEditor = (() => {
       ref.dropped.hidden = !state.dropped;
       ref.dropped.textContent = state.dropped ? t('Z szkicu usunięto uczestników, których nie ma już w drzewie: {value}.', {value: state.dropped}) : '';
       paintErrors(); paintPeople(); paintSearch(); paintDraft(); paintBanner(); paintConfirm(); paintBusy();
+      photosField?.paint();
+      ref.photosWait.textContent = ref.photosWait.hidden ? '' : t('Poczekaj, aż zdjęcia zostaną wysłane, albo usuń je.');
     }
     function paintDraft() {
       ref.draft.hidden = !draftsBound();  // an edit has no draft, and without an account id there is none to promise
@@ -246,6 +259,7 @@ window.GenealogyStoryEditor = (() => {
         case 'unknown_person': return t('Jednej z osób nie ma już w drzewie. Usuń ją z uczestników i zapisz ponownie.');
         case 'version_conflict': return t(info.checking ? 'Sprawdzam aktualną wersję historii…' : 'Ktoś zmienił tę historię, gdy ją edytowałeś. Możesz zapisać swoją wersję albo wczytać aktualną.');
         case 'gone': return t('Tej historii już nie ma — została usunięta.');
+        case 'photo': return t('Serwer nie przyjął zdjęć. Usuń je i dodaj ponownie.');
         default: return `${one('Nie udało się zapisać historii. Spróbuj ponownie.', 'Nie udało się zapisać zmian. Spróbuj ponownie.')} ${kept}`;
       }
     }
@@ -287,6 +301,7 @@ window.GenealogyStoryEditor = (() => {
       element.setAttribute('aria-busy', state.busy ? 'true' : 'false');
       ref.save.disabled = state.busy; ref.cancel.disabled = state.busy; ref.draftDelete.disabled = state.busy; ref.add.disabled = state.busy;
       title.readOnly = state.busy; text.readOnly = state.busy;
+      photosField?.setBusy(state.busy);
       ref.save.textContent = state.busy ? t('Zapisuję…') : t('Zapisz');
       if (state.busy) ref.save.removeAttribute('aria-label'); else ref.save.setAttribute('aria-label', t('Zapisz historię'));  // the name always contains the visible text
       for (const button of ref.people.querySelectorAll('button')) button.disabled = state.busy;
@@ -331,20 +346,21 @@ window.GenealogyStoryEditor = (() => {
     }
     function deleteDraft() {
       drafts.remove();
+      photosField?.discardAll(); photosField?.reset();
       clearTimeout(state.timer); state.timer = 0;
-      state.draftAt = null; state.confirm = null; state.errors = {}; state.banner = null; state.attempt = null; state.dropped = 0;
+      state.draftAt = null; state.draftPhotos = 0; state.confirm = null; state.errors = {}; state.banner = null; state.attempt = null; state.dropped = 0;
       state.form = blank(); title.value = ''; text.value = '';
       paintCaptions();
       title.focus();
       say(t('Szkic usunięty. Zaczynasz od nowa.'));
     }
-    function discard() { dispose(); page.close('cancel'); }
+    function discard() { photosField?.discardAll(); dispose(); page.close('cancel'); }
     function requestClose() {
       if (state.busy) return;
       if (state.confirm) { closeConfirm(); return; }
-      if (isNew) { flushDraft(); dispose(); page.close('cancel'); return; }
+      if (isNew) { flushDraft(); photosField?.discardAll(); dispose(); page.close('cancel'); return; }
       if (dirty()) { state.confirm = 'discard'; paintConfirm(); ref.confirm.querySelector('.story-confirm-safe').focus(); return; }
-      dispose(); page.close('cancel');
+      photosField?.discardAll(); dispose(); page.close('cancel');
     }
     function firstError() {
       if (state.errors.title) return title;
@@ -359,10 +375,17 @@ window.GenealogyStoryEditor = (() => {
       paintErrors();
       const bad = firstError();
       if (bad) { bad.focus(); return; }
+      if (photosField?.pending()) {  // a photo is still on its way: its id is not in the request yet
+        ref.photosWait.hidden = false; ref.photosWait.textContent = t('Poczekaj, aż zdjęcia zostaną wysłane, albo usuń je.');
+        (photosField.element.querySelector('[data-state="uploading"] .story-photo-remove') || photosField.element).focus();
+        return;
+      }
+      ref.photosWait.hidden = true;
       state.confirm = null; paintConfirm();
       state.busy = true; paintBusy();
       if (isNew) flushDraft();
-      const form = state.form, wanted = signature(form);
+      const photos = photosField ? photosField.request() : undefined;
+      const form = state.form, wanted = signature(form) + JSON.stringify(photos || []);
       // A retry of the same attempt keeps the language of its first try: only a change of the story itself starts a new attempt.
       const language = !isNew ? story.language : state.attempt?.signature === wanted ? state.attempt.language : page.language();
       let id, baseVersion;
@@ -371,7 +394,7 @@ window.GenealogyStoryEditor = (() => {
         id = state.attempt.id;
       } else baseVersion = override.baseVersion ?? state.baseVersion;
       let saved = null, failure = null, request = null;
-      try { saved = await page.submit(request = W().request(form, isNew ? {id, language} : {baseVersion, language, base: state.base}), {mode, id: isNew ? id : story.id}); }
+      try { saved = await page.submit(request = W().request(form, isNew ? {id, language, photos} : {baseVersion, language, base: state.base, photos}), {mode, id: isNew ? id : story.id}); }
       catch (caught) { failure = caught || new Error('failed'); }
       if (state.disposed) return;  // the family mode ended meanwhile: nothing of the form is shown again
       state.busy = false;
@@ -413,6 +436,11 @@ window.GenealogyStoryEditor = (() => {
         state.errors = {[name]: own[name] || (caught?.type === 'toolarge' ? 'tooLong' : 'refused')};  // 413: the text is too long for the server
         paintErrors();
         (name === 'title' ? title : name === 'text' ? text : ref.add).focus();
+        return;
+      }
+      if (info.kind === 'photo' && photosField?.reject(info.index, info.code)) {  // the photo stays as failed: × removes it, the next «Zapisz» goes without it
+        state.attempt = null;
+        (photosField.element.querySelector('[data-state="failed"] .story-photo-remove') || photosField.element).focus();
         return;
       }
       if (info.kind === 'unknown_person') { state.banner = info; paintBanner(); ref.banner.focus(); return; }
@@ -461,6 +489,7 @@ window.GenealogyStoryEditor = (() => {
     function dispose() {
       if (state.disposed) return;
       clearTimeout(state.timer); state.timer = 0;
+      photosField?.dispose();
       state.disposed = true;
       document.removeEventListener('visibilitychange', leaving);
       window.removeEventListener('pagehide', flushDraft);

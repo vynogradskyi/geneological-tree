@@ -28,6 +28,7 @@ contexts are two devices of one family.
 """
 import datetime
 import hashlib
+import io
 import json
 from pathlib import Path
 import re
@@ -60,6 +61,26 @@ STORY_ID = re.compile(r'[A-Za-z0-9]{20}')
 PERSON_ID = re.compile(r'person_[0-9]{4,}')
 LIMITS = {'title': 200, 'text': 20000, 'mention': 100, 'segments': 2000, 'mentions': 200, 'participants': 50}
 STORY_LANGUAGES = ('pl', 'ru', 'en', 'uk')
+# Story photos (STORY-034): the rules of the incoming prefix and the checks of the server of platform-api (stories/photos.ts)
+PHOTO_BYTES = 10485760
+UPLOAD_TYPES = ('image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif')
+FILE_ID = re.compile(r'[A-Za-z0-9]{20}')
+HEIF_BRANDS = (b'heic', b'heix', b'hevc', b'hevx', b'heim', b'heis', b'mif1', b'msf1', b'heif')
+EXTENSIONS = {'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp'}
+INCOMING, FINAL = 'apps/familyTree/storyIncoming', 'apps/familyTree/storyPhotos'
+
+
+def sniff(data):
+    """The type of an image by its first bytes (never by a name or a declared type), or None."""
+    if data[:3] == b'\xff\xd8\xff':
+        return 'image/jpeg'
+    if data[:8] == b'\x89PNG\r\n\x1a\n':
+        return 'image/png'
+    if data[:4] == b'RIFF' and data[8:12] == b'WEBP':
+        return 'image/webp'
+    if data[4:8] == b'ftyp' and data[8:12] in HEIF_BRANDS:
+        return 'image/heif' if data[8:12] in (b'mif1', b'heif', b'msf1') else 'image/heic'
+    return None
 
 SDK_STUB = """
 (function () {
@@ -133,6 +154,8 @@ class FamilyMock:
         self.tombstones = {}         # STORY-033: id -> uid of the author of a deleted story
         self.clock = {'last': ''}    # createdAt never goes back, however many contexts write
         self.write_faults = []       # the next writes that fail: 'abort' | (status, body)
+        self.incoming = {}           # STORY-034: (uid, fileId) -> (bytes, contentType) of the incoming prefix of Cloud Storage
+        self.upload_faults = []      # the next uploads that fail: 'abort' | a status
         self.me_missing = False     # an API without GET /me (an older platform-api): 404
         self.log = []
         self.api_fault = None        # callable(path) -> (status, body) or None
@@ -153,7 +176,7 @@ class FamilyMock:
 
     def share_state(self, other):
         """This mock is another device of the same server: the accounts, the links and the stories are the same."""
-        for name in ('access', 'links', 'link_sources', 'stories', 'tombstones', 'clock', 'views'):
+        for name in ('access', 'links', 'link_sources', 'stories', 'tombstones', 'clock', 'views', 'incoming', 'objects'):
             setattr(self, name, getattr(other, name))
         self.stories_enabled = other.stories_enabled
         return self
@@ -212,9 +235,13 @@ class FamilyMock:
             if path == PREFIX + '/stories' or path.startswith(PREFIX + '/stories/'):  # STORY-033: the writes of the stories
                 return route.fulfill(status=204, headers={**self.cors(), 'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS',
                                                           'access-control-allow-headers': 'Authorization, If-None-Match, Content-Type'})
+            if kind == 'storage':  # STORY-034: the upload and the clean-up of a photo (the bucket's CORS entry of family:storage)
+                return route.fulfill(status=204, headers={**self.cors(), 'access-control-allow-methods': 'GET, HEAD, POST, DELETE, OPTIONS',
+                                                          'access-control-allow-headers': 'Authorization, Content-Type'})
             return route.fulfill(status=204, headers={**self.cors(), 'access-control-allow-methods': 'GET, OPTIONS'})
         self.log.append({'kind': kind, 'method': route.request.method, 'url': url, 'headers': dict(route.request.headers),
-                         'body': route.request.post_data if route.request.method in ('POST', 'PUT', 'DELETE') else None})
+                         'body': route.request.post_data if route.request.method in ('POST', 'PUT', 'DELETE') and kind != 'storage' else None,
+                         'bytes': len(route.request.post_data_buffer or b'') if kind == 'storage' and route.request.method == 'POST' else None})
         for hold in self.holds:
             if hold['kind'] == kind and hold['contains'] in url and hold.get('method') in (None, route.request.method) and (
                     not hold['token'] or route.request.headers.get('authorization', '').startswith(f"Bearer token-{hold['token']}")):
@@ -368,8 +395,8 @@ class FamilyMock:
         """platform-api parseStoryWrite: (input, None) or (None, code of a 400)."""
         if not isinstance(raw, dict):
             return None, 'request_invalid'
-        raw = {key: value for key, value in raw.items() if key not in ('authorUid', 'updatedBy', 'createdAt', 'updatedAt', 'version', 'personIds', 'schema', 'treeId', 'photos')}
-        if set(raw) - {'title', 'language', 'body', 'participants', 'id' if mode == 'create' else 'baseVersion'}:
+        raw = {key: value for key, value in raw.items() if key not in ('authorUid', 'updatedBy', 'createdAt', 'updatedAt', 'version', 'personIds', 'schema', 'treeId')}
+        if set(raw) - {'title', 'language', 'body', 'participants', 'photos', 'id' if mode == 'create' else 'baseVersion'}:
             return None, 'request_invalid'
         if mode == 'create' and not (isinstance(raw.get('id'), str) and STORY_ID.fullmatch(raw['id'])):
             return None, 'request_invalid'
@@ -421,9 +448,15 @@ class FamilyMock:
             people.append({'personId': item['personId'], 'via': sorted(via)})
         if not 1 <= len(people) <= LIMITS['participants'] or len({item['personId'] for item in people}) != len(people):
             return None, 'participants_invalid'
-        return {'id': raw.get('id'), 'baseVersion': raw.get('baseVersion'), 'title': title, 'language': raw['language'], 'body': segments, 'participants': people}, None
+        photos = raw.get('photos')
+        if photos is not None and not (isinstance(photos, list) and len(photos) <= 3 and all(
+                isinstance(item, dict) and set(item) == {'fileId'} and isinstance(item['fileId'], str) and FILE_ID.fullmatch(item['fileId']) for item in photos)
+                and len({item['fileId'] for item in photos}) == len(photos)):
+            return None, 'photos_invalid'
+        return {'id': raw.get('id'), 'baseVersion': raw.get('baseVersion'), 'title': title, 'language': raw['language'], 'body': segments,
+                'participants': people, 'photos': [item['fileId'] for item in photos] if photos is not None else None}, None
 
-    def build_story(self, parsed, uid, story_id, previous=None):
+    def build_story(self, parsed, uid, story_id, previous=None, photos=None):
         """platform-api buildStory: the people must be in the tree (or already in the story), the marks must agree with the people."""
         order = set(json.loads(self.views['tree.json'])['personOrder'])
         kept = {}
@@ -457,7 +490,7 @@ class FamilyMock:
         return {'schema': 'familyTree/story@1', 'id': story_id, 'treeId': 'main', 'title': parsed['title'], 'language': parsed['language'],
                 'body': [segment if segment['type'] == 'text' else {**segment, 'savedName': name(segment['personId'])} for segment in parsed['body']],
                 'participants': [{'personId': item['personId'], 'via': item['via'], 'savedName': name(item['personId'])} for item in parsed['participants']],
-                'personIds': [item['personId'] for item in parsed['participants']], 'photos': previous['photos'] if previous else [],
+                'personIds': [item['personId'] for item in parsed['participants']], 'photos': photos if photos is not None else previous['photos'] if previous else [],
                 'authorUid': previous['authorUid'] if previous else uid, 'createdAt': previous['createdAt'] if previous else now,
                 'updatedAt': now, 'updatedBy': uid, 'version': previous['version'] + 1 if previous else 1}, None
 
@@ -492,14 +525,19 @@ class FamilyMock:
                 return self.reply(route, 409, {'error': 'story_exists'}, no_store)
             if existing:
                 same = (existing['authorUid'] == uid and existing['title'] == parsed['title'] and existing['language'] == parsed['language']
+                        and [item['fileId'] for item in existing['photos']] == (parsed['photos'] or [])
                         and [(item['personId'], item['via']) for item in existing['participants']] == [(item['personId'], item['via']) for item in parsed['participants']]
                         and [(segment['type'], segment.get('text'), segment.get('personId')) for segment in existing['body']] == [(segment['type'], segment.get('text'), segment.get('personId')) for segment in parsed['body']])
                 if same:
                     return self.reply(route, 200, {'story': self.story_view(uid, existing)}, no_store)
                 return self.reply(route, 409, {'error': 'story_exists'}, no_store)
-            story, code = self.build_story(parsed, uid, parsed['id'])
+            refs, failure, made, consumed = self.finalize_photos(uid, parsed['id'], parsed['photos'], None)
+            if failure:
+                return self.reply(route, 400, {'error': 'validation', 'code': failure[0], **({'index': failure[1]} if failure[1] is not None else {})}, no_store)
+            story, code = self.build_story(parsed, uid, parsed['id'], photos=refs)
             if code:
                 return self.reply(route, 400, {'error': 'validation', 'code': code}, no_store)
+            self.commit_photos(made, consumed, [])
             self.stories[story['id']] = story
             return self.reply(route, 201, {'story': self.story_view(uid, story)}, no_store)
         previous = self.stories.get(story_id)
@@ -509,11 +547,116 @@ class FamilyMock:
             return self.reply(route, 403, {'error': 'forbidden'}, no_store)
         if previous['version'] != parsed['baseVersion']:
             return self.reply(route, 409, {'error': 'version_conflict'}, no_store)
-        story, code = self.build_story(parsed, uid, story_id, previous)
+        refs, failure, made, consumed = self.finalize_photos(uid, story_id, parsed['photos'], previous)
+        if failure:
+            return self.reply(route, 400, {'error': 'validation', 'code': failure[0], **({'index': failure[1]} if failure[1] is not None else {})}, no_store)
+        story, code = self.build_story(parsed, uid, story_id, previous, photos=refs if parsed['photos'] is not None else None)
         if code:
             return self.reply(route, 400, {'error': 'validation', 'code': code}, no_store)
+        self.commit_photos(made, consumed, [item['fileId'] for item in previous['photos'] if item['fileId'] not in {ref['fileId'] for ref in story['photos']}], story_id)
         self.stories[story_id] = story
         return self.reply(route, 200, {'story': self.story_view(uid, story)}, no_store)
+
+    # -- the photos of the stories (STORY-034): what platform-api does in stories/photos.ts -------------------------------------
+    def finalize_photos(self, uid, story_id, requested, previous):
+        """The photos of a write: (refs, failure (code, index) | None, objects to create, incoming to consume). A photo the story has is kept;
+        a new one is taken from the incoming file of the writer and checked by its bytes. Nothing is written here."""
+        if requested is None:
+            return None, None, {}, []
+        kept = {item['fileId']: item for item in (previous or {}).get('photos', [])}
+        refs, made, consumed = [], {}, []
+        for index, file_id in enumerate(requested):
+            if file_id in kept:
+                refs.append(kept[file_id])
+                continue
+            entry = self.incoming.get((uid, file_id))
+            if entry is None:
+                return None, ('photo_missing', index), {}, []
+            data, _declared = entry
+            if len(data) > PHOTO_BYTES:
+                return None, ('photo_too_large', index), {}, []
+            kind = sniff(data)
+            if kind is None:
+                return None, ('photo_type', index), {}, []
+            from PIL import Image, ImageOps
+            converted = kind in ('image/heic', 'image/heif')
+            try:
+                if converted:  # the server converts HEIC; here a stand-in picture of the size of the synthetic fixture
+                    picture = Image.new('RGB', (96, 64), (120, 160, 120))
+                    buffer = io.BytesIO()
+                    picture.save(buffer, 'JPEG', quality=95)
+                    stored, kind = buffer.getvalue(), 'image/jpeg'
+                else:
+                    picture = Image.open(io.BytesIO(data))
+                    picture.load()
+                    stored = data
+                shown = ImageOps.exif_transpose(picture)
+                preview = shown.copy()
+                preview.thumbnail((480, 480))
+                buffer = io.BytesIO()
+                preview.convert('RGB').save(buffer, 'WEBP', quality=80)
+                thumb = buffer.getvalue()
+            except Exception:
+                return None, ('photo_unreadable', index), {}, []
+            base = f'{FINAL}/{story_id}/{file_id}'
+            made[f'{base}/original.{EXTENSIONS[kind]}'] = stored
+            made[f'{base}/thumb.webp'] = thumb
+            refs.append({'fileId': file_id, 'contentType': kind, 'size': len(stored), 'width': shown.size[0], 'height': shown.size[1],
+                         'sha256': sha256(stored), **({'convertedFrom': 'heic'} if converted else {}),
+                         'thumb': {'size': len(thumb), 'width': preview.size[0], 'height': preview.size[1], 'sha256': sha256(thumb)}})
+            consumed.append((uid, file_id))
+        return refs, None, made, consumed
+
+    def commit_photos(self, made, consumed, removed, story_id=None):
+        self.objects.update(made)
+        for key in consumed:
+            self.incoming.pop(key, None)
+        for file_id in removed:
+            self.drop_objects(f'{FINAL}/{story_id}/{file_id}/')
+
+    def drop_objects(self, prefix):
+        for name in [name for name in self.objects if name.startswith(prefix)]:
+            del self.objects[name]
+
+    def storage_objects(self):
+        """Objects of the story photos in Cloud Storage: the final ones and the uploads nobody has used yet."""
+        return {'final': sorted(name for name in self.objects if name.startswith(FINAL + '/')),
+                'incoming': sorted(f'{INCOMING}/{uid}/{file_id}' for uid, file_id in self.incoming)}
+
+    def expire_incoming(self):
+        """The lifecycle rule of the bucket (family:storage): what nobody used is gone after a day or two."""
+        self.incoming.clear()
+
+    def upload_photo(self, route, request, uid, query):
+        """Create in the incoming prefix: storage.rules of platform (Google account, access, a link, own folder, no overwrite, 1 byte to 10 MiB,
+        an image type, no custom metadata)."""
+        if self.upload_faults:
+            fault = self.upload_faults.pop(0)
+            if fault == 'store-abort':  # the file arrived, the answer did not
+                match = re.fullmatch(INCOMING + r'/([^/]+)/([A-Za-z0-9]{20})', (query.get('name') or [''])[0])
+                if match and match.group(1) == uid:
+                    self.incoming[(uid, match.group(2))] = (request.post_data_buffer or b'', request.headers.get('content-type', '').split(';')[0].strip())
+                return route.abort('internetdisconnected')
+            return route.abort('internetdisconnected') if fault == 'abort' else self.reply(route, fault, {'error': {'code': fault}})
+        name = (query.get('name') or [''])[0]
+        match = re.fullmatch(INCOMING + r'/([^/]+)/([A-Za-z0-9]{20})', name)
+        data = request.post_data_buffer or b''
+        declared = request.headers.get('content-type', '').split(';')[0].strip()
+        if (not match or match.group(1) != uid or self.access.get(uid) not in ('viewer', 'editor', 'admin') or not self.linked(uid)
+                or (uid, match.group(2)) in self.incoming or not 0 < len(data) <= PHOTO_BYTES or declared not in UPLOAD_TYPES
+                or 'token' in query or any(key.startswith('firebaseStorage') for key in query)):
+            return self.reply(route, 403, {'error': {'code': 403}})
+        self.incoming[(uid, match.group(2))] = (data, declared)
+        self.reply(route, 200, {'name': name, 'bucket': BUCKET, 'size': str(len(data)), 'contentType': declared})
+
+    def delete_upload(self, route, uid, name):
+        match = re.fullmatch(INCOMING + r'/([^/]+)/([A-Za-z0-9]{20})', name)
+        if not match or match.group(1) != uid:  # only the owner deletes in the incoming prefix; a final object is never deleted by a client
+            return self.reply(route, 403, {'error': {'code': 403}})
+        if (uid, match.group(2)) not in self.incoming:
+            return self.reply(route, 404, {'error': {'code': 404}})
+        del self.incoming[(uid, match.group(2))]
+        self.reply(route, 204, b'')
 
     def delete_story(self, route, uid, story_id, query, admin):
         no_store = {'cache-control': 'no-store'}
@@ -534,6 +677,7 @@ class FamilyMock:
         if previous['version'] != int(version):
             return self.reply(route, 409, {'error': 'version_conflict'}, no_store)
         del self.stories[story_id]
+        self.drop_objects(f'{FINAL}/{story_id}/')  # the objects of the photos go with the story
         self.tombstones[story_id] = previous['authorUid']
         return self.reply(route, 204, b'', no_store)
 
@@ -577,20 +721,29 @@ class FamilyMock:
     # -- Cloud Storage REST --------------------------------------------------------------------------------------
     def answer_storage(self, route, request):
         parts = urlsplit(request.url)
-        match = re.fullmatch(r'/v0/b/([^/]+)/o/(.+)', parts.path)
+        match = re.fullmatch(r'/v0/b/([^/]+)/o(?:/(.+))?', parts.path)
         uid = self.identity(request, 'Firebase')
-        if not match or match.group(1) != BUCKET or parse_qs(parts.query).get('alt') != ['media']:
+        if not match or match.group(1) != BUCKET:
             return self.reply(route, 404, {})
         if uid is None:
             return self.reply(route, 401, {'error': {'code': 401}})
-        if 'token' in parse_qs(parts.query) or self.access.get(uid) not in ('viewer', 'editor', 'admin'):
+        query = parse_qs(parts.query)
+        if request.method == 'POST':
+            return self.upload_photo(route, request, uid, query)
+        if request.method == 'DELETE' and match.group(2):
+            return self.delete_upload(route, uid, unquote(match.group(2)))
+        if not match.group(2) or query.get('alt') != ['media']:
+            return self.reply(route, 404, {})
+        if 'token' in query or self.access.get(uid) not in ('viewer', 'editor', 'admin'):
             return self.reply(route, 403, {'error': {'code': 403}})
         name = unquote(match.group(2))
+        if name.startswith(INCOMING + '/'):  # nobody reads an upload back
+            return self.reply(route, 403, {'error': {'code': 403}})
         owner = next((pid for pid, doc in self.documents.items() if name in (doc['thumb']['object'], doc['original']['object'])), None)
         fault = self.photo_fault.get(owner)
         if name not in self.objects or fault in (404, 403):
             return self.reply(route, fault or 404, {'error': {'code': fault or 404}})
         if fault == 'broken':
             return self.reply(route, 200, b'not an image', content_type='image/jpeg')
-        content_type = 'image/png' if name.endswith('.png') else 'image/jpeg'
+        content_type = {'png': 'image/png', 'webp': 'image/webp'}.get(name.rsplit('.', 1)[-1], 'image/jpeg')
         self.reply(route, 200, self.objects[name], content_type=content_type)

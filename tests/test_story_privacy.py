@@ -28,7 +28,12 @@ MARKERS = ['apps/familyTree/stories', 'storyAudit', 'familyTree/story@1', 'famil
 MARKERS += ['apps/familyTree/members', 'memberAudit', 'familyTree/me@1', 'familyTree/member-audit@1', 'linkedBy', 'linkSource', 'authorPersonId']
 # Code of the site that reads and writes the stories through the API in the family mode (STORY-032/033): it ships with the site and the
 # file:// package like the rest of web/, holds no story, and is checked to be exactly the file of the repository.
-CODE = {'web/family-stories.js', 'web/story-write.js', 'web/story-editor.js'}
+CODE = {'web/family-stories.js', 'web/story-write.js', 'web/story-editor.js', 'web/story-photos.js'}
+# Photos of stories (STORY-034) live only in Cloud Storage (apps/familyTree/storyIncoming, apps/familyTree/storyPhotos) and in private
+# backups outside Git; their paths and references never reach the snapshot, the manifest, the file:// package or the PDF input.
+MARKERS += ['apps/familyTree/storyPhotos', 'apps/familyTree/storyIncoming', 'storyPhotos', 'storyIncoming', 'photoRef', 'convertedFrom']
+SYNTHETIC_HEIC = 'tests/fixtures/stories/photos/synthetic-gps.heic'  # the one committed picture of a story: 96x64, synthetic
+IMAGES = re.compile(r'\.(jpe?g|png|webp|heic|heif|gif|avif)$', re.IGNORECASE)
 
 
 class StoryPrivacyTest(unittest.TestCase):
@@ -108,12 +113,32 @@ class StoryPrivacyTest(unittest.TestCase):
         story_files = {name for name in tracked if STORY_NAME.search(name) and not name.startswith('sdlc/')}
         allowed = {'Data/Information/family-tree-story.schema.json', 'tests/fixtures/stories/examples.json',
                    'tests/fixtures/stories/story-cases.json', 'tests/test_story_model.py', 'tests/test_story_privacy.py',
-                   'tests/fixtures/stories/e2e.json', 'tests/test_story_write.cjs', 'tests/test_story_editor_e2e.py', *CODE}  # synthetic stories of the browser tests (STORY-032) and the code
+                   'tests/fixtures/stories/e2e.json', 'tests/test_story_write.cjs', 'tests/test_story_editor_e2e.py',
+                   'tests/test_story_photos.cjs', 'tests/test_story_photos_e2e.py', SYNTHETIC_HEIC, *CODE}  # synthetic stories of the browser tests (STORY-032) and the code
         self.assertLessEqual(story_files, allowed)  # tracked or committable story files: only these
         self.assertFalse([name for name in tracked if name.startswith('Data/') and not name.endswith('.schema.json')])
-        for path in ('Data/Backups/stories/stories-20261207.json', 'Data/Project/stories-export.json', 'Data/stories/x.md'):
+        for path in ('Data/Backups/stories/stories-20261207.json', 'Data/Project/stories-export.json', 'Data/stories/x.md',
+                     'Data/Backups/story-photos/AAAAAAAAAAAAAAAAAAAA/BBBBBBBBBBBBBBBBBBBB/original.jpg'):
             ignored = subprocess.run(['git', 'check-ignore', '-q', path], cwd=ROOT)
             self.assertEqual(ignored.returncode, 0, path)
+
+    def test_story_photos_are_not_in_git_except_one_tiny_synthetic_file(self):
+        """STORY-034, TC-STORY-034-04 step 4: no picture of a story in the repository; the browser tests generate theirs."""
+        tracked = subprocess.run(['git', 'ls-files', '--cached', '--others', '--exclude-standard'], cwd=ROOT, capture_output=True, text=True, check=True).stdout.splitlines()
+        pictures = [name for name in tracked if 'stor' in name.lower() and IMAGES.search(name)]
+        self.assertEqual(pictures, [SYNTHETIC_HEIC])
+        self.assertLess((ROOT / SYNTHETIC_HEIC).stat().st_size, 20000)
+        self.assertEqual([name for name in tracked if name.startswith(('Data/Photos/', 'Data/Backups/'))], [])
+        self.assertFalse([name for name in tracked if re.search(r'story-?photos|storyIncoming', name, re.IGNORECASE) and name not in CODE
+                          and not name.startswith(('tests/', 'sdlc/'))])
+
+    def test_the_site_code_for_photos_knows_no_family_data_and_no_download_tokens(self):
+        code = (ROOT / 'web/story-photos.js').read_text(encoding='utf-8') + (ROOT / 'web/family-source.js').read_text(encoding='utf-8')
+        self.assertNotIn('firebaseStorageDownloadTokens', code)
+        self.assertNotIn('alt=media&token', code)
+        self.assertNotIn('getDownloadURL', code)
+        self.assertNotIn('localStorage', (ROOT / 'web/story-photos.js').read_text(encoding='utf-8'))  # a chosen photo is never kept on the device
+        self.assertNotIn('sessionStorage', (ROOT / 'web/story-photos.js').read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':

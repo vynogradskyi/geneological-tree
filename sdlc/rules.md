@@ -45,6 +45,7 @@
 - Для групповых фото использовать обычную программную обрезку без ИИ: подготовить отдельные портреты, показать пользователю и только после его одобрения назначать их людям как утверждённые фото. Технические черновики держать отдельно от назначенных материалов. Разрешение на программную обрезку уже получено; повторно спрашивать о самом методе не нужно.
 - Сохранять исходный групповой снимок и источник. Удаление назначения фотографии не должно автоматически удалять исходный файл.
 - Не определять личность по изображению самостоятельно: использовать подпись пользователя или запросить уточнение.
+- Photos of family stories (STORY-034, owner decision 07.12.2026) are attachments of a story, not portraits and not the photo archive: up to 3 per story, JPEG, PNG, WebP or HEIC (converted by the server), up to 10 485 760 bytes each; GPS and other metadata are removed on upload without changing the pixels, the photos are never cropped, retouched or assigned as a portrait; they live only in Cloud Storage `apps/familyTree/storyPhotos/` and in private backups outside Git, never in the public snapshot, the Hosting manifest, the `file://` package, the PDF or Git.
 
 ## Git и публикация
 

@@ -12,6 +12,8 @@
      stories(personId)         (family mode only) every story of a person, newest first: familyTree/story@1, STORY-032
      story(id), createStory(body), updateStory(id, body), deleteStory(id, baseVersion)
                                (family mode only) one story and its writing, STORY-033
+     uploadStoryPhoto(fileId, file, type, {onProgress, signal}), discardStoryPhoto(fileId), storyPhotoBlob(storyId, photo, kind)
+                               (family mode only) the photos of a story in Cloud Storage, STORY-034
      thumbBlob(portrait)       the thumbnail of a portrait, as a Blob
      originalUrl(portrait)     the address of the full-size portrait (or originalBlob(portrait): the portrait as a Blob)
    and throws SourceError (type: network | server | rate | auth | forbidden | notfound | corrupt | conflict | validation |
@@ -155,6 +157,23 @@ window.GenealogyDataSource = (() => {
     createStory(body) { return this.guarded('createStory', body); }
     updateStory(id, body) { return this.guarded('updateStory', id, body); }
     deleteStory(id, baseVersion) { return this.guarded('deleteStory', id, baseVersion); }
+    /* The photos of a story (STORY-034): the upload and the clean-up of an uploaded file are writes, never cached. The
+       object URL of a photo (kind 'thumb' | 'original') belongs to the session and is released with it (reset()), so after
+       a sign-out or another account no photo address works and none is left in the page. */
+    uploadStoryPhoto(fileId, file, type, options) { return this.guarded('uploadStoryPhoto', fileId, file, type, options); }
+    discardStoryPhoto(fileId) { return this.guarded('discardStoryPhoto', fileId); }
+    storyPhotoUrl(storyId, photo, kind) {
+      if (!this.transport.storyPhotoBlob) return Promise.reject(new SourceError('notfound', 'No story photos in this mode'));
+      return this.once(`story-photo:${storyId}:${photo.fileId}:${kind}`, async session => {
+        const blob = await this.transport.storyPhotoBlob(storyId, photo, kind);
+        try { await this.decode(blob); }
+        catch (error) { throw new SourceError('corrupt', 'Broken story photo', {cause: error}); }
+        const url = this.createUrl(blob);
+        if (session.closed) { this.revokeUrl(url); throw stale(); }
+        session.urls.add(url);
+        return url;
+      });
+    }
     async recheckAccount() {
       const value = await this.guarded('me');
       this.session.values.set('me', value);

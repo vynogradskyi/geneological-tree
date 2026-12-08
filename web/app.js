@@ -603,11 +603,27 @@
     if(storyPanel?.level==='details'&&storiesShown(shown.id))fillDetails(shown.id,shown.detail);
   }
   const storiesFailure=error=>error?.type==='network'||error?.type==='rate'?failureText(error):t('Nie udało się wczytać historii. Spróbuj ponownie.');
+  /* The photos of a story (STORY-034): an object URL of the session of the source (released with it, so nothing is left after a
+     sign-out), read under the token. The viewer is the one of the portraits: the thumbnail at once, the original after it. */
+  const storyPhotoUrl=(story,photo,kind)=>{
+    const current=source;
+    if(!familyMode||!current)return Promise.reject(new GenealogyDataSource.SourceError('auth','Not in the family mode'));
+    return current.storyPhotoUrl(story.id,photo,kind);
+  };
+  function openStoryPhoto(story,index){
+    const photo=story.photos[index],current=source;
+    if(!photo||!familyMode||!current)return;
+    const full=$('full-photo'),token=++enlargeToken;
+    full.alt=t('Zdjęcie {index} z {total}: {value}',{index:index+1,total:story.photos.length,value:story.title});full.removeAttribute('src');
+    current.storyPhotoUrl(story.id,photo,'thumb').then(url=>{if(token===enlargeToken&&familyMode)full.src=url;},()=>{});
+    photoDialog.showModal();
+    current.storyPhotoUrl(story.id,photo,'original').then(url=>{const big=new Image();big.onload=()=>{if(token===enlargeToken&&familyMode)full.src=url;};big.src=url;}).catch(error=>{if(!error.stale)message(failureText(error));});
+  }
   function storiesPage(){
     return {
       nameOf:id=>people.has(id)?fullName(people.get(id)):null,
       miniCard:id=>GenealogyMiniCard.forPerson(id),
-      open:goToPerson,openStory,openAll,failureText:storiesFailure,notice:()=>storyPanel?.level==='story'?storyPanel.notice||null:null,
+      open:goToPerson,openStory,openAll,failureText:storiesFailure,photoUrl:storyPhotoUrl,openPhoto:openStoryPhoto,notice:()=>storyPanel?.level==='story'?storyPanel.notice||null:null,
       retry:()=>{if(!storyPanel)return;startStories(storyPanel.personId);paintStories();const section=$('person-details').querySelector('[data-stories-section]');if(section){section.tabIndex=-1;section.focus({preventScroll:true});}}
     };
   }
@@ -804,9 +820,19 @@
     try{return await current.story(id);}
     catch(error){throw await afterWriteFailure(current,error);}
   }
+  /* The upload of a photo of the editor and the clean-up of a file that will not be used (STORY-034): through the source of the
+     family mode, with the token; a refused upload goes through the same check of the right as a refused write. */
+  async function uploadStoryPhoto(file,{fileId,type,onProgress,signal}){
+    const current=source;
+    if(!familyMode||!current)throw new GenealogyDataSource.SourceError('auth','Not in the family mode');
+    try{await current.uploadStoryPhoto(fileId,file,type,{onProgress,signal});}
+    catch(error){throw await afterWriteFailure(current,error);}
+  }
+  function discardStoryPhoto(fileId){const current=source;if(familyMode&&current)current.discardStoryPhoto(fileId).catch(()=>{});}
   function refreshStory(latest){upsertStory(latest);if(storyPanel)storyPanel.story=latest;}
   function editorPage(){
     return {nameOf:id=>people.has(id)?fullName(people.get(id)):null,view:miniCardView,find:findForStory,language:()=>I.language,drafts,
+      photos:{upload:uploadStoryPhoto,discard:discardStoryPhoto,url:storyPhotoUrl},
       submit:submitStory,latest:latestStory,refreshStory,saved:storySaved,close:closeEditor,escapeHandled:markEscape};
   }
   /* The delete of «Usuń» (after its confirmation): the server removes the story completely; the person's list, the lists of
@@ -863,7 +889,7 @@
   /* Forget what is shown: dialogs, Details, the search, the portraits (their object URLs go with the source). */
   function clearPage(){
     detailsToken++;enlargeToken++;languageToken++;
-    personDialog.close();photoDialog.close();$('full-photo').removeAttribute('src');
+    personDialog.close();photoDialog.close();$('full-photo').removeAttribute('src');$('full-photo').alt='';
     $('person-details').replaceChildren();shown=null;clearSources();
     if(storyPanel?.editor){storyPanel.editor.flush();storyPanel.editor.dispose();}  // the draft of a new story stays on the device unless the account is leaving (drafts.unbind)
     storyPanel=null;storyState=null;storiesToken++;paintHeading();  // the stories, the list and the story of the old session are gone

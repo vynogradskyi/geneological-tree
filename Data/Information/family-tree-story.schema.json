@@ -180,11 +180,11 @@
       }
     },
     "photos": {
-      "description": "Ссылки на фото истории в Cloud Storage; структуру элемента задаёт STORY-034.",
+      "description": "Photos of a story (STORY-034), at most 3, in the order of the author.",
       "type": "array",
       "maxItems": 3,
       "items": {
-        "type": "object"
+        "$ref": "#/$defs/photoRef"
       }
     },
     "story": {
@@ -277,7 +277,7 @@
       }
     },
     "storyWrite": {
-      "description": "Тело POST /v1/family-tree/stories (id обязателен: ID генерирует клиент, повтор того же запроса идемпотентен) и PUT /v1/family-tree/stories/{id} (baseVersion обязателен, id не передаётся). Это форма запроса без серверных полей: authorUid, updatedBy, даты, version, personIds, schema, treeId и photos клиент не передаёт, а если передаст — сервер их молча отбрасывает. Схема не проверяет строки только из пробелов (заголовок, текст отметки), общую длину текста и число отметок — это проверяет сервер.",
+      "description": "Body of POST /v1/family-tree/stories (id is required: the client generates it, an identical repeat is idempotent) and PUT /v1/family-tree/stories/{id} (baseVersion is required, id is not sent). It is the request form without server fields: authorUid, updatedBy, dates, version, personIds, schema and treeId are not sent by the client, and the server silently drops them. photos (STORY-034, optional, at most 3, unique fileId) is the ordered list of the photos the story must have: a fileId already in the story is kept, a new one is taken from the incoming object of the writer, checked and processed by the server; on PUT, no photos keeps the stored photos, an empty list removes them all. The schema does not check strings of whitespace only (title, mention text), the total text length and the number of mentions: the server does.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -321,6 +321,14 @@
           "maxItems": 50,
           "items": {
             "$ref": "#/$defs/participantWrite"
+          }
+        },
+        "photos": {
+          "type": "array",
+          "maxItems": 3,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/photoWrite"
           }
         }
       }
@@ -694,6 +702,98 @@
       "properties": {
         "personId": {
           "$ref": "#/$defs/personId"
+        }
+      }
+    },
+    "fileId": {
+      "description": "Photo ID made by the client (STORY-034): 20 characters [A-Za-z0-9]; the name of the uploaded object in the incoming prefix and of the final photo folder.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9]{20}$"
+    },
+    "photoRef": {
+      "description": "One photo of a story (STORY-034), set by the server after it checked and processed the uploaded file. Objects (no download tokens): apps/familyTree/storyPhotos/{storyId}/{fileId}/original.{jpg|png|webp} (extension by contentType; metadata/GPS removed, pixels of JPEG/PNG/WebP unchanged, HEIC converted to JPEG) and .../thumb.webp (preview, longest side at most 480 px, orientation applied). width and height are the displayed size of the original (EXIF orientation applied). sha256 is the hex SHA-256 of the stored original and of the thumbnail; the export and the restore check it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fileId",
+        "contentType",
+        "size",
+        "width",
+        "height",
+        "sha256",
+        "thumb"
+      ],
+      "properties": {
+        "fileId": {
+          "$ref": "#/$defs/fileId"
+        },
+        "contentType": {
+          "enum": [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+          ]
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 26214400
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "convertedFrom": {
+          "const": "heic"
+        },
+        "thumb": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "size",
+            "width",
+            "height",
+            "sha256"
+          ],
+          "properties": {
+            "size": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        }
+      }
+    },
+    "photoWrite": {
+      "description": "A photo in a write request: only the ID of an object the client uploaded to apps/familyTree/storyIncoming/{uid}/{fileId}, or of a photo the story already has.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fileId"
+      ],
+      "properties": {
+        "fileId": {
+          "$ref": "#/$defs/fileId"
         }
       }
     }
