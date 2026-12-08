@@ -20,5 +20,6 @@ echo "== Редактор через API платформы (STORY-024, этап
 echo "== Браузерные тесты (синтетические данные)"; "$PY" tests/test_e2e.py
 echo "== Запись семейной истории: создание, черновик, правка, удаление (STORY-033)"; "$PY" tests/test_story_editor_e2e.py
 echo "== Photos of a family story: upload, limits, gallery, clean-up, sign-out (STORY-034)"; "$PY" tests/test_story_photos_e2e.py
+echo "== Marks @ in the text of a family story: suggestions, button, objects, participants, draft, phones (STORY-035)"; "$PY" tests/test_story_mentions_e2e.py
 git diff --check
 echo "Все проверки пройдены."

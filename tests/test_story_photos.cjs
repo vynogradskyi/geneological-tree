@@ -42,7 +42,7 @@ const JPEG=bytes([0xFF,0xD8,0xFF,0xE1],'....Exif'),PNG=bytes([0x89],'PNG',[0x0D,
   assert.equal(key({type:'forbidden'}),'brak uprawnień do wysyłania zdjęć');assert.equal(key({type:'server'}),'serwer nie odpowiada');
  }
  {  // the request: the ids of the photos in order, nothing else; without the field the server keeps the stored photos
-  const form={title:'T',text:'x',participants:['person_0001']};
+  const form={title:'T',body:[{type:'text',text:'x'}],participants:['person_0001'],plus:['person_0001']};
   const photos=[{fileId:'A'.repeat(20),secret:'no'},{fileId:'B'.repeat(20)}];
   same(W.request(form,{id:'C'.repeat(20),language:'pl',photos}).photos,[{fileId:'A'.repeat(20)},{fileId:'B'.repeat(20)}]);
   assert.equal('photos' in W.request(form,{baseVersion:2,language:'pl'}),false);
@@ -54,11 +54,11 @@ const JPEG=bytes([0xFF,0xD8,0xFF,0xE1],'....Exif'),PNG=bytes([0x89],'PNG',[0x0D,
  {  // TC-STORY-034-07: the draft keeps how many photos there were, never a photo
   const map=new Map(),storage={getItem:key=>map.has(key)?map.get(key):null,setItem:(key,value)=>map.set(key,String(value)),removeItem:key=>map.delete(key),get length(){return map.size;},key:index=>[...map.keys()][index]??null};
   const drafts=W.drafts({storage,flagged:()=>true,now:()=>Date.parse('2026-12-08T10:00:00Z')});drafts.bind('u-a');
-  assert.ok(drafts.write({title:'a',text:'b',participants:['person_0001'],photos:2}));
-  same(JSON.parse(map.get('familyTree.storyDraft.u-a')),{v:1,title:'a',text:'b',participants:['person_0001'],photos:2,savedAt:'2026-12-08T10:00:00.000Z'});
+  assert.ok(drafts.write({title:'a',body:[{type:'text',text:'b'}],participants:['person_0001'],plus:['person_0001'],photos:2}));
+  same(JSON.parse(map.get('familyTree.storyDraft.u-a')),{v:2,title:'a',body:[{type:'text',text:'b'}],participants:['person_0001'],plus:['person_0001'],photos:2,savedAt:'2026-12-08T10:00:00.000Z'});
   assert.equal(drafts.read().photos,2);
-  assert.ok(drafts.write({title:'a',text:'b',participants:['person_0001'],photos:0}));assert.equal('photos' in JSON.parse(map.get('familyTree.storyDraft.u-a')),false);
-  assert.ok(drafts.write({title:'a',text:'b',participants:['person_0001'],photos:9}));assert.equal(JSON.parse(map.get('familyTree.storyDraft.u-a')).photos,3);
+  assert.ok(drafts.write({title:'a',body:[{type:'text',text:'b'}],participants:['person_0001'],plus:[],photos:0}));assert.equal('photos' in JSON.parse(map.get('familyTree.storyDraft.u-a')),false);
+  assert.ok(drafts.write({title:'a',body:[{type:'text',text:'b'}],participants:['person_0001'],plus:[],photos:9}));assert.equal(JSON.parse(map.get('familyTree.storyDraft.u-a')).photos,3);
   map.set('familyTree.storyDraft.u-a',JSON.stringify({v:1,title:'a',text:'b',participants:[],photos:4,savedAt:'2026-12-08T10:00:00.000Z'}));
   assert.equal(drafts.read(),null);assert.equal(map.has('familyTree.storyDraft.u-a'),false);  // a damaged record is deleted
   map.set('familyTree.storyDraft.u-a',JSON.stringify({v:1,title:'a',text:'b',participants:[],photos:'x',savedAt:'2026-12-08T10:00:00.000Z'}));assert.equal(drafts.read(),null);

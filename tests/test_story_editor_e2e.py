@@ -74,7 +74,7 @@ class Editor(test_e2e.FamilyCase):
     def fill(self, ui, title=TITLE, text=BODY, people=()):
         editor = ui.page.locator('.story-editor')
         editor.locator('input[id$="-title"]').fill(title)
-        editor.locator('textarea').fill(text)
+        editor.locator('.story-text-field').fill(text)
         for query in people:
             self.add_person(ui, query)
 
@@ -85,6 +85,15 @@ class Editor(test_e2e.FamilyCase):
         search = editor.locator('.story-person-search input')
         search.fill(query)
         editor.locator('.story-person-results button:not([disabled])').first.click()
+
+    def caret_end(self, ui):
+        """The caret at the end of the text of the field."""
+        ui.page.locator('.story-editor .story-text-field').evaluate("""e => { e.focus(); const r = document.createRange(); r.selectNodeContents(e); r.collapse(false);
+            const s = getSelection(); s.removeAllRanges(); s.addRange(r); }""")
+
+    def field_text(self, ui):
+        """The text of the field as the author wrote it (the fillers of the marks are not text)."""
+        return ui.page.locator('.story-editor .story-text-field').evaluate("e => e.textContent.replaceAll('\\u200b', '')")
 
     def save(self, ui):
         ui.page.locator('.story-editor .story-save').click()
@@ -122,7 +131,7 @@ class Creation(Editor):
         title = editor.locator('input[id$="-title"]')
         expect(title).to_have_attribute('aria-invalid', 'true')
         self.assertIn('-title-error', title.get_attribute('aria-describedby'))
-        expect(editor.locator('textarea')).to_have_attribute('aria-invalid', 'true')
+        expect(editor.locator('.story-text-field')).to_have_attribute('aria-invalid', 'true')
         expect(title).to_be_focused()  # the first error
         self.assertEqual(self.writes(ui), [])
         title.fill('Tytuł')  # the message goes away when the field is fixed and checked again
@@ -282,7 +291,7 @@ class Failures(Editor):
     def kept(self, ui):
         editor = ui.page.locator('.story-editor')
         expect(editor.locator('input[id$="-title"]')).to_have_value(TITLE)
-        expect(editor.locator('textarea')).to_have_value(BODY)
+        expect(editor.locator('.story-text-field')).to_have_text(BODY)
         self.assertEqual(self.people(ui), [ME, KID])
         self.assertEqual(self.draft(ui)['title'], TITLE)
         self.assertEqual(ui.storage_state()['local'].count('familyTree.signedIn'), 1)  # not signed out
@@ -339,8 +348,8 @@ class Failures(Editor):
         ui.mock.write_faults.append((400, {'error': 'validation', 'code': 'text_invalid'}))
         self.save(ui)
         expect(ui.page.locator('.story-editor [id$="-text-error"]')).to_be_visible()
-        expect(ui.page.locator('.story-editor textarea')).to_have_attribute('aria-invalid', 'true')
-        expect(ui.page.locator('.story-editor textarea')).to_be_focused()
+        expect(ui.page.locator('.story-editor .story-text-field')).to_have_attribute('aria-invalid', 'true')
+        expect(ui.page.locator('.story-editor .story-text-field')).to_be_focused()
         self.kept(ui)
         self.save(ui)  # the same text is accepted when the server agrees
         expect(ui.page.locator('.story-saved')).to_be_visible()
@@ -381,7 +390,7 @@ class Failures(Editor):
         banner = self.failed(ui, 'abort')
         ui.page.select_option('#language-select', 'en')
         ui.page.wait_for_function('window.GENEALOGY.cardsLanguage === "en"')
-        ui.page.locator('.story-editor textarea').fill(BODY + ' Dopisek.')
+        ui.page.locator('.story-editor .story-text-field').fill(BODY + ' Dopisek.')
         banner.locator('.story-banner-retry').click()
         expect(ui.page.locator('.story-saved')).to_be_visible()
         first, second = (posted(item) for item in self.writes(ui)[:2])
@@ -527,7 +536,7 @@ class Failures(Editor):
         editor.locator('input[id$="-title"]').fill('Moja zmiana')
         self.save(ui)
         ui.page.locator('.story-banner-latest').click()
-        expect(editor.locator('textarea')).to_have_value(editor.locator('textarea').input_value())
+        expect(editor.locator('.story-text-field')).to_be_visible()
         editor.locator('input[id$="-title"]').fill('Po wczytaniu')
         self.save(ui)
         expect(ui.page.locator('.story-saved')).to_be_visible()
@@ -560,8 +569,8 @@ class Drafts(Editor):
         self.fill(ui, people=['Piotr'])
         ui.page.wait_for_timeout(450)
         record = self.draft(ui)
-        self.assertEqual(sorted(record), ['participants', 'savedAt', 'text', 'title', 'v'])
-        self.assertEqual((record['title'], record['text'], record['participants']), (TITLE, BODY, [ME, KID]))
+        self.assertEqual(sorted(record), ['body', 'participants', 'plus', 'savedAt', 'title', 'v'])  # v 2 (STORY-035): the text as segments, who was added by the button
+        self.assertEqual((record['title'], record['body'], record['participants'], record['plus']), (TITLE, [{'type': 'text', 'text': BODY}], [ME, KID], [ME, KID]))
         self.assertEqual(self.draft_keys(ui), ['familyTree.storyDraft.u-member'])
         expect(ui.page.locator('.story-draft-text')).to_contain_text('Szkic zapisany na tym urządzeniu')
         self.assertEqual(self.writes(ui), [])  # nobody else sees a draft
@@ -574,7 +583,7 @@ class Drafts(Editor):
         self.new_story(ui, person=MOTHER_OF_ME)  # another person's «Dodaj historię»
         editor = ui.page.locator('.story-editor')
         expect(editor.locator('input[id$="-title"]')).to_have_value(TITLE)
-        expect(editor.locator('textarea')).to_have_value(BODY)
+        expect(editor.locator('.story-text-field')).to_have_text(BODY)
         self.assertEqual(self.people(ui), [ME, KID])
         expect(ui.page.locator('.story-draft-text')).to_contain_text('Szkic zapisany na tym urządzeniu')
 
@@ -606,7 +615,7 @@ class Drafts(Editor):
         ui.page.wait_for_function('window.GENEALOGY_TEST_HOOKS.account?.()?.known === true')
         self.new_story(ui)
         expect(ui.page.locator('.story-editor input[id$="-title"]')).to_have_value(TITLE)
-        expect(ui.page.locator('.story-editor textarea')).to_have_value(BODY)
+        expect(ui.page.locator('.story-editor .story-text-field')).to_have_text(BODY)
 
     def test_TC_STORY_033_04_deleting_the_draft_asks_first(self):
         ui = self.reader()
@@ -623,7 +632,7 @@ class Drafts(Editor):
         confirm.locator('.story-confirm-danger').click()
         self.assertEqual(self.draft_keys(ui), [])
         expect(editor.locator('input[id$="-title"]')).to_have_value('')
-        expect(editor.locator('textarea')).to_have_value('')
+        expect(editor.locator('.story-text-field')).to_have_text('')
         self.assertEqual(self.people(ui), [ME])  # back to the blank form of this person
         ui.page.wait_for_timeout(450)
         self.assertEqual(self.draft_keys(ui), [])
@@ -650,11 +659,11 @@ class Drafts(Editor):
         self.new_story(ui)
         self.fill(ui, text='y' * 50000, people=['Piotr'])
         ui.page.wait_for_timeout(450)
-        self.assertEqual(len(self.draft(ui)['text']), 50000)
+        self.assertEqual(len(self.draft(ui)['body'][0]['text']), 50000)
         ui.page.reload()
         ui.wait_family()
         editor = self.new_story(ui)
-        self.assertEqual(len(editor.locator('textarea').input_value()), 50000)  # not deleted as damaged
+        self.assertEqual(len(self.field_text(ui)), 50000)  # not deleted as damaged
         self.save(ui)
         expect(editor.locator('[id$="-text-error"]')).to_have_text('Tekst może mieć najwyżej 20000 znaków.')
         self.assertEqual(self.writes(ui), [])
@@ -663,7 +672,7 @@ class Drafts(Editor):
         ui = self.reader()
         self.typed(ui)
         expect(ui.page.locator('.story-draft-text')).to_contain_text('Szkic zapisany na tym urządzeniu')
-        ui.page.locator('.story-editor textarea').fill('z' * 1000001)
+        ui.page.locator('.story-editor .story-text-field').fill('z' * 1000001)
         ui.page.wait_for_timeout(450)
         expect(ui.page.locator('.story-draft-text')).to_contain_text('Przeglądarka nie pozwala zapisać szkicu')
         expect(ui.page.locator('.story-draft-delete')).to_be_hidden()
@@ -826,7 +835,7 @@ class Managing(Editor):
         editor = ui.page.locator('.story-editor')
         expect(editor.locator('.story-editor-eyebrow')).to_have_text('Edycja historii')
         expect(editor.locator('input[id$="-title"]')).to_have_value(TITLE)  # the story, not the draft
-        expect(editor.locator('textarea')).to_have_value(BODY)
+        expect(editor.locator('.story-text-field')).to_have_text(BODY)
         self.assertEqual(self.people(ui), [ME, KID])
         self.assertEqual(editor.locator('.story-draft').is_visible(), False)
         editor.locator('input[id$="-title"]').fill('Nowy tytuł')
@@ -851,7 +860,7 @@ class Managing(Editor):
         self.assertEqual(order()[:2], ['Druga historia', 'Nowy tytuł'])  # the place in the list does not change
         ui.page.locator('#person-details .story-add').first.click()  # D opens through «+ Dodaj historię»
         expect(ui.page.locator('.story-editor input[id$="-title"]')).to_have_value('Szkic D')
-        expect(ui.page.locator('.story-editor textarea')).to_have_value('Treść szkicu D')
+        expect(ui.page.locator('.story-editor .story-text-field')).to_have_text('Treść szkicu D')
         self.assertEqual(self.people(ui), [ME, MOTHER_OF_ME])
         self.open_person(ui, MOTHER_OF_ME)  # the new participant has the story
         expect(ui.page.locator('#person-details .story-row .story-row-title', has_text='Nowy tytuł')).to_have_count(1)
@@ -964,25 +973,31 @@ class Managing(Editor):
         ui.page.locator('.story-manage .story-edit').click()
         return ui.page.locator('.story-editor')
 
-    def test_TC_STORY_033_06_changing_the_text_of_a_story_with_marks_is_accepted(self):
+    def test_TC_STORY_033_06_changing_the_text_of_a_story_with_marks_keeps_the_marks(self):
+        # STORY-035 (the note of STORY-033): the text is edited between the marks, nothing is flattened
         ui = self.reader()
         editor = self.edit_shared(ui)
-        editor.locator('textarea').fill(editor.locator('textarea').input_value() + ' Dopisek.')
+        self.caret_end(ui)
+        ui.page.keyboard.type(' Dopisek.')
         self.save(ui)
         expect(ui.page.locator('.story-saved')).to_be_visible()
         stored = ui.mock.stories[self.SHARED_ID]
-        self.assertEqual([segment['type'] for segment in stored['body']], ['text'])  # the marks are flattened
-        self.assertEqual([item['via'] for item in stored['participants']], [['plus'], ['plus']])
+        self.assertEqual([segment['type'] for segment in stored['body']], ['text', 'mention', 'text', 'mention', 'text'])
+        self.assertEqual(stored['body'][-1]['text'], '. Dopisek.')
+        self.assertEqual([item['via'] for item in stored['participants']], [['mention'], ['mention']])
 
-    def test_TC_STORY_033_06_removing_a_marked_person_from_a_story_with_marks_is_accepted(self):
+    def test_TC_STORY_033_06_a_marked_person_has_no_cross_and_goes_with_the_last_mark(self):
         ui = self.reader()
         editor = self.edit_shared(ui)
-        editor.locator('.story-person-remove[data-person-id="person_0007"]').click()
+        self.assertEqual(editor.locator('.story-person-remove[data-person-id="person_0007"]').count(), 0)  # only the marks remove a marked person
+        editor.locator('.story-mark[data-person-id="person_0007"]').focus()
+        ui.page.keyboard.press('Backspace')
+        self.assertEqual(self.people(ui), [MOTHER_OF_ME])
         self.save(ui)
         expect(ui.page.locator('.story-saved')).to_be_visible()
         stored = ui.mock.stories[self.SHARED_ID]
         self.assertEqual([item['personId'] for item in stored['participants']], [MOTHER_OF_ME])
-        self.assertEqual([segment['type'] for segment in stored['body']], ['text'])
+        self.assertEqual([segment['type'] for segment in stored['body']], ['text', 'mention', 'text'])
 
     def test_TC_STORY_033_06_a_new_title_keeps_the_marks(self):
         ui = self.reader()
@@ -1032,12 +1047,12 @@ class FocusAndKeyboard(Editor):
         ui = self.reader()
         self.open_person(ui, ME)
         ui.page.locator('#person-details .story-add').first.click()
-        ui.page.locator('.story-editor textarea').fill('Tekst')
+        ui.page.locator('.story-editor .story-text-field').fill('Tekst')
         ui.page.locator('.story-editor .story-cancel').click()
         expect(ui.page.locator('.story-editor')).to_have_count(0)
         self.assertTrue(ui.page.evaluate('document.activeElement.classList.contains("story-add")'))
         ui.page.locator('#person-details .story-add').first.click()  # the second time too
-        expect(ui.page.locator('.story-editor textarea')).to_have_value('Tekst')
+        expect(ui.page.locator('.story-editor .story-text-field')).to_have_text('Tekst')
         ui.page.keyboard.press('Escape')
         self.assertTrue(ui.page.evaluate('document.activeElement.classList.contains("story-add")'))
 
@@ -1054,10 +1069,10 @@ class FocusAndKeyboard(Editor):
         title = editor.locator('input[id$="-title"]')
         title.focus()
         ui.page.keyboard.press('Enter')
-        expect(editor.locator('textarea')).to_be_focused()
+        expect(editor.locator('.story-text-field')).to_be_focused()
         self.assertEqual(self.writes(ui), [])
-        names = editor.evaluate("""form => [...form.querySelectorAll('button, input, textarea')].filter(e => e.offsetParent)
-            .map(e => (e.getAttribute('aria-label') || e.labels?.[0]?.textContent || e.textContent || '').trim()).filter(n => !n)""")
+        names = editor.evaluate("""form => [...form.querySelectorAll('button, input, [role=textbox]')].filter(e => e.offsetParent)
+            .map(e => (e.getAttribute('aria-label') || document.getElementById(e.getAttribute('aria-labelledby') || '')?.textContent || e.labels?.[0]?.textContent || e.textContent || '').trim()).filter(n => !n)""")
         self.assertEqual(names, [])
         self.assertEqual(editor.get_attribute('aria-labelledby'), editor.locator('.story-editor-title').get_attribute('id'))
 
@@ -1102,7 +1117,7 @@ class Geometry(Editor):
             self.assertGreaterEqual(target['y'], -1)
             self.assertLessEqual(target['y'] + target['height'], view['height'] + 1)  # in the visible part with 60 lines of text
         if mobile:
-            for selector in ('input[id$="-title"]', 'textarea', '.story-person-search input'):
+            for selector in ('input[id$="-title"]', '.story-text-field', '.story-person-search input'):
                 if selector.startswith('.story-person-search'):
                     editor.locator('.story-add-person').click()
                 size = editor.locator(selector).evaluate('e => parseFloat(getComputedStyle(e).fontSize)')
@@ -1173,11 +1188,11 @@ class Languages(Editor):
             ui.page.wait_for_function(f'window.GENEALOGY.cardsLanguage === "{lang}"')
             seen[lang] = (editor.locator('.story-add-person').text_content(), editor.locator('.story-save').text_content(),
                           editor.locator('.story-cancel').text_content(), editor.locator('label[for$="-title"]').text_content(),
-                          editor.locator('label[for$="-text"]').text_content())
+                          editor.locator('label[id$="-text-label"]').text_content())
             expect(editor.locator('input[id$="-title"]')).to_have_value('Заголовок по-українськи: Їжак')
-            expect(editor.locator('textarea')).to_have_value('Це текст, що не перекладається.')
+            expect(editor.locator('.story-text-field')).to_have_text('Це текст, що не перекладається.')
             self.assertEqual(self.people(ui), [ME, KID])
-            self.assertEqual(ui.page.evaluate('document.activeElement === document.querySelector(".story-editor textarea")'), False)
+            self.assertEqual(ui.page.evaluate('document.activeElement === document.querySelector(".story-editor .story-text-field")'), False)
         self.assertEqual(len(set(seen.values())), 4, seen)
         self.assertEqual(seen['pl'], ('+ Dodaj uczestnika', 'Zapisz', 'Anuluj', 'Tytuł historii', 'Tekst'))
         self.assertEqual(seen['en'][1], 'Save')

@@ -518,7 +518,7 @@ class Privacy(Photos):
         ui.page.wait_for_function('([key]) => { try { return JSON.parse(localStorage.getItem(key)).photos === 2; } catch { return false; } }', arg=['familyTree.storyDraft.u-member'])
         draft = self.draft(ui)
         self.assertEqual(draft['photos'], 2)
-        self.assertEqual(sorted(draft), ['participants', 'photos', 'savedAt', 'text', 'title', 'v'])
+        self.assertEqual(sorted(draft), ['body', 'participants', 'photos', 'plus', 'savedAt', 'title', 'v'])
         raw = json.dumps(draft)
         self.assertNotIn('blob:', raw)
         self.assertNotIn('data:', raw)

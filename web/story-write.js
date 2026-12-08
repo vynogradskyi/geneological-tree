@@ -6,17 +6,28 @@
    The author's text is kept exactly as written; only the ends of the title and of the text are trimmed and the line
    breaks of the text are written as \n.
 
-   GenealogyStoryWrite.LIMITS                         {title, text, participants}
-   GenealogyStoryWrite.normalize(form)                {title, text, participants} as it is sent
-   GenealogyStoryWrite.validate(form)                 {title?, text?, participants?}: 'required' | 'tooLong' | 'tooMany' | 'invalid'
+   The form (STORY-035): {title, body, participants: [personId], plus: [personId]}. body is the text of the story as segments,
+   {type:'text', text} and {type:'mention', personId, text: own display text | null}; a person is marked when the body has a
+   mention of them; plus lists the people added by the button (they may be marked as well). A text of 20 000 code points
+   counts the text segments only, as the server does.
+
+   GenealogyStoryWrite.LIMITS                         {title, text, participants, mention, marks, segments}
+   GenealogyStoryWrite.normalizeBody(body)            the body as it is sent: LF, text segments merged, the ends of the text trimmed, own texts trimmed
+   GenealogyStoryWrite.canonBody(body)                the same without trimming (what the author sees)
+   GenealogyStoryWrite.bodyKey(body)                  a string that is equal for equal bodies
+   GenealogyStoryWrite.markCounts(body)               Map personId → number of marks
+   GenealogyStoryWrite.normalize(form)                {title, body, participants, plus} as it is sent
+   GenealogyStoryWrite.validate(form)                 {title?, text?, participants?}: 'required' | 'tooLong' | 'tooMany' | 'tooManyMarks' | 'invalid'
    GenealogyStoryWrite.request(form, {id, language, baseVersion})   the body of POST (id) or PUT (baseVersion)
-   GenealogyStoryWrite.fromStory(story)               the form of a story to edit (a mention becomes its plain text)
+   GenealogyStoryWrite.fromStory(story)               the form of a story to edit (marks and the way each person was added are kept)
    GenealogyStoryWrite.same(a, b)                     the same form (the dirty check of the editor)
    GenealogyStoryWrite.newId()                        a story id: 20 characters [A-Za-z0-9]
    GenealogyStoryWrite.failure(error)                 {kind, field?} of a SourceError of a write (what the screen says)
    GenealogyStoryWrite.drafts({storage, flagged, now})   the draft of a NEW story, one per account:
-       key familyTree.storyDraft.<uid>, value {v, title, text, participants: [personId], photos?: how many photos
-       the form had (STORY-034: a number only, the photos are never kept), savedAt} — nothing else
+       key familyTree.storyDraft.<uid>, value {v: 2, title, body: [segment], participants: [personId], plus: [personId],
+       photos?: how many photos the form had (STORY-034: a number only, the photos are never kept), savedAt} — nothing
+       else (a mark is the person id and the own text, never a name). A record of v 1 {title, text, participants} is read as
+       a text without marks, every participant added by the button.
        bind(uid)    the account of the family mode: the drafts of every other account are deleted
        unbind()     nobody (sign-out, another account, revoked access, a guest): every draft is deleted, writes stop
        read()       the draft of the bound account or null (a damaged record is deleted and counts as none)
@@ -26,61 +37,86 @@
        purge()      deletes every draft whoever it belongs to (a guest page)
        has(), available() */
 window.GenealogyStoryWrite = (() => {
-  const LIMITS = Object.freeze({title: 200, text: 20000, participants: 50});
+  const LIMITS = Object.freeze({title: 200, text: 20000, participants: 50, mention: 100, marks: 200, segments: 2000});
   const PREFIX = 'familyTree.storyDraft.';
-  const DRAFT_MAX = Object.freeze({chars: 1000000, participants: 1000});  // a generous bound of a draft on the device, not a story limit
+  const DRAFT_MAX = Object.freeze({chars: 1000000, participants: 1000, segments: 6000, marks: 1000});  // a generous bound of a draft on the device, not a story limit
   const PERSON = /^person_[0-9]{4,}$/, ID_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
   const lines = value => String(value ?? '').replace(/\r\n?/g, '\n');
   const length = value => [...value].length;
   const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
   const storable = value => !value.includes('\u0000') && !LONE_SURROGATE.test(value);
 
+  /* ---- the body: text and marks ---- */
+  const strip = value => String(value ?? '').replace(/\u200B/g, '');
+  const isMark = segment => segment?.type === 'mention';
+  const own = value => { const text = lines(strip(value)).trim(); return text || null; };
+  // The same body without the empty pieces and with the neighbour texts joined; trim: the ends of the whole text (what is sent).
+  function canonBody(body, trim = false) {
+    const out = [];
+    for (const segment of body || []) {
+      if (isMark(segment)) out.push({type: 'mention', personId: segment.personId, text: trim ? own(segment.text) : (segment.text ?? null)});
+      else {
+        const text = lines(strip(segment.text));
+        if (!text) continue;
+        if (out.length && out[out.length - 1].type === 'text') out[out.length - 1].text += text; else out.push({type: 'text', text});
+      }
+    }
+    if (trim) {
+      if (out[0]?.type === 'text') out[0].text = out[0].text.trimStart();
+      const last = out[out.length - 1];
+      if (last?.type === 'text') last.text = last.text.trimEnd();
+      return out.filter(segment => isMark(segment) || segment.text);
+    }
+    return out;
+  }
+  const normalizeBody = body => canonBody(body, true);
+  const bodyKey = body => JSON.stringify(canonBody(body).map(segment => (isMark(segment) ? [segment.personId, segment.text] : segment.text)));
+  const textOf = body => body.filter(segment => !isMark(segment)).map(segment => segment.text).join('');
+  function markCounts(body) {
+    const counts = new Map();
+    for (const segment of body || []) if (isMark(segment)) counts.set(segment.personId, (counts.get(segment.personId) || 0) + 1);
+    return counts;
+  }
+
   function normalize(form) {
     const seen = new Set(), participants = [];
     for (const id of form.participants || []) if (!seen.has(id)) { seen.add(id); participants.push(id); }
-    return {title: lines(form.title).trim(), text: lines(form.text).trim(), participants};
+    return {title: lines(form.title).trim(), body: normalizeBody(form.body), participants, plus: (form.plus || []).filter((id, at, all) => seen.has(id) && all.indexOf(id) === at)};
   }
   function validate(form) {
-    const value = normalize(form), errors = {};
+    const value = normalize(form), errors = {}, text = textOf(value.body), marks = value.body.filter(isMark);
     if (!value.title) errors.title = 'required';
     else if (length(value.title) > LIMITS.title) errors.title = 'tooLong';
     else if (!storable(value.title)) errors.title = 'invalid';
-    if (!value.text) errors.text = 'required';
-    else if (length(value.text) > LIMITS.text) errors.text = 'tooLong';
-    else if (!storable(value.text)) errors.text = 'invalid';
+    if (!value.body.length) errors.text = 'required';
+    else if (length(text) > LIMITS.text) errors.text = 'tooLong';
+    else if (marks.length > LIMITS.marks || value.body.length > LIMITS.segments) errors.text = 'tooManyMarks';
+    else if (!storable(text) || marks.some(mark => mark.text && (length(mark.text) > LIMITS.mention || !storable(mark.text)))) errors.text = 'invalid';
     if (!value.participants.length) errors.participants = 'required';
     else if (value.participants.length > LIMITS.participants) errors.participants = 'tooMany';
     return errors;
   }
-  /* POST: {id, title, language, body, participants}; PUT: the same with baseVersion instead of id. The people are added
-     by the button (via 'plus'); marks in the text are STORY-035. */
-  const flat = story => story.body.map(segment => (segment.type === 'text' ? segment.text : segment.text || segment.savedName)).join('');
-  function request(form, {id, language, baseVersion, base, photos}) {
-    const value = normalize(form);
-    // An edit that leaves the text as it was keeps the marks of the story (and how each person was added).
-    // The server wants 'mention' in a person's via exactly when the body marks that person, and every marked person to be a participant:
-    // so the marks stay only while the text is the same and every marked person is still a participant.
-    const marked = new Set((base?.body || []).filter(segment => segment.type === 'mention').map(segment => segment.personId));
-    const keep = !!base && lines(flat(base)).trim() === value.text && [...marked].every(personId => value.participants.includes(personId));
-    const body = keep ? base.body.map(segment => (segment.type === 'text' ? {type: 'text', text: segment.text} : {type: 'mention', personId: segment.personId, text: segment.text ?? null}))
-      : [{type: 'text', text: value.text}];
-    const via = new Map((base?.participants || []).map(item => [item.personId, item.via]));
-    return {...(id !== undefined ? {id} : {baseVersion}), title: value.title, language, body,
-      participants: value.participants.map(personId => {
-        const known = (via.get(personId) || []).filter(kind => keep || kind !== 'mention');
-        return {personId, via: known.length ? [...known] : ['plus']};
-      }),
+  /* POST: {id, title, language, body, participants}; PUT: the same with baseVersion instead of id. A person's via is
+     'mention' when the body marks them (the server wants exactly that) and 'plus' when the button added them or nothing
+     marks them. The server adds the saved names. */
+  function request(form, {id, language, baseVersion, photos}) {
+    const value = normalize(form), marked = markCounts(value.body), added = new Set(value.plus);
+    return {...(id !== undefined ? {id} : {baseVersion}), title: value.title, language,
+      body: value.body.map(segment => (isMark(segment) ? {type: 'mention', personId: segment.personId, text: segment.text} : {type: 'text', text: segment.text})),
+      participants: value.participants.map(personId => ({personId, via: [...(marked.has(personId) ? ['mention'] : []), ...(added.has(personId) || !marked.has(personId) ? ['plus'] : [])]})),
       // The photos of the story (STORY-034): the ids of the files in the order of the author; without the field the server
       // keeps the stored photos, with an empty list it removes them.
       ...(Array.isArray(photos) ? {photos: photos.map(photo => ({fileId: photo.fileId}))} : {})};
   }
   function fromStory(story) {
     return {title: story.title,
-      text: story.body.map(segment => (segment.type === 'text' ? segment.text : segment.text || segment.savedName)).join(''),
-      participants: story.participants.map(item => item.personId)};
+      body: story.body.map(segment => (isMark(segment) ? {type: 'mention', personId: segment.personId, text: segment.text ?? null} : {type: 'text', text: segment.text})),
+      participants: story.participants.map(item => item.personId),
+      plus: story.participants.filter(item => item.via.includes('plus')).map(item => item.personId)};
   }
-  const same = (a, b) => lines(a.title) === lines(b.title) && lines(a.text) === lines(b.text)
-    && a.participants.length === b.participants.length && a.participants.every((id, index) => id === b.participants[index]);
+  const sameList = (a, b) => a.length === b.length && a.every((id, index) => id === b[index]);
+  const same = (a, b) => lines(a.title) === lines(b.title) && bodyKey(a.body) === bodyKey(b.body)
+    && sameList(a.participants, b.participants) && sameList([...(a.plus || [])].sort(), [...(b.plus || [])].sort());
 
   function newId(random) {
     let id = '';
@@ -128,12 +164,33 @@ window.GenealogyStoryWrite = (() => {
     const drop = key => { try { area().removeItem(key); } catch {} };
     const purgeExcept = keep => { for (const key of keys()) if (key !== keep) drop(key); };
     const own = () => (uid ? PREFIX + uid : null);
-    function valid(value) {
-      return value && typeof value === 'object' && value.v === 1 && typeof value.title === 'string' && typeof value.text === 'string'
-        && Array.isArray(value.participants) && value.participants.length <= DRAFT_MAX.participants && value.participants.every(id => typeof id === 'string' && PERSON.test(id))
-        && (value.photos === undefined || (Number.isInteger(value.photos) && value.photos >= 0 && value.photos <= 3))  // how many photos there were (STORY-034): never the photos
-        && typeof value.savedAt === 'string' && !Number.isNaN(Date.parse(value.savedAt))
-        && value.title.length <= DRAFT_MAX.chars && value.text.length <= DRAFT_MAX.chars;  // over the story limits is still the author's text: Save says «too long», nothing is lost
+    const SEGMENT_KEYS = {text: 'text,type', mention: 'personId,text,type'};
+    function segmentOk(segment) {
+      if (!segment || typeof segment !== 'object') return false;
+      const kind = segment.type;
+      if (!SEGMENT_KEYS[kind] || Object.keys(segment).sort().join() !== SEGMENT_KEYS[kind]) return false;
+      if (kind === 'text') return typeof segment.text === 'string' && segment.text.length <= DRAFT_MAX.chars;
+      return PERSON.test(segment.personId) && (segment.text === null || (typeof segment.text === 'string' && segment.text.length <= DRAFT_MAX.chars));
+    }
+    const idsOk = list => Array.isArray(list) && list.length <= DRAFT_MAX.participants && list.every(id => typeof id === 'string' && PERSON.test(id));
+    /* v 2 (STORY-035) {title, body, participants, plus} and v 1 {title, text, participants}: both come back as a form. */
+    function parsed(value) {
+      if (!value || typeof value !== 'object' || (value.v !== 1 && value.v !== 2) || typeof value.title !== 'string' || !idsOk(value.participants)
+        || (value.photos !== undefined && !(Number.isInteger(value.photos) && value.photos >= 0 && value.photos <= 3))  // how many photos there were (STORY-034): never the photos
+        || typeof value.savedAt !== 'string' || Number.isNaN(Date.parse(value.savedAt)) || value.title.length > DRAFT_MAX.chars) return null;
+      let body, plus;
+      if (value.v === 1) {
+        if (typeof value.text !== 'string' || value.text.length > DRAFT_MAX.chars) return null;
+        body = value.text ? [{type: 'text', text: value.text}] : []; plus = [...value.participants];
+      } else {
+        if (!Array.isArray(value.body) || value.body.length > DRAFT_MAX.segments || !value.body.every(segmentOk) || !idsOk(value.plus)) return null;
+        const marked = value.body.filter(isMark);
+        const total = value.body.reduce((sum, segment) => sum + (isMark(segment) ? 0 : segment.text.length), 0);
+        // over the story limits is still the author's text: Save says «too long», nothing is lost
+        if (marked.length > DRAFT_MAX.marks || total > DRAFT_MAX.chars || !marked.every(segment => value.participants.includes(segment.personId))) return null;
+        body = value.body.map(segment => ({...segment})); plus = value.plus.filter(id => value.participants.includes(id));
+      }
+      return {title: value.title, body, participants: [...value.participants], plus, ...(value.photos ? {photos: value.photos} : {}), savedAt: value.savedAt};
     }
     return {
       bind(next) { uid = typeof next === 'string' && next ? next : null; purgeExcept(own()); },  // no account id: no draft at all, and every draft is deleted (the privacy-safe side)
@@ -147,22 +204,25 @@ window.GenealogyStoryWrite = (() => {
         try { raw = area().getItem(key); } catch { return null; }
         if (raw === null) return null;
         try { value = JSON.parse(raw); } catch { value = null; }
-        if (!valid(value)) { drop(key); return null; }
-        return {title: value.title, text: value.text, participants: [...value.participants], ...(value.photos ? {photos: value.photos} : {}), savedAt: value.savedAt};
+        const draft = parsed(value);
+        if (!draft) { drop(key); return null; }
+        return draft;
       },
       has() { const key = own(); try { return !!key && area().getItem(key) !== null; } catch { return false; } },
       write(form) {
         const key = own();
-        if (!key || (flagged && !flagged()) || String(form.title ?? '').length > DRAFT_MAX.chars || String(form.text ?? '').length > DRAFT_MAX.chars || form.participants.length > DRAFT_MAX.participants) return null;
-        const record = {v: 1, title: String(form.title ?? ''), text: String(form.text ?? ''), participants: [...form.participants],
+        const body = canonBody(form.body), total = textOf(body).length, plus = (form.plus || []).filter(id => form.participants.includes(id));
+        if (!key || (flagged && !flagged()) || String(form.title ?? '').length > DRAFT_MAX.chars || total > DRAFT_MAX.chars || body.length > DRAFT_MAX.segments
+          || body.filter(isMark).length > DRAFT_MAX.marks || form.participants.length > DRAFT_MAX.participants) return null;
+        const record = {v: 2, title: String(form.title ?? ''), body: body.map(segment => ({...segment})), participants: [...form.participants], plus,
           ...(form.photos > 0 ? {photos: Math.min(3, Math.floor(form.photos))} : {}), savedAt: new Date((now || Date.now)()).toISOString()};
         try { area().setItem(key, JSON.stringify(record)); broken = false; } catch { broken = true; return null; }
-        return {title: record.title, text: record.text, participants: record.participants, ...(record.photos ? {photos: record.photos} : {}), savedAt: record.savedAt};
+        return {title: record.title, body: record.body.map(segment => ({...segment})), participants: [...record.participants], plus: [...record.plus], ...(record.photos ? {photos: record.photos} : {}), savedAt: record.savedAt};
       },
       remove() { const key = own(); if (key) drop(key); },
       available() { return !!uid && !broken && !!area(); }
     };
   }
 
-  return {LIMITS, PREFIX, normalize, validate, request, fromStory, same, newId, failure, drafts};
+  return {LIMITS, PREFIX, normalizeBody, canonBody, bodyKey, markCounts, textOf, normalize, validate, request, fromStory, same, newId, failure, drafts};
 })();

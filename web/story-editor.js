@@ -4,7 +4,9 @@
    family mode draws it; a guest never gets here.
 
    The text of a story is the author's: it is read from and written to `value` / textContent only, never as HTML, and
-   never translated (data-i18n-ignore). The captions are written through GenealogyI18n.t in the language of the moment;
+   never translated (data-i18n-ignore). It is a field with marks «@» (STORY-035, web/story-mentions.js): the people marked
+   in the text are participants with a badge «@N»; erasing the last mark of a person removes them («Przywróć» brings back
+   the mark and the person); a person added by the button has «+» and a ×. The captions are written through GenealogyI18n.t in the language of the moment;
    the page calls paint() when the language changes, the typed text and the focus stay.
 
    GenealogyStoryEditor.open({page, mode, personId, story}) → controller
@@ -36,34 +38,40 @@ window.GenealogyStoryEditor = (() => {
     element.append(...children.filter(child => child !== null && child !== undefined));
     return element;
   }
+  const clone = form => ({title: form.title, body: form.body.map(segment => ({...segment})), participants: [...form.participants], plus: [...(form.plus || [])]});
   const signature = form => JSON.stringify(W().normalize(form));  // what is sent (but the language): a retry reuses the id and the language only while it is the same
 
   function open({page, mode, personId, story}) {
     const uid = `story-editor-${++counter}`, ids = {title: `${uid}-title`, text: `${uid}-text`, heading: `${uid}-heading`};
     const isNew = mode === 'new', drafts = page.drafts;
-    const blank = () => ({title: '', text: '', participants: personId ? [personId] : []});
+    const blank = () => ({title: '', body: [], participants: personId ? [personId] : [], plus: personId ? [personId] : []});
     const state = {
-      mode, form: blank(), initial: null, names: new Map(), errors: {}, banner: null, busy: false, search: null, confirm: null,
-      draftAt: null, dropped: 0, draftPhotos: 0, attempt: null, base: story ?? null, baseVersion: story?.version ?? null, disposed: false, draftFailed: false, timer: 0
+      mode, form: blank(), initial: null, names: new Map(), errors: {}, banner: null, busy: false, search: null, confirm: null, removed: [],
+      draftAt: null, dropped: 0, draftPhotos: 0, attempt: null, baseVersion: story?.version ?? null, disposed: false, draftFailed: false, timer: 0
     };
     if (isNew) {
       const saved = drafts.read();
       if (saved) {
         const known = saved.participants.filter(id => page.nameOf(id) !== null);
         state.dropped = saved.participants.length - known.length;
-        state.form = {title: saved.title, text: saved.text, participants: known};
+        // a mark of a person who left the tree stays as its own text (or goes away without one)
+        const body = saved.body.map(segment => (segment.type === 'mention' && !known.includes(segment.personId) ? {type: 'text', text: segment.text || ''} : segment));
+        state.form = {title: saved.title, body: W().canonBody(body), participants: known, plus: saved.plus.filter(id => known.includes(id))};
         state.draftAt = saved.savedAt; state.draftPhotos = saved.photos || 0;
       }
     } else {
       state.form = W().fromStory(story);
       for (const item of story.participants) if (item.savedName) state.names.set(item.personId, item.savedName);
-      state.initial = {...state.form, participants: [...state.form.participants]};
+      state.initial = clone(state.form);
     }
 
     /* ---- the skeleton: built once, so typing and the focus survive every repaint ---- */
     const title = h('input', {id: ids.title, type: 'text', class: 'story-input', autocomplete: 'off', 'aria-required': 'true', 'data-i18n-ignore': true});
-    const text = h('textarea', {id: ids.text, class: 'story-input story-textarea', rows: '9', 'aria-required': 'true', 'data-i18n-ignore': true});
-    title.value = state.form.title; text.value = state.form.text;
+    title.value = state.form.title;
+    const mentions = window.GenealogyStoryMentions.field({uid, labelId: `${ids.text}-label`, describedBy: `${ids.text}-hint ${ids.text}-error`,
+      page: {nameOf: id => nameOf(id), known: id => page.nameOf(id) !== null, find: page.find, escapeHandled: page.escapeHandled},
+      selected: () => state.form.participants, onChange: info => onText(info), announce: message => say(message)});
+    const text = mentions.editable;
     const ref = {
       eyebrow: h('p', {class: 'story-editor-eyebrow'}),
       heading: h('h2', {id: ids.heading, class: 'story-editor-title', tabindex: '-1'}),
@@ -72,22 +80,22 @@ window.GenealogyStoryEditor = (() => {
       titleLabel: h('label', {for: ids.title}), titleHint: h('p', {id: `${ids.title}-hint`, class: 'story-hint'}), titleError: h('p', {id: `${ids.title}-error`, class: 'story-error', hidden: true}),
       legend: h('legend'), people: h('ul', {class: 'story-people-list'}), legendHint: h('p', {class: 'story-hint', id: `${uid}-people-hint`}),
       peopleError: h('p', {id: `${uid}-people-error`, class: 'story-error', hidden: true}), dropped: h('p', {class: 'story-notice', hidden: true}),
-      add: h('button', {type: 'button', class: 'story-add-person'}), search: h('div', {class: 'story-person-search', hidden: true}),
-      textLabel: h('label', {for: ids.text}), textHint: h('p', {id: `${ids.text}-hint`, class: 'story-hint'}), textError: h('p', {id: `${ids.text}-error`, class: 'story-error', hidden: true}),
+      add: h('button', {type: 'button', class: 'story-add-person'}), mark: h('button', {type: 'button', class: 'story-mark-button'}),
+      search: h('div', {class: 'story-person-search', hidden: true}), removed: h('div', {class: 'story-removed-list'}),
+      textLabel: h('label', {id: `${ids.text}-label`}), textHint: h('p', {id: `${ids.text}-hint`, class: 'story-hint'}), textError: h('p', {id: `${ids.text}-error`, class: 'story-error', hidden: true}),
       draft: h('div', {class: 'story-draft'}), draftText: h('p', {class: 'story-draft-text', role: 'status'}), draftDelete: h('button', {type: 'button', class: 'story-draft-delete'}),
       cancel: h('button', {type: 'button', class: 'story-cancel'}), save: h('button', {type: 'submit', class: 'primary story-save'}),
       photos: h('div', {class: 'story-field story-photos-wrap'}), photosWait: h('p', {class: 'story-error', role: 'alert', hidden: true}),
       confirm: h('div', {class: 'story-confirm', role: 'alertdialog', hidden: true}), live: h('p', {class: 'sr-only', role: 'status', 'aria-live': 'polite'})
     };
     title.setAttribute('aria-describedby', `${ids.title}-hint ${ids.title}-error`);
-    text.setAttribute('aria-describedby', `${ids.text}-hint ${ids.text}-error`);
     ref.draft.append(ref.draftText, ref.draftDelete);
-    const fieldset = h('fieldset', {class: 'story-participants', 'aria-describedby': `${uid}-people-hint ${uid}-people-error`}, ref.legend, ref.people, ref.legendHint, ref.peopleError, ref.dropped, ref.add, ref.search);
+    const fieldset = h('fieldset', {class: 'story-participants', 'aria-describedby': `${uid}-people-hint ${uid}-people-error`}, ref.legend, ref.people, ref.legendHint, ref.peopleError, ref.dropped, h('div', {class: 'story-people-actions'}, ref.add, ref.mark), ref.search);
     const actions = h('div', {class: 'story-editor-actions'}, ref.draft, ref.cancel, ref.save, ref.confirm);
     const element = h('form', {class: 'story-editor', novalidate: true, 'aria-labelledby': ids.heading},
       h('div', {class: 'story-editor-body'}, ref.eyebrow, ref.heading, ref.help, ref.banner,
         h('div', {class: 'story-field'}, ref.titleLabel, title, ref.titleHint, ref.titleError), fieldset,
-        h('div', {class: 'story-field'}, ref.textLabel, text, ref.textHint, ref.textError), ref.photos, ref.live),
+        h('div', {class: 'story-field'}, ref.textLabel, ref.removed, mentions.element, ref.textHint, ref.textError), ref.photos, ref.live),
       actions);
     if (isNew) { element.dataset.storyEditor = 'new'; } else { element.dataset.storyEditor = 'edit'; element.dataset.storyId = story.id; }
 
@@ -96,9 +104,10 @@ window.GenealogyStoryEditor = (() => {
     const say = message => { ref.live.textContent = ''; setTimeout(() => { if (!state.disposed) ref.live.textContent = message; }, 20); };
     const isBlank = () => {
       const start = blank().participants;
-      return !state.form.title.trim() && !state.form.text.trim() && state.form.participants.length === start.length && state.form.participants.every((id, index) => id === start[index]);
+      return !state.form.title.trim() && !W().normalizeBody(state.form.body).length && state.form.participants.length === start.length && state.form.participants.every((id, index) => id === start[index]);
     };
     const dirty = () => (isNew ? !isBlank() || photoCount() > 0 : !W().same(state.form, state.initial) || !!photosField?.changed());
+    const marksOf = id => W().markCounts(state.form.body).get(id) || 0;
     const nameOf = id => page.nameOf(id) ?? state.names.get(id) ?? null;
     const draftOn = () => isNew && drafts.available() && !state.draftFailed;
     const draftsBound = () => isNew && !!drafts.uid;
@@ -144,6 +153,7 @@ window.GenealogyStoryEditor = (() => {
       const L = W().LIMITS;
       if (key === 'required') return [{title: 'Wpisz tytuł historii.', text: 'Wpisz tekst historii.', people: 'Dodaj co najmniej jednego uczestnika.'}[name]];
       if (key === 'tooLong') return [{title: 'Tytuł może mieć najwyżej {value} znaków.', text: 'Tekst może mieć najwyżej {value} znaków.'}[name], {value: name === 'title' ? L.title : L.text}];
+      if (key === 'tooManyMarks') return ['Tekst może mieć najwyżej {value} oznaczeń.', {value: L.marks}];
       if (key === 'tooMany') return ['Historia może mieć najwyżej {value} uczestników.', {value: L.participants}];
       if (key === 'invalid') return [{title: 'Tytuł zawiera niedozwolone znaki.', text: 'Tekst zawiera niedozwolone znaki.', people: 'Serwer nie przyjął tej listy uczestników. Sprawdź ją i spróbuj ponownie.'}[name]];
       return ['Serwer nie przyjął tej wartości. Sprawdź ją i spróbuj ponownie.'];  // 'refused': a limit of the server this form did not know
@@ -161,13 +171,14 @@ window.GenealogyStoryEditor = (() => {
       ref.titleLabel.textContent = t('Tytuł historii'); ref.titleHint.textContent = t('Najwyżej {value} znaków.', {value: W().LIMITS.title});
       ref.textLabel.textContent = t('Tekst'); ref.textHint.textContent = t('Najwyżej {value} znaków. Tekst zostaje w języku, w którym go napiszesz — nie jest tłumaczony.', {value: W().LIMITS.text});
       ref.legend.textContent = t('Uczestnicy ({value})', {value: state.form.participants.length});
-      ref.legendHint.textContent = t('+ — dodany przyciskiem, bez oznaczenia w tekście.');
-      ref.add.textContent = t('+ Dodaj uczestnika');
+      ref.legendHint.textContent = t('@N — oznaczony w tekście N razy; + — dodany przyciskiem, bez oznaczenia w tekście.');
+      ref.add.textContent = t('+ Dodaj uczestnika'); ref.mark.textContent = t('@ Oznacz w tekście');
       ref.cancel.textContent = t('Anuluj'); ref.save.textContent = state.busy ? t('Zapisuję…') : t('Zapisz');
       ref.cancel.setAttribute('aria-label', t(isNew ? 'Anuluj i zamknij edytor (szkic zostaje)' : 'Anuluj edycję historii'));
       ref.dropped.hidden = !state.dropped;
       ref.dropped.textContent = state.dropped ? t('Z szkicu usunięto uczestników, których nie ma już w drzewie: {value}.', {value: state.dropped}) : '';
-      paintErrors(); paintPeople(); paintSearch(); paintDraft(); paintBanner(); paintConfirm(); paintBusy();
+      paintErrors(); paintPeople(); paintSearch(); paintDraft(); paintBanner(); paintConfirm(); paintBusy(); paintRemoved();
+      mentions.paint();
       photosField?.paint();
       ref.photosWait.textContent = ref.photosWait.hidden ? '' : t('Poczekaj, aż zdjęcia zostaną wysłane, albo usuń je.');
     }
@@ -182,15 +193,19 @@ window.GenealogyStoryEditor = (() => {
       ref.draftDelete.textContent = t('Usuń szkic');
     }
     function paintPeople() {
+      const marks = W().markCounts(state.form.body);
       ref.legend.textContent = t('Uczestnicy ({value})', {value: state.form.participants.length});
       const rows = state.form.participants.map(id => {
         const view = page.view(id), label = nameOf(id);
         const who = view ? window.GenealogyMiniCard.render(view, {still: true}) : authored(h('span', {class: 'story-person-gone', text: label ?? '—'}));
         const remove = h('button', {type: 'button', class: 'story-person-remove', 'data-person-id': id,
           'aria-label': t('Usuń uczestnika: {value}', {value: label ?? view?.name ?? ''})}, h('span', {'aria-hidden': 'true', text: '×'}));
-        const badge = h('span', {class: 'story-badge story-badge-plus', title: t('Dodany przyciskiem'), role: 'img', 'aria-label': t('Dodany przyciskiem'), text: '+'});
+        const count = marks.get(id) || 0;
+        const badge = count
+          ? h('span', {class: 'story-badge story-badge-mention', title: t('Oznaczenia w tekście: {value}', {value: count}), role: 'img', 'aria-label': t('Oznaczenia w tekście: {value}', {value: count}), text: `@${count}`})
+          : h('span', {class: 'story-badge story-badge-plus', title: t('Dodany przyciskiem'), role: 'img', 'aria-label': t('Dodany przyciskiem'), text: '+'});
         remove.addEventListener('click', () => removePerson(id));
-        return h('li', {class: 'story-person', 'data-person-id': id}, who, badge, remove);
+        return h('li', {class: 'story-person', 'data-person-id': id}, who, badge, count ? null : remove);  // a marked person goes only with the last mark
       });
       ref.people.replaceChildren(...rows);
       ref.people.setAttribute('aria-label', t('Uczestnicy ({value})', {value: state.form.participants.length}));
@@ -300,7 +315,8 @@ window.GenealogyStoryEditor = (() => {
     function paintBusy() {
       element.setAttribute('aria-busy', state.busy ? 'true' : 'false');
       ref.save.disabled = state.busy; ref.cancel.disabled = state.busy; ref.draftDelete.disabled = state.busy; ref.add.disabled = state.busy;
-      title.readOnly = state.busy; text.readOnly = state.busy;
+      title.readOnly = state.busy; mentions.setBusy(state.busy); ref.mark.disabled = state.busy;
+      for (const button of ref.removed.querySelectorAll('button')) button.disabled = state.busy;
       photosField?.setBusy(state.busy);
       ref.save.textContent = state.busy ? t('Zapisuję…') : t('Zapisz');
       if (state.busy) ref.save.removeAttribute('aria-label'); else ref.save.setAttribute('aria-label', t('Zapisz historię'));  // the name always contains the visible text
@@ -310,8 +326,9 @@ window.GenealogyStoryEditor = (() => {
     /* ---- actions ---- */
     function removePerson(id) {
       const index = state.form.participants.indexOf(id);
-      if (index < 0 || state.busy) return;
+      if (index < 0 || state.busy || marksOf(id)) return;
       state.form.participants.splice(index, 1);
+      state.form.plus = state.form.plus.filter(other => other !== id);
       state.errors.participants = undefined;
       paintPeople(); paintResults(); changed();
       const next = ref.people.querySelectorAll('.story-person-remove')[Math.min(index, state.form.participants.length - 1)];
@@ -321,12 +338,68 @@ window.GenealogyStoryEditor = (() => {
     function addPerson(id) {
       if (state.busy || state.form.participants.includes(id) || state.form.participants.length >= W().LIMITS.participants) return;
       state.form.participants.push(id);
+      if (!state.form.plus.includes(id)) state.form.plus.push(id);
+      state.removed = state.removed.filter(item => item.personId !== id);
       state.errors.participants = undefined;
       error('people', undefined);
-      paintPeople(); paintResults(); changed();
+      paintPeople(); paintResults(); paintRemoved(); changed();
       say(t('Dodano uczestnika: {value}', {value: nameOf(id) ?? ''}));
       const input = ref.search.querySelector('input');
       if (input) { input.focus(); input.select(); }
+    }
+    /* The text changed (typing, a mark made, erased or changed): the people of the marks follow. */
+    function onText({body, lost, gained, changed: moved}) {
+      const form = state.form;
+      form.body = body;
+      const counts = W().markCounts(body), removed = [];
+      const join = personId => { if (!form.participants.includes(personId)) form.participants.push(personId); state.removed = state.removed.filter(item => item.personId !== personId); };
+      const leave = personId => {
+        const index = form.participants.indexOf(personId);
+        if (index < 0) return null;
+        const plus = form.plus.includes(personId);
+        form.participants.splice(index, 1); form.plus = form.plus.filter(other => other !== personId);
+        return {index, plus};
+      };
+      for (const item of gained) join(item.personId);
+      for (const item of moved) {
+        join(item.to);
+        // the person of a mark was changed (nothing was erased): the old person stays only if the button added them
+        if (!counts.has(item.from) && !form.plus.includes(item.from) && leave(item.from)) say(t('Usunięto uczestnika: {value}', {value: nameOf(item.from) ?? ''}));
+      }
+      for (const item of lost) {
+        if (counts.has(item.personId) || removed.some(other => other.personId === item.personId)) continue;
+        const was = leave(item.personId);
+        if (was) removed.push({personId: item.personId, text: item.text, offset: item.offset, index: was.index, plus: was.plus});
+      }
+      for (const item of removed) {  // one edit may erase several marks: each one is put back at its place once the marks before it are back
+        item.fixed = lost.filter(other => other.offset < item.offset && !removed.some(known => known.offset === other.offset)).length;
+        item.peers = removed.filter(other => other !== item && other.offset < item.offset);
+      }
+      if (removed.length) { state.removed = [...state.removed.filter(item => !removed.some(other => other.personId === item.personId)), ...removed]; say(t('{value} usunięty z uczestników: skasowano jego ostatnie oznaczenie w tekście.', {value: nameOf(removed[0].personId) ?? ''})); }
+      if (state.errors.text) { state.errors.text = undefined; error('text', undefined); }
+      if (state.errors.participants && form.participants.length) { state.errors.participants = undefined; error('people', undefined); }
+      paintPeople(); paintRemoved(); changed();
+    }
+    function paintRemoved() {
+      ref.removed.replaceChildren(...state.removed.map(item => {
+        const name = nameOf(item.personId) ?? '';
+        const back = h('button', {type: 'button', class: 'story-removed-back', 'data-person-id': item.personId, text: t('Przywróć')});
+        back.disabled = state.busy;
+        back.addEventListener('click', () => restore(item));
+        return h('div', {class: 'story-notice story-removed', role: 'status', 'data-person-id': item.personId},
+          h('p', {class: 'story-removed-text', text: t('{value} usunięty z uczestników: skasowano jego ostatnie oznaczenie w tekście.', {value: name})}), back);
+      }));
+    }
+    function restore(item) {
+      if (state.busy) return;
+      state.removed = state.removed.filter(other => other !== item);
+      if (!state.form.participants.includes(item.personId)) state.form.participants.splice(Math.min(item.index, state.form.participants.length), 0, item.personId);
+      if (item.plus && !state.form.plus.includes(item.personId)) state.form.plus.push(item.personId);
+      const offset = item.offset - (item.fixed || 0) - (item.peers || []).filter(other => state.removed.includes(other)).length;
+      mentions.insertMark({personId: item.personId, text: item.text}, Math.max(0, offset));  // the mark comes back at its place; the person is a participant already
+      mentions.focus();
+      paintRemoved();
+      say(t('Przywrócono: {value}', {value: nameOf(item.personId) ?? ''}));
     }
     function openSearch() {
       if (state.busy) return;
@@ -349,7 +422,7 @@ window.GenealogyStoryEditor = (() => {
       photosField?.discardAll(); photosField?.reset();
       clearTimeout(state.timer); state.timer = 0;
       state.draftAt = null; state.draftPhotos = 0; state.confirm = null; state.errors = {}; state.banner = null; state.attempt = null; state.dropped = 0;
-      state.form = blank(); title.value = ''; text.value = '';
+      state.form = blank(); state.removed = []; title.value = ''; mentions.setBody([]);
       paintCaptions();
       title.focus();
       say(t('Szkic usunięty. Zaczynasz od nowa.'));
@@ -394,7 +467,7 @@ window.GenealogyStoryEditor = (() => {
         id = state.attempt.id;
       } else baseVersion = override.baseVersion ?? state.baseVersion;
       let saved = null, failure = null, request = null;
-      try { saved = await page.submit(request = W().request(form, isNew ? {id, language, photos} : {baseVersion, language, base: state.base, photos}), {mode, id: isNew ? id : story.id}); }
+      try { saved = await page.submit(request = W().request(form, isNew ? {id, language, photos} : {baseVersion, language, photos}), {mode, id: isNew ? id : story.id}); }
       catch (caught) { failure = caught || new Error('failed'); }
       if (state.disposed) return;  // the family mode ended meanwhile: nothing of the form is shown again
       state.busy = false;
@@ -412,7 +485,7 @@ window.GenealogyStoryEditor = (() => {
       let found = null;
       try { found = await page.latest(request.id); }
       catch (caught) { const kind = W().failure(caught).kind; return kind === 'gone' ? {other: true} : {unknown: true, auth: kind === 'auth'}; }
-      const same = found.title === request.title && found.language === request.language && found.body.map(item => (item.type === 'text' ? item.text : item.text || item.savedName)).join('') === request.body.map(item => item.text ?? '').join('')
+      const same = found.title === request.title && found.language === request.language && W().bodyKey(found.body) === W().bodyKey(request.body)
         && found.participants.map(item => `${item.personId}:${[...item.via].sort()}`).join() === request.participants.map(item => `${item.personId}:${[...item.via].sort()}`).join();
       return same ? {found} : {other: true};
     }
@@ -463,12 +536,12 @@ window.GenealogyStoryEditor = (() => {
     function focusBanner() { (ref.banner.querySelector('button') || ref.banner).focus(); }
     function bannerAction(act) {
       if (act === 'retry') submit();
-      else if (act === 'mine') { if (state.latest) { state.baseVersion = state.latest.version; state.base = state.latest; } submit({baseVersion: state.baseVersion}); }
+      else if (act === 'mine') { if (state.latest) state.baseVersion = state.latest.version; submit({baseVersion: state.baseVersion}); }
       else if (act === 'latest' && state.latest) {
         const latest = state.latest;
-        state.form = W().fromStory(latest); state.initial = {...state.form, participants: [...state.form.participants]}; state.baseVersion = latest.version; state.base = latest;
+        state.form = W().fromStory(latest); state.initial = clone(state.form); state.baseVersion = latest.version; state.removed = [];
         for (const item of latest.participants) if (item.savedName) state.names.set(item.personId, item.savedName);
-        title.value = state.form.title; text.value = state.form.text; state.banner = null; state.errors = {};
+        title.value = state.form.title; mentions.setBody(state.form.body); state.banner = null; state.errors = {};
         paintCaptions(); title.focus();
         say(t('Wczytano aktualną wersję historii.'));
         page.refreshStory?.(latest);
@@ -476,10 +549,12 @@ window.GenealogyStoryEditor = (() => {
     }
 
     /* ---- wiring ---- */
-    title.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); text.focus(); } });  // Enter in the title moves on; only «Zapisz» saves
+    title.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); mentions.focus(); } });  // Enter in the title moves on; only «Zapisz» saves
     title.addEventListener('input', () => { state.form.title = title.value; if (state.errors.title) { state.errors.title = undefined; error('title', undefined); } changed(); });
-    text.addEventListener('input', () => { state.form.text = text.value; if (state.errors.text) { state.errors.text = undefined; error('text', undefined); } changed(); });
     ref.add.addEventListener('click', openSearch);
+    ref.mark.addEventListener('mousedown', event => event.preventDefault());  // the caret stays where it was
+    ref.mark.addEventListener('click', () => mentions.openPrompt());
+    ref.textLabel.addEventListener('click', () => mentions.focus());
     ref.cancel.addEventListener('click', requestClose);
     ref.draftDelete.addEventListener('click', () => { if (state.busy) return; state.confirm = 'draft'; paintConfirm(); ref.confirm.querySelector('.story-confirm-safe').focus(); });
     element.addEventListener('submit', event => { event.preventDefault(); submit(); });
@@ -489,11 +564,12 @@ window.GenealogyStoryEditor = (() => {
     function dispose() {
       if (state.disposed) return;
       clearTimeout(state.timer); state.timer = 0;
-      photosField?.dispose();
+      photosField?.dispose(); mentions.dispose();
       state.disposed = true;
       document.removeEventListener('visibilitychange', leaving);
       window.removeEventListener('pagehide', flushDraft);
     }
+    mentions.setBody(state.form.body);
     paintCaptions();
 
     return {
@@ -506,7 +582,7 @@ window.GenealogyStoryEditor = (() => {
       confirming: () => !!state.confirm,
       get busy() { return state.busy; },
       get disposed() { return state.disposed; },
-      get form() { return {title: state.form.title, text: state.form.text, participants: [...state.form.participants]}; }
+      get form() { return clone(state.form); }
     };
   }
 
