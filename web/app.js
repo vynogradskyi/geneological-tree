@@ -272,12 +272,14 @@
     $('person-details').innerHTML=`<section class="details-hero">${portraitHtml}<div class="person-title"><h2 id="person-name">${esc(shortName(p))}</h2>${sourceInfo}</div><p class="hero-life">${esc(life(p))}</p>${p.maidenName?`<p class="detail-subtitle">z domu ${esc(p.maidenName)}</p>`:''}${[p.title,p.occupation].filter(Boolean).map(t=>`<span class="role-label">${esc(t)}</span>`).join('')}${I.hasStale(p,G)?`<p class="translation-notice">${esc(t('Brak aktualnego tłumaczenia — pokazano tekst polski.'))}</p>`:''}${G.disconnectedPeople?.includes(p.id)?'<p class="issue">Brak ustalonego połączenia z osobą główną. Sprawdź powiązania rodzinne.</p>':''}</section>`+
       (complete?`<section class="details-section life-section"><h3>Życie</h3><dl class="facts">${facts.map(([label,value])=>`<dt>${esc(label)}</dt><dd>${esc(value)}</dd>`).join('')}</dl></section>`:waiting)+
       `<section class="details-section family-section"><h3>Rodzina</h3>${relativeRow('Matka',p.Mommy?[p.Mommy]:[])}${relativeRow('Ojciec',p.Daddy?[p.Daddy]:[])}${relativeRow('Małżeństwa',spouseIds)}${relativeRow('Dzieci',children)}${relativeRow('Rodzeństwo',[...siblings])}${marriages.filter(r=>r.status==='rozwiedzeni').map(r=>`<p class="photo-credit">Rozwód: ${esc(fullName(people.get(r.personIds.find(pid=>pid!==id))))}.</p>`).join('')}</section>`+
+      (familyMode?'<section class="details-section stories-write-slot" data-write-slot="stories" hidden></section>':'')+  // the place of the stories (STORY-032); now the self-link (STORY-031)
       (complete&&p.notes?`<section class="details-section"><h3>Historia i uwagi</h3><p class="notes">${esc(p.notes)}</p></section>`:'')+
       (complete&&issues.length?`<section class="details-section"><h3>Do wyjaśnienia</h3>${issues.map(text=>`<p class="issue">${esc(text)}</p>`).join('')}</section>`:'');
     clearSources=GenealogySourceInfo.mount($('person-details').querySelector('.source-info')||$('person-details'),personDialog);
     $('person-details').querySelectorAll('[data-relative]').forEach(button=>button.onclick=()=>goToPerson(button.dataset.relative));
     if($('retry-details'))$('retry-details').onclick=()=>{fillDetails(id,{loading:true});loadDetails(id);};
     bindEnlarge(id,p,portrait);
+    paintWriteSlots();
     I.dom($('person-details'));personDialog.scrollTop=previousScroll;
     return p;
   }
@@ -348,12 +350,15 @@
       I.setLanguage(wanted);
       drawTree();editor?.refresh();
       if(personDialog.open&&state.selected)openPerson(state.selected,{preserveView:true});
-      closeSearch();I.dom();
+      closeSearch();I.dom();GenealogySelfLink.refresh();
     };
   }
   const search=$('person-search'),results=$('search-results');
   function closeSearch(){responsive.closeSearch();results.hidden=true;search.setAttribute('aria-expanded','false');}
-  search.addEventListener('input',()=>{const query=normal(search.value.trim());if(!query){closeSearch();return;}const matches=[...people.values()].filter(p=>normal(I.searchText(p,G)).includes(query));results.innerHTML=matches.length?matches.map(p=>`<button type="button" data-result="${esc(p.id)}">${esc(shortName(p))}<small>${esc(life(p))}${display(p).maidenName?' · '+esc(t('z domu {value}',{value:display(p).maidenName})):''}</small></button>`).join(''):'<p class="no-results">Nie znaleziono osoby.</p>';results.hidden=false;search.setAttribute('aria-expanded','true');I.dom(results);results.querySelectorAll('button').forEach(button=>button.onclick=()=>{const id=button.dataset.result;closeSearch();search.value='';focusPerson(id,1);highlightPerson(id);personButtons.get(id)?.focus({preventScroll:true});});});
+  /* The people whose names, places or birth year contain the query (diacritics and ł ignored): «Znajdź osobę» and the
+     choice of one's own card (STORY-031). */
+  function findPeople(text){const query=normal(String(text).trim());return query?[...people.values()].filter(p=>normal(I.searchText(p,G)).includes(query)):[];}
+  search.addEventListener('input',()=>{const query=normal(search.value.trim());if(!query){closeSearch();return;}const matches=findPeople(query);results.innerHTML=matches.length?matches.map(p=>`<button type="button" data-result="${esc(p.id)}">${esc(shortName(p))}<small>${esc(life(p))}${display(p).maidenName?' · '+esc(t('z domu {value}',{value:display(p).maidenName})):''}</small></button>`).join(''):'<p class="no-results">Nie znaleziono osoby.</p>';results.hidden=false;search.setAttribute('aria-expanded','true');I.dom(results);results.querySelectorAll('button').forEach(button=>button.onclick=()=>{const id=button.dataset.result;closeSearch();search.value='';focusPerson(id,1);highlightPerson(id);personButtons.get(id)?.focus({preventScroll:true});});});
   search.addEventListener('keydown',e=>{if(e.key==='Escape')closeSearch();if(e.key==='ArrowDown'){e.preventDefault();results.querySelector('button')?.focus();}if(e.key==='Enter')results.querySelector('button')?.click();});
   document.addEventListener('click',e=>{if(!responsive.mobile&&!e.target.closest('.search-box'))closeSearch();});
   let previousViewport={centerX:viewArea().centerX,height:viewport.clientHeight};
@@ -468,11 +473,55 @@
   /* An answer is taken only for the source (session) that asked: a late answer after a sign-out or of another account
      changes nothing (the closed source rejects it as stale, the check of `source` covers the rest). */
   function loadAccount(current){
-    return askMe(current).then(value=>{if(current===source&&familyMode&&value)familyAccount=Object.freeze({...value});return current===source?familyAccount:null;},error=>{
+    return askMe(current).then(value=>{if(current===source&&familyMode&&value){familyAccount=Object.freeze({...value});paintWriteSlots();}return current===source?familyAccount:null;},error=>{
       if(error?.stale||current!==source||!familyMode)return null;
       if(error.type==='auth'||error.type==='forbidden'){familyFailure(error);return null;}  // the right is gone: as for the other answers
       familyAccount=null;return null;  // not known (network, server): no writing actions until accountReady() asks again
     });
+  }
+  /* The places of writing (STORY-031; the screens of STORY-032/033/037/038 add theirs): an account of the family mode
+     that the server says is not linked, with the stories on, sees the notice and the button «To ja — wybierz kartę»
+     (web/self-link.js); anybody else sees nothing there. Not known yet (no answer of /me): nothing, and the account is
+     asked again (accountReady keeps a pause after a failure). */
+  const canLinkSelf=()=>!!(familyMode&&familyAccount?.known&&familyAccount.stories&&familyAccount.personId===null);
+  function paintWriteSlots(){
+    const slots=document.querySelectorAll('[data-write-slot]');
+    for(const slot of slots){
+      const show=canLinkSelf();
+      if(show&&!slot.querySelector('.self-link-notice'))slot.replaceChildren(GenealogySelfLink.notice());
+      if(!show)slot.replaceChildren();
+      slot.hidden=!show;
+    }
+    if(slots.length&&familyMode&&!familyAccount&&source)accountReady();
+  }
+  /* The self-link: the server links the account of the token (POST /me/link); its answer is the account from now on,
+     the notice gives way to the writing actions at once. A refusal that ends the right ends the family mode as any
+     other answer; an account that turns out to be linked already is asked again. */
+  function linkSelf(personId){
+    const current=source;
+    if(!familyMode||!current)return Promise.reject(new GenealogyDataSource.SourceError('auth','Not in the family mode'));
+    return current.linkSelf(personId).then(value=>{
+      if(current!==source||!familyMode)throw new GenealogyDataSource.SourceError('network','Stale answer',{stale:true});
+      familyAccount=Object.freeze({...value});paintWriteSlots();
+      const person=people.get(value.personId);
+      if(person)$('announcer').textContent=t('Konto powiązane z kartą: {value}',{value:fullName(person)});
+      return familyAccount;
+    },error=>{
+      if(!error?.stale&&current===source&&familyMode){
+        if(error.type==='auth'||error.type==='forbidden')familyFailure(error);
+        else if((error.type==='conflict'&&error.code==='already_linked')||error.type==='notfound'){familyAccount=null;paintWriteSlots();}  // asks /me again (linked meanwhile; the person or the self-link is gone)
+      }
+      throw error;
+    });
+  }
+  const LINE_NAMES={mother:'Linia matki',father:'Linia ojca',root:'Osoba główna'};
+  function selfLinkPage(){
+    return {
+      // the line in words too (not only the colour of the band): people of one name are told apart by a screen reader as well
+      find:query=>findPeople(query).map(p=>({view:miniCardView(p.id),detail:[display(p).maidenName?t('z domu {value}',{value:display(p).maidenName}):'',LINE_NAMES[G.branches?.[p.id]]?t(LINE_NAMES[G.branches[p.id]]):''].filter(Boolean).join(' · ')})).filter(item=>item.view),
+      view:miniCardView,link:linkSelf,
+      focusAfter:()=>{const heading=$('person-name');if(heading&&personDialog.open){heading.tabIndex=-1;heading.focus();}}
+    };
   }
   // Observation for the browser tests only: tests/family_mock.py defines the test hooks object before the page starts;
   // nothing of the site defines it (tests/test_hosted_build.py), so the published page exposes nothing.
@@ -496,7 +545,7 @@
     $('person-details').replaceChildren();shown=null;clearSources();
     search.value='';closeSearch();results.replaceChildren();
     portraitState.clear();portraits.reset();hideLoadError();
-    familyAccount=null;GenealogyMiniCard.unbind();document.querySelectorAll('.mini-card,.mini-member').forEach(element=>element.remove());
+    familyAccount=null;GenealogySelfLink.unbind();GenealogyMiniCard.unbind();document.querySelectorAll('.mini-card,.mini-member').forEach(element=>element.remove());
   }
   /* Nothing of the tree stays in the page while only the message is shown. */
   function blank(){
@@ -517,7 +566,7 @@
     people.clear();G.data.people.forEach(p=>people.set(p.id,p));
     state.selected=people.has(selected)?selected:null;lineage=GenealogyLineage.collect(G.data,G.edges,state.selected);
     familyMode=family;blanked=false;document.body.classList.remove('family-blocked');paintAccount();
-    if(family)GenealogyMiniCard.bind({view:miniCardView,open:goToPerson});else GenealogyMiniCard.unbind();
+    if(family){GenealogyMiniCard.bind({view:miniCardView,open:goToPerson});GenealogySelfLink.bind(selfLinkPage());}else{GenealogyMiniCard.unbind();GenealogySelfLink.unbind();}
     drawTree();Object.assign(state,view);transform();portraits.start();
   }
   /* Messages of the page for the reasons a signed-in user is sent back to the guest snapshot. */
@@ -598,7 +647,7 @@
   };
   $('family-sign-out').onclick=()=>{responsive.closeMenu();leaveFamily(null);};
   if(session&&snapshot?.family)watchSession();
-  if(snapshot?.family){GenealogyMiniCard.bind({view:miniCardView,open:goToPerson});loadAccount(source);}  // a browser that signed in before (STORY-027 Q3)
+  if(snapshot?.family){GenealogyMiniCard.bind({view:miniCardView,open:goToPerson});GenealogySelfLink.bind(selfLinkPage());loadAccount(source);}  // a browser that signed in before (STORY-027 Q3)
   if(session)for(const select of languageSelectors)select.addEventListener('change',()=>paintAccount());
   paintAccount();
   if(snapshot?.notice)notify(reasonText(snapshot.notice));

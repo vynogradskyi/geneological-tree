@@ -330,6 +330,14 @@ EOF
 - Откат: `gcloud run services update-traffic platform-api --region europe-west1 --project vynogradskyi-platform --to-revisions platform-api-00007-vbj=100` (`/me` → 404, сайт работает как до STORY-030); назначенные связи остаются и используются API историй. Rules откатывать незачем (добавлен только явный запрет).
 - Firebase Rules REST API с пользовательскими ADC требует заголовок `x-goog-user-project: vynogradskyi-platform`, иначе 403 `SERVICE_DISABLED`.
 
+## Самопривязка аккаунта к карточке (STORY-031; выпуск выполняет владелец или devops)
+
+- Код — в platform (ветка `story-031` от `codex/platform-foundation`, worktree `../platform-worktrees/STORY-031`): `POST /v1/family-tree/me/link` (тело `{"personId"}`, ответ `familyTree/me@1`; коды 400/401/403/404/409 `card_taken`|`already_linked`/429/503; описание — platform `docs/integration.md`, права — `docs/access.md`), служебные замки `apps/familyTree/memberLocks/{personId}`, аудит `op: self-link` в `apps/familyTree/memberAudit`, команда `npm run family:member -- audit`. Эндпоинт есть только при `FAMILY_TREE_STORIES_ENABLED=true` (решение владельца 08.12.2026); при выключенном флаге — 404, сайт блок «не связан» не показывает (`/me` → `stories:false`).
+- Порядок выпуска (по отдельному разрешению владельца): 1) сохранить текущие Rules; 2) `npx firebase deploy --only firestore:rules --project vynogradskyi-platform` — добавлена только явная строка-запрет `apps/familyTree/memberLocks` (по смыслу запрет уже действовал через общую строку); индексы не меняются (запрос `members where personId ==` — автоматический индекс одного поля); 3) новая ревизия Cloud Run `platform-api` с прежними переменными (`FAMILY_TREE_STORIES_ENABLED=false`); 4) проверка: `/health`; `POST /me/link` с тестовым токеном владельца — 404 (флаг выключен), `OPTIONS` с Origin сайта — `POST,OPTIONS`; `/me` как прежде; 5) затем сайт — push `main` (видимых изменений нет, пока флаг историй выключен).
+- После выпуска `family:member` запускать только из обновлённого кода platform (с STORY-031): только новая версия `link` перезаписывает замок карточки `memberLocks/{personId}`; прежняя версия при одновременной самопривязке той же карточки могла бы её не увидеть. Карточку держит любая сохранённая связь, в том числе аккаунта с отозванным доступом; освобождает её `unlink` admin'а.
+- Просмотр самопривязок admin'ом: `npm run family:member -- audit --project vynogradskyi-platform --op self-link [--uid UID] [--since 2026-12-01] [--limit 50]` (вывод: время, op, `uid`, `personId`, прежняя карточка; без email и имён); исправление — `link`/`unlink` STORY-030.
+- Откат: прежняя ревизия `platform-api` (`/me/link` → 404); созданные самопривязкой связи остаются и действуют как обычные (`source: self`), исправляются командой STORY-030. Rules откатывать незачем.
+
 ## Разделение доставки platform и дерева
 
 | Изменение | Где реализовать и выпускать |

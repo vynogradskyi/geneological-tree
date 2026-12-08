@@ -11,6 +11,8 @@ One FamilyMock is installed on a Playwright context and answers, with no network
 Every other address outside the site is aborted. The log records every request that reached a mocked address.
 Tokens are `token-<uid>` (`-fresh` after a forced refresh); access: uid -> 'viewer' | 'editor' | 'admin' | None (403) | 'disabled'.
 GET /me (STORY-030) answers familyTree/me@1 from LINKS (uid -> personId of the synthetic tree).
+POST /me/link (STORY-031) self-links the account of the token as platform-api does: only with stories_enabled (else
+404), body exactly {personId}, 404 person_not_found, 409 already_linked / card_taken, the same card again 200.
 """
 import hashlib
 import json
@@ -107,6 +109,7 @@ class FamilyMock:
                           'height': portrait['height'], 'spec': 'fit360x480-q87'}}
         self.access = dict(ACCESS)
         self.links = dict(LINKS)
+        self.link_sources = {}       # uid -> 'self' after a self-link (otherwise 'admin')
         self.stories_enabled = False
         self.me_missing = False     # an API without GET /me (an older platform-api): 404
         self.log = []
@@ -169,6 +172,9 @@ class FamilyMock:
         if self.offline:
             return route.abort('internetdisconnected')
         if route.request.method == 'OPTIONS':
+            if urlsplit(url).path == PREFIX + '/me/link':  # STORY-031: the only write of the page, as app.ts of platform-api
+                return route.fulfill(status=204, headers={**self.cors(), 'access-control-allow-methods': 'POST, OPTIONS',
+                                                          'access-control-allow-headers': 'Authorization, Content-Type'})
             return route.fulfill(status=204, headers={**self.cors(), 'access-control-allow-methods': 'GET, OPTIONS'})
         self.log.append({'kind': kind, 'method': route.request.method, 'url': url, 'headers': dict(route.request.headers)})
         for hold in self.holds:
@@ -212,14 +218,13 @@ class FamilyMock:
         query = parse_qs(parts.query)
         lang = (query.get('lang') or [''])[0]
         if relative == 'me':  # STORY-030: personal, never cached, no UID or email
-            if self.me_missing:
-                return self.reply(route, 404, {'error': 'not_found'}, {'cache-control': 'no-store'})
-            role, tree = self.access[uid], json.loads(self.views['tree.json'])
-            person = self.links.get(uid)
-            person = person if person in tree['personOrder'] else None
-            return self.reply(route, 200, {'schema': 'familyTree/me@1', 'personId': person, 'linkSource': 'admin' if person else None,
-                                            'isAdmin': role == 'admin', 'canEditTree': role in ('editor', 'admin'), 'stories': self.stories_enabled},
-                              {'cache-control': 'no-store', 'vary': 'Authorization'})
+            if self.me_missing or request.method != 'GET':
+                return self.reply(route, 404 if request.method == 'GET' else 405, {'error': 'not_found'}, {'cache-control': 'no-store'})
+            return self.reply(route, 200, self.me_view(uid), {'cache-control': 'no-store', 'vary': 'Authorization'})
+        if relative == 'me/link':  # STORY-031
+            return self.self_link(route, request, uid)
+        if request.method != 'GET':
+            return self.reply(route, 405, {'error': 'method_not_allowed'})
         if relative == 'tree':
             name = 'tree.json'
         elif relative == 'people' and lang in ('pl', 'ru', 'en', 'uk'):
@@ -236,6 +241,48 @@ class FamilyMock:
         if request.headers.get('if-none-match', '').replace('W/', '') == etag.replace('W/', ''):
             return route.fulfill(status=304, headers={**self.cors(), **headers})
         self.reply(route, 200, raw, headers)
+
+    def linked(self, uid):
+        person, order = self.links.get(uid), json.loads(self.views['tree.json'])['personOrder']
+        return person if person in order else None
+
+    def me_view(self, uid):
+        role, person = self.access[uid], self.linked(uid)
+        return {'schema': 'familyTree/me@1', 'personId': person, 'linkSource': self.link_sources.get(uid, 'admin') if person else None,
+                'isAdmin': role == 'admin', 'canEditTree': role in ('editor', 'admin'), 'stories': self.stories_enabled}
+
+    def self_link(self, route, request, uid):
+        no_store = {'cache-control': 'no-store', 'vary': 'Authorization'}
+        if request.method != 'POST':
+            return self.reply(route, 405, {'error': 'method_not_allowed'}, no_store)
+        if not self.stories_enabled:
+            return self.reply(route, 404, {'error': 'not_found'}, no_store)
+        try:
+            body = json.loads(request.post_data or 'null')
+        except ValueError:
+            body = None
+        if not isinstance(body, dict) or set(body) != {'personId'} or not re.fullmatch(r'person_[0-9]{4,}', str(body['personId'])):
+            return self.reply(route, 400, {'error': 'validation', 'code': 'request_invalid'}, no_store)
+        person = body['personId']
+        if person not in json.loads(self.views['tree.json'])['personOrder']:
+            return self.reply(route, 404, {'error': 'person_not_found'}, no_store)
+        current = self.linked(uid)
+        if current and current != person:
+            return self.reply(route, 409, {'error': 'already_linked'}, no_store)
+        if not current:
+            if any(other != uid and linked == person for other, linked in self.links.items()):
+                return self.reply(route, 409, {'error': 'card_taken'}, no_store)
+            self.links[uid], self.link_sources[uid] = person, 'self'
+        return self.reply(route, 200, self.me_view(uid), no_store)
+
+    def same_name(self, source, target):
+        """Gives `target` the first and last name of `source` in every language (people with one name, STORY-031)."""
+        for lang in ('pl', 'ru', 'en', 'uk'):
+            name = f'people.{lang}.json'
+            view = json.loads(self.views[name])
+            for key in ('firstName', 'lastName'):
+                view['people'][target][key] = view['people'][source][key]
+            self.views[name] = json.dumps(view, ensure_ascii=False, separators=(',', ':')).encode()
 
     # -- Firestore REST: apps/familyTree/photos -------------------------------------------------------------
     def answer_firestore(self, route, request):

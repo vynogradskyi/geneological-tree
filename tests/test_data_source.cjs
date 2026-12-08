@@ -37,7 +37,7 @@ const rejects=async(promise,type)=>{try{await promise;}catch(error){assert(error
  }
  await rejects(sourceOf(snapshotFetch([],{'data/view/tree.json':new TypeError('Failed to fetch')})).tree(),'network');
  await rejects(sourceOf(snapshotFetch([],{'data/view/tree.json':reply(200,undefined)})).tree(),'corrupt');
- assert.deepEqual([...S.TYPES],['network','server','rate','auth','forbidden','notfound','corrupt']);
+ assert.deepEqual([...S.TYPES],['network','server','rate','auth','forbidden','notfound','corrupt','conflict']);
 
  // one request per view, however many callers; a failure is not cached
  {

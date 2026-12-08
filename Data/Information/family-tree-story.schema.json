@@ -479,7 +479,7 @@
       }
     },
     "memberAudit": {
-      "description": "Закрытый аудит изменений связи apps/familyTree/memberAudit/{auto} (STORY-030; самопривязка — STORY-031): кто, кому, когда, прежняя связь. Пишут только команда platform `npm run family:member` и API; клиентам Rules запрещают чтение и запись; в выгрузку историй не входит. В Firestore at — Timestamp.",
+      "description": "Закрытый аудит изменений связи apps/familyTree/memberAudit/{auto} (STORY-030; самопривязка — STORY-031, op self-link, by = uid, source self): кто, кому, когда, прежняя связь. Пишут только команда platform `npm run family:member` и API; клиентам Rules запрещают чтение и запись; admin читает командой `npm run family:member -- audit`; в выгрузку историй не входит. В Firestore at — Timestamp.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -502,7 +502,8 @@
             "link",
             "relink",
             "confirm",
-            "unlink"
+            "unlink",
+            "self-link"
           ]
         },
         "uid": {
@@ -680,6 +681,19 @@
         },
         "likes": {
           "$ref": "#/$defs/childMap"
+        }
+      }
+    },
+    "selfLinkRequest": {
+      "description": "Тело POST /v1/family-tree/me/link (STORY-031): самопривязка вошедшего аккаунта к карточке. Аккаунт — только UID из ID-токена, в теле его нет. Только при включённом API историй; ответ — meView. Отказы: 400 validation/request_invalid, 403 forbidden, 404 person_not_found, 409 card_taken (карточка связана с другим аккаунтом), 409 already_linked (у аккаунта уже есть связь; та же карточка — 200 без записи), 429, 503.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "personId"
+      ],
+      "properties": {
+        "personId": {
+          "$ref": "#/$defs/personId"
         }
       }
     }

@@ -44,7 +44,7 @@ def expand(value):
 
 class StorySchemaTest(unittest.TestCase):
     def test_schema_is_tracked_and_defines_every_contract(self):
-        self.assertEqual(set(SCHEMA['$defs']) >= {'story', 'storyWrite', 'storyView', 'member', 'memberAudit', 'meView', 'storiesExport'}, True)
+        self.assertEqual(set(SCHEMA['$defs']) >= {'story', 'storyWrite', 'storyView', 'member', 'memberAudit', 'meView', 'selfLinkRequest', 'storiesExport'}, True)
         ignore = (ROOT / '.gitignore').read_text(encoding='utf-8')
         self.assertIn('!/Data/Information/family-tree-story.schema.json', ignore)
 

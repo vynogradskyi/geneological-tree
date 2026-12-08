@@ -157,6 +157,36 @@ function sessionOf(fake,{flag=false,fetchStatus=200,body=config}={}){
   let release;const held=new S.GenealogySource({me:()=>new Promise(resolve=>{release=resolve;})});
   const late=held.me();held.reset();release({...answer});const error=await rejects(late,'network');assert.equal(error.stale,true);
  }
+ {  // POST /me/link (STORY-031): the self-link; the account comes from the token only, the answer is the account after it
+  const answer={schema:'familyTree/me@1',personId:'person_0004',linkSource:'self',isAdmin:false,canEditTree:false,stories:true};
+  const link=`https://api.example${P}/me/link`;
+  const {transport,log}=transportOf(apiHandler({[link]:reply(200,answer)}));
+  same(await transport.linkSelf('person_0004'),{personId:'person_0004',linkSource:'self',isAdmin:false,canEditTree:false,stories:true,known:true});
+  assert.equal(log.length,1);assert.equal(log[0].url,link);assert.equal(log[0].init.method,'POST');
+  assert.equal(log[0].init.body,'{"personId":"person_0004"}');  // no UID, no email: only the card
+  assert.equal(log[0].init.headers.Authorization,'Bearer tok');assert.equal(log[0].init.headers['Content-Type'],'application/json');
+  assert.equal(log[0].init.cache,'no-store');assert.equal(log[0].init.credentials,'omit');
+  for(const [body,code] of [[{error:'card_taken'},'card_taken'],[{error:'already_linked'},'already_linked'],['not json','card_taken']]){
+   const error=await rejects(transportOf(()=>reply(409,body)).transport.linkSelf('person_0004'),'conflict');assert.equal(error.code,code);
+  }
+  for(const [status,type] of [[401,'auth'],[403,'forbidden'],[404,'notfound'],[429,'rate'],[503,'server']])await rejects(transportOf(()=>reply(status,{})).transport.linkSelf('person_0004'),type);
+  await rejects(transportOf(()=>{throw new TypeError('Failed to fetch');}).transport.linkSelf('person_0004'),'network');
+  await rejects(transportOf(()=>reply(200,{...answer,schema:'familyTree/view@1'})).transport.linkSelf('person_0004'),'corrupt');
+  const none=transportOf(()=>{throw new Error('no request');});
+  for(const bad of ['../members/x','person_1',null,42])await rejects(none.transport.linkSelf(bad),'notfound');
+  assert.equal(none.log.length,0);
+  // the adapter: the answer becomes me() of the session (no new /me); a conflict drops the kept account; late answers are stale
+  let meAsked=0;const me=`https://api.example${P}/me`,unlinked={...answer,personId:null,linkSource:null};
+  const family=new S.GenealogySource(transportOf(apiHandler({[me]:()=>{meAsked++;return reply(200,unlinked);},[link]:reply(200,answer)})).transport,{decode:async()=>{},createUrl:()=>'blob:x',revokeUrl(){}});
+  assert.equal((await family.me()).personId,null);
+  assert.equal((await family.linkSelf('person_0004')).personId,'person_0004');
+  assert.equal((await family.me()).personId,'person_0004');assert.equal(meAsked,1);
+  const refused=new S.GenealogySource(transportOf(apiHandler({[me]:()=>{meAsked++;return reply(200,unlinked);},[link]:reply(409,{error:'already_linked'})})).transport,{decode:async()=>{},createUrl:()=>'blob:x',revokeUrl(){}});
+  meAsked=0;await refused.me();await rejects(refused.linkSelf('person_0004'),'conflict');await refused.me();assert.equal(meAsked,2);  // asked again
+  await rejects(new S.GenealogySource(new S.StaticSource({fetchImpl:async()=>{throw new Error('no request');}})).linkSelf('person_0004'),'notfound');  // a guest has none
+  let release;const held=new S.GenealogySource({linkSelf:()=>new Promise(resolve=>{release=resolve;})});
+  const late=held.linkSelf('person_0004');held.reset();release({personId:'person_0004'});const error=await rejects(late,'network');assert.equal(error.stale,true);
+ }
  // the portraits: Firestore documents, Storage objects
  const hash=char=>char.repeat(64),obj=(char,file)=>`apps/familyTree/photos/${hash(char)}/${file}`;
  const doc=(id,char,thumbObject=obj(char,'thumb-fit360x480-q87.jpg'))=>({name:`projects/demo/databases/(default)/documents/apps/familyTree/photos/${id}`,
@@ -225,5 +255,5 @@ function sessionOf(fake,{flag=false,fetchStatus=200,body=config}={}){
   }
   await sessionOf(fakeSdk(),{body:{...config,api:{baseUrl:'https://api.example/'}}}).session.signIn();
  }
- console.log('Family mode: session (flag, SDK on demand, restore, sign-in errors, events), API source (Bearer, ETag/304, 401 refresh, typed errors, timeout), /me (STORY-030), portraits (Firestore documents, Storage objects, release) verified.');
+ console.log('Family mode: session (flag, SDK on demand, restore, sign-in errors, events), API source (Bearer, ETag/304, 401 refresh, typed errors, timeout), /me (STORY-030), /me/link (STORY-031), portraits (Firestore documents, Storage objects, release) verified.');
 })().catch(error=>{console.error(error);process.exit(1);});

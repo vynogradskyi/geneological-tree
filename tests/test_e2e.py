@@ -2640,6 +2640,445 @@ class FamilyAccount(FamilyCase):
         self.assertEqual(found['restored'], 'null')
 
 
+# STORY-031: the self-link of a family member. The screens of the stories (STORY-032/033/037/038) do not exist yet: the
+# notice is checked in the place of the stories in Details (the slot those screens take over), the dialog of the choice
+# of the card fully. Accounts: member2 (X, not linked), member (Y, linked with MOTHER), admin (linked with ROOT_ID).
+NOTICE = 'Twoje konto nie jest jeszcze powiązane z kartą w drzewie. Wskaż siebie, aby pisać historie, komentować i dawać polubienia.'
+LINK_BUTTON = 'To ja — wybierz kartę'
+TAKEN = 'Ta karta jest już powiązana z innym kontem — skontaktuj się z właścicielem drzewa'
+GONE = 'Tej karty nie można teraz wybrać — mogła zostać usunięta z drzewa. Wybierz inną kartę albo odśwież stronę.'
+RATE = 'Zbyt wiele prób. Poczekaj chwilę i spróbuj ponownie.'
+MORE = 'Pokazano pierwsze wyniki — doprecyzuj wyszukiwanie.'
+TWIN, TWIN_OF = 'person_0009', 'person_0007'  # TWIN gets the name of TWIN_OF: two "Ewa Testowa", 1955 and 1978
+LINK_KEYS = (NOTICE, LINK_BUTTON, TAKEN, 'Wybierz swoją kartę', 'Zamknij wybór karty', 'Znajdź siebie w drzewie',
+             'Wpisz imię, nazwisko lub rok urodzenia.', GONE, RATE, MORE, 'Wyniki wyszukiwania', 'Czy to Ty?', 'Tak, to ja', 'Anuluj',
+             'Konto zostanie od razu powiązane z tą kartą. Zmienić lub usunąć powiązanie może tylko właściciel drzewa.')
+
+
+class SelfLink(FamilyCase):
+    # The helpers of STORY-030 (not its tests: a subclass would run them twice).
+    me_requests, wait_me, account, wait_account = FamilyAccount.me_requests, FamilyAccount.wait_me, FamilyAccount.account, FamilyAccount.wait_account
+    PAGE_GLOBALS, assert_no_account_in_globals = FamilyAccount.PAGE_GLOBALS, FamilyAccount.assert_no_account_in_globals
+
+    def unlinked(self, account='member2', stories=True, twins=False, sign_in=False, **kwargs):
+        """The family mode of `account`: signed in by the button (desktop) or restored (a browser that signed in before)."""
+        ui = self.family(**kwargs)
+        ui.mock.stories_enabled = stories
+        if twins:
+            ui.mock.same_name(TWIN_OF, TWIN)
+        if sign_in:
+            ui.open()
+            ui.sign_in(account)
+        else:
+            ui.seed(account)
+            ui.open()
+        ui.wait_family()
+        self.wait_me(ui)
+        return ui
+
+    def gets_of_me(self, ui):
+        return [item for item in self.me_requests(ui) if item['method'] == 'GET']
+
+    def posts(self, ui):
+        return [item for item in ui.mock.log if item['method'] == 'POST']
+
+    def notice(self, ui):
+        return ui.page.locator('#person-details .stories-write-slot .self-link-notice')
+
+    def open_choice(self, ui, person=ROOT_ID):
+        if not ui.dialog_open():
+            ui.open_details(person)
+        expect(self.notice(ui)).to_be_visible()
+        self.notice(ui).locator('button').click()
+        expect(ui.page.locator('#self-link-dialog')).to_be_visible()
+        return ui.page.locator('#self-link-dialog')
+
+    def choose(self, ui, query, person):
+        dialog = ui.page.locator('#self-link-dialog')
+        dialog.locator('#self-link-query').fill(query)
+        dialog.locator(f'.self-link-results .mini-card[data-person-id="{person}"]').click()
+        expect(dialog.locator('[data-part="confirm"]')).to_be_visible()
+        return dialog
+
+    def focused(self, ui):
+        return ui.page.evaluate('document.activeElement?.className || ""')
+
+    def test_TC_STORY_031_01_no_invitation_after_sign_in_notice_in_the_place_of_writing(self):
+        ui = self.unlinked(sign_in=True)
+        self.wait_account(ui, None)
+        ui.page.wait_for_timeout(300)
+        # 1: nothing invites to link right after the sign-in: no dialog, banner or notice anywhere
+        self.assertEqual(ui.page.locator('dialog[open]').count(), 0)
+        self.assertEqual(ui.page.locator('.self-link-notice, #self-link-dialog').count(), 0)
+        expect(ui.page.locator('#family-panel')).to_be_hidden()
+        # 2: everything reads; in the place of the stories (STORY-032 slot) the notice and the button (TC-STORY-030-04 step 2)
+        details = ui.open_details(ROOT_ID)
+        expect(details.locator('.family-section')).to_be_visible()
+        notice = self.notice(ui)
+        expect(notice).to_be_visible()
+        expect(notice).to_have_attribute('role', 'note')
+        expect(notice.locator('p')).to_have_text(NOTICE)
+        expect(notice.locator('button')).to_have_text(LINK_BUTTON)
+        self.assertEqual(ui.page.locator('#person-details .self-link-notice').count(), 1)
+        self.assertEqual(self.posts(ui), [])
+        ui.page.click('#close-person')
+        ui.open_details(FATHER)  # another person: the same notice, still one
+        expect(self.notice(ui)).to_be_visible()
+        self.assertEqual(ui.page.locator('.self-link-notice').count(), 1)
+
+    def test_TC_STORY_031_01_no_notice_for_a_linked_account_or_without_the_stories(self):
+        for account, stories in (('member', True), ('admin', True), ('member2', False)):
+            with self.subTest(account=account, stories=stories):
+                ui = self.unlinked(account, stories=stories)
+                self.wait_account(ui, {'member': LINKED, 'admin': ROOT_ID, 'member2': None}[account])
+                ui.open_details(ROOT_ID)
+                ui.page.wait_for_timeout(200)
+                self.assertEqual(ui.page.locator('.self-link-notice').count(), 0)
+                expect(ui.page.locator('#person-details .stories-write-slot')).to_be_hidden()
+                # TC-STORY-031-03 step 3: there is no action to change or remove one's own link anywhere
+                text = ui.page.evaluate('document.body.innerText')
+                for word in (LINK_BUTTON, 'powiązanie', 'Odłącz', 'Zmień kartę'):
+                    self.assertNotIn(word, text)
+                ui.page.click('#close-person')
+                self.tearDown()
+
+    def test_TC_STORY_031_02_search_shows_name_years_and_line_cancel_and_escape_save_nothing(self):
+        ui = self.unlinked(twins=True)
+        dialog = self.open_choice(ui)
+        self.assertEqual(ui.page.evaluate('document.activeElement.id'), 'self-link-query')
+        expect(dialog.locator('#self-link-title')).to_have_text('Wybierz swoją kartę')
+        dialog.locator('#self-link-query').fill('Ewa Testowa')
+        options = dialog.locator('.self-link-results .mini-card')
+        expect(options).to_have_count(2)
+        cards = options.evaluate_all("""els => els.map(e => ({id: e.dataset.personId, name: e.querySelector('.mini-card-name').textContent,
+            years: e.querySelector('.mini-card-years')?.textContent || '', band: getComputedStyle(e).getPropertyValue('--mini-band'),
+            label: e.getAttribute('aria-label')}))""")
+        self.assertEqual(sorted(card['id'] for card in cards), [TWIN_OF, TWIN])
+        self.assertEqual({card['name'] for card in cards}, {'Ewa Testowa'})
+        self.assertEqual(len({card['years'] for card in cards}), 2)  # the same name, told apart by the years
+        self.assertTrue(all(card['band'] for card in cards))           # and by the band of the line
+        self.assertTrue(all(card['label'].startswith('Wybierz: Ewa Testowa') for card in cards))
+        dialog.locator('#self-link-query').fill('1978')
+        expect(dialog.locator(f'.self-link-results .mini-card[data-person-id="{TWIN}"]')).to_be_visible()
+        dialog.locator('#self-link-query').fill('Nikogo-takiego')
+        expect(dialog.locator('.self-link-results .no-results')).to_have_text('Nie znaleziono osoby.')
+        # 2: choose, see the mini card, cancel
+        self.choose(ui, 'Ewa Testowa', TWIN)
+        expect(dialog.locator('.self-link-card .mini-card-name')).to_have_text('Ewa Testowa')
+        expect(dialog.locator('.self-link-card .mini-card-years')).to_have_text(ui.card(TWIN).locator('.node-dates').text_content())
+        self.assertEqual(dialog.locator('.self-link-card button').count(), 0)  # the card shown for the confirmation is not a button
+        dialog.locator('[data-part="cancel"]').click()
+        expect(ui.page.locator('#self-link-dialog')).to_have_count(0)
+        self.assertEqual(self.focused(ui), 'self-link-open')
+        self.assertTrue(ui.dialog_open())  # Details stays open under it
+        # 3: again, close with Escape (in the confirmation step and in the search step)
+        self.open_choice(ui)
+        self.choose(ui, 'Ewa', TWIN_OF)
+        ui.page.keyboard.press('Escape')
+        expect(ui.page.locator('#self-link-dialog')).to_have_count(0)
+        self.assertEqual(self.focused(ui), 'self-link-open')
+        self.assertTrue(ui.dialog_open())
+        self.open_choice(ui)
+        ui.page.keyboard.type('Ewa')
+        ui.page.keyboard.press('Escape')
+        expect(ui.page.locator('#self-link-dialog')).to_have_count(0)
+        self.assertEqual(self.focused(ui), 'self-link-open')
+        self.assertEqual(self.posts(ui), [])
+        self.assertIsNone(self.account(ui)['personId'])
+        # 4: again and confirm: one write, the notice gives way at once, no reload
+        ui.page.evaluate('window.__marker = 1')
+        self.open_choice(ui)
+        self.choose(ui, 'Ewa Testowa', TWIN)
+        dialog.locator('[data-part="save"]').click()
+        expect(ui.page.locator('#self-link-dialog')).to_have_count(0)
+        self.wait_account(ui, TWIN)
+        posts = self.posts(ui)
+        self.assertEqual(len(posts), 1)
+        self.assertTrue(posts[0]['url'].endswith(PREFIX + '/me/link'))
+        self.assertEqual(posts[0]['headers']['authorization'], 'Bearer token-u-member2')
+        self.assertEqual(self.account(ui), {'personId': TWIN, 'linkSource': 'self', 'isAdmin': False, 'canEditTree': False, 'stories': True, 'known': True})
+        self.assertEqual(ui.mock.links['u-member2'], TWIN)
+        self.assertEqual(ui.page.locator('.self-link-notice').count(), 0)
+        expect(ui.page.locator('#person-details .stories-write-slot')).to_be_hidden()
+        self.assertEqual(ui.page.evaluate('document.activeElement.id'), 'person-name')  # the focus stays in Details
+        expect(ui.page.locator('#announcer')).to_have_text('Konto powiązane z kartą: Ewa Testowa')
+        self.assertEqual(ui.page.evaluate('window.__marker'), 1)
+        self.assertEqual(len(self.gets_of_me(ui)), 1)  # the answer of the link is the account: no new /me
+        ui.page.click('#close-person')
+        ui.open_details(FATHER)  # other Details: no notice any more
+        ui.page.wait_for_timeout(200)
+        self.assertEqual(ui.page.locator('.self-link-notice').count(), 0)
+
+    def test_TC_STORY_031_02_keyboard_only(self):
+        ui = self.unlinked()
+        ui.open_details(ROOT_ID)
+        button = self.notice(ui).locator('button')
+        button.focus()
+        ui.page.keyboard.press('Enter')
+        expect(ui.page.locator('#self-link-dialog')).to_be_visible()
+        ui.page.keyboard.type('Piotr')
+        ui.page.keyboard.press('ArrowDown')
+        self.assertEqual(ui.page.evaluate('document.activeElement.dataset.personId'), SIBLING)
+        ui.page.keyboard.press('ArrowUp')
+        self.assertEqual(ui.page.evaluate('document.activeElement.id'), 'self-link-query')
+        ui.page.keyboard.press('Enter')  # the first result
+        expect(ui.page.locator('#self-link-dialog [data-part="confirm"]')).to_be_visible()
+        self.assertEqual(ui.page.evaluate('document.activeElement.dataset.part'), 'question')
+        ui.page.keyboard.press('Tab')
+        ui.page.keyboard.press('Tab')
+        self.assertEqual(ui.page.evaluate('document.activeElement.dataset.part'), 'save')
+        ui.page.keyboard.press('Enter')
+        self.wait_account(ui, SIBLING)
+        self.assertEqual(len(self.posts(ui)), 1)
+
+    def test_TC_STORY_031_04_card_of_another_account_errors_and_a_repeat_after_a_lost_answer(self):
+        ui = self.unlinked()
+        ui.allowed = ['409', '503']
+        links = dict(ui.mock.links)
+        # 4: the card of Y (MOTHER) — refused with the message, nothing changes, another card can be chosen
+        dialog = self.open_choice(ui)
+        self.choose(ui, 'Anna', MOTHER)
+        dialog.locator('[data-part="save"]').click()
+        expect(dialog.locator('.self-link-error')).to_have_text(TAKEN)
+        expect(dialog.locator('.self-link-error')).to_have_attribute('role', 'alert')
+        expect(dialog.locator('[data-part="search"]')).to_be_visible()
+        self.assertEqual(ui.page.evaluate('document.activeElement.id'), 'self-link-query')
+        self.assertEqual(ui.mock.links, links)
+        self.assertIsNone(self.account(ui)['personId'])
+        expect(self.notice(ui)).to_be_attached()
+        # the server fails (503), then the network is gone: the message, the same card can be tried again
+        ui.mock.api_fault = lambda path: (503, {'error': 'unavailable'}) if path.endswith('/me/link') else None
+        self.choose(ui, 'Piotr', SIBLING)
+        dialog.locator('[data-part="save"]').click()
+        expect(dialog.locator('.self-link-error')).to_have_text('Nie udało się zapisać powiązania. Spróbuj ponownie.')
+        expect(dialog.locator('[data-part="save"]')).to_have_text('Spróbuj ponownie')
+        ui.mock.api_fault = None
+        hold = ui.mock.hold('api', '/me/link')
+        dialog.locator('[data-part="save"]').click()
+        expect(dialog.locator('[data-part="save"]')).to_be_disabled()
+        ui.page.keyboard.press('Escape')  # while the server answers the dialog stays: the answer decides
+        expect(dialog).to_be_visible()
+        ui.page.wait_for_function('window.GENEALOGY_TEST_HOOKS && document.querySelector("#self-link-dialog")')
+        for _ in range(50):
+            if hold['routes']:
+                break
+            ui.page.wait_for_timeout(50)
+        ui.mock.release(hold, abort=True)
+        expect(dialog.locator('.self-link-error')).to_have_text('Brak sieci — powiązanie nie zostało zapisane.')
+        self.assertIsNone(self.account(ui)['personId'])
+        dialog.locator('[data-part="save"]').click()  # the repeat succeeds
+        expect(ui.page.locator('#self-link-dialog')).to_have_count(0)
+        self.wait_account(ui, SIBLING)
+        self.assertEqual(ui.mock.links['u-member2'], SIBLING)
+        self.assertEqual(len(self.posts(ui)), 4)
+
+    def test_TC_STORY_031_04_an_account_linked_meanwhile_is_asked_again(self):
+        ui = self.unlinked()
+        ui.allowed = ['409']
+        dialog = self.open_choice(ui)
+        self.choose(ui, 'Piotr', SIBLING)
+        ui.mock.links['u-member2'] = AUNT  # the admin linked the account meanwhile (STORY-030)
+        dialog.locator('[data-part="save"]').click()
+        expect(ui.page.locator('#self-link-dialog')).to_have_count(0)
+        self.wait_account(ui, AUNT)
+        self.assertEqual(len(self.gets_of_me(ui)), 2)
+        ui.page.wait_for_timeout(200)
+        self.assertEqual(ui.page.locator('.self-link-notice').count(), 0)
+
+    def test_TC_STORY_031_04_card_gone_and_too_many_attempts(self):
+        ui = self.unlinked()
+        ui.allowed = ['404', '429']
+        dialog = self.open_choice(ui)
+        # the card left the tree (or the self-link was switched off): no retry of the same card, /me is asked again
+        ui.mock.api_fault = lambda path: (404, {'error': 'person_not_found'}) if path.endswith('/me/link') else None
+        self.choose(ui, 'Piotr', SIBLING)
+        dialog.locator('[data-part="save"]').click()
+        expect(dialog.locator('.self-link-error')).to_have_text(GONE)
+        expect(dialog.locator('[data-part="search"]')).to_be_visible()
+        expect(dialog.locator('[data-part="confirm"]')).to_be_hidden()
+        self.assertEqual(ui.page.evaluate('document.activeElement.id'), 'self-link-query')
+        for _ in range(50):
+            if len(self.gets_of_me(ui)) == 2:
+                break
+            ui.page.wait_for_timeout(50)
+        self.assertEqual(len(self.gets_of_me(ui)), 2)
+        self.assertIsNone(self.account(ui)['personId'])
+        # too many attempts (429): the own message, the same card can be tried again later
+        ui.mock.api_fault = lambda path: (429, {'error': 'rate_limited'}) if path.endswith('/me/link') else None
+        self.choose(ui, 'Piotr', SIBLING)
+        dialog.locator('[data-part="save"]').click()
+        expect(dialog.locator('.self-link-error')).to_have_text(RATE)
+        expect(dialog.locator('[data-part="save"]')).to_have_text('Spróbuj ponownie')
+        ui.mock.api_fault = None
+        dialog.locator('[data-part="save"]').click()
+        self.wait_account(ui, SIBLING)
+        self.assertEqual(len(self.posts(ui)), 3)
+
+    def test_TC_STORY_031_02_line_in_the_name_focus_after_redraw_and_a_long_list(self):
+        ui = self.unlinked()
+        dialog = self.open_choice(ui)
+        # the line is read, not only seen as a colour
+        lines = {'mother': 'Linia matki', 'father': 'Linia ojca', 'root': 'Osoba główna'}
+        branches = ui.page.evaluate('window.GENEALOGY.branches')
+        for person in (ROOT_ID, MOTHER, FATHER):
+            name = ui.page.evaluate(f'window.GENEALOGY.data.people.find(p => p.id === "{person}").firstName')
+            dialog.locator('#self-link-query').fill(name)
+            option = dialog.locator(f'.self-link-results .mini-card[data-person-id="{person}"]')
+            expect(option).to_be_visible()
+            line = lines[branches[person]]
+            self.assertIn(line, option.get_attribute('aria-label'))
+            expect(option.locator('.mini-card-detail')).to_contain_text(line)
+        # Details are drawn again under the open dialog (the language): the focus comes back to the new button
+        ui.page.evaluate('document.querySelector(".self-link-open").dataset.before = "1"')
+        ui.page.evaluate("""(() => { const select = document.querySelector('#person-language-select'); select.value = 'en';
+            select.dispatchEvent(new Event('change', {bubbles: true})); })()""")
+        ui.page.wait_for_function('window.GENEALOGY.cardsLanguage === "en" && !document.querySelector(".self-link-open[data-before]")')
+        dialog.locator('#self-link-query').focus()
+        ui.page.keyboard.press('Escape')
+        expect(ui.page.locator('#self-link-dialog')).to_have_count(0)
+        self.assertEqual(self.focused(ui), 'self-link-open')
+        self.assertTrue(ui.page.evaluate('document.activeElement.isConnected'))
+        # more than 30 found: the first 30 and the hint to search more precisely (the component with a page of many people)
+        ui.page.evaluate("""(() => {
+            const view = id => ({personId: id, name: 'Osoba ' + id, years: '1900', initials: 'O', band: null, portraitUrl: null});
+            const ids = Array.from({length: 35}, (_, i) => 'person_' + String(1000 + i));
+            GenealogySelfLink.bind({find: () => ids.map(id => ({view: view(id), detail: ''})), view, link: async () => null, focusAfter() {}});
+        })()""")
+        self.notice(ui).locator('button').click()
+        dialog = ui.page.locator('#self-link-dialog')
+        dialog.locator('#self-link-query').fill('Osoba')
+        expect(dialog.locator('.self-link-results .mini-card')).to_have_count(30)
+        expect(dialog.locator('.self-link-results .self-link-more')).to_have_text(locale_text('en', MORE))
+        dialog.locator('#self-link-query').fill('')
+
+    def test_TC_STORY_031_05_every_text_in_every_language(self):
+        ui = self.unlinked()
+        ui.allowed = ['409']
+        ui.open_details(ROOT_ID)
+        for lang in ('ru', 'en', 'uk', 'pl'):
+            with self.subTest(lang=lang):
+                ui.page.select_option('#person-language-select', lang)
+                ui.page.wait_for_function(f'window.GENEALOGY.cardsLanguage === "{lang}"')
+                ui.page.wait_for_timeout(250)
+                notice = self.notice(ui)
+                expect(notice.locator('p')).to_have_text(locale_text(lang, NOTICE))
+                expect(notice.locator('button')).to_have_text(locale_text(lang, LINK_BUTTON))
+                notice.locator('button').click()
+                dialog = ui.page.locator('#self-link-dialog')
+                expect(dialog.locator('#self-link-title')).to_have_text(locale_text(lang, 'Wybierz swoją kartę'))
+                expect(dialog.locator('[data-part="close"]')).to_have_attribute('aria-label', locale_text(lang, 'Zamknij wybór karty'))
+                expect(dialog.locator('label')).to_have_text(locale_text(lang, 'Znajdź siebie w drzewie'))
+                expect(dialog.locator('.self-link-results')).to_have_attribute('aria-label', locale_text(lang, 'Wyniki wyszukiwania'))
+                name = ui.page.evaluate(f'window.GENEALOGY.data.people.find(p => p.id === "{MOTHER}").firstName')
+                dialog.locator('#self-link-query').fill(name)
+                option = dialog.locator(f'.self-link-results .mini-card[data-person-id="{MOTHER}"]')
+                expect(option).to_have_attribute('aria-label', re.compile('^' + re.escape(locale_text(lang, 'Wybierz: {value}').split('{value}')[0])))
+                option.click()
+                expect(dialog.locator('[data-part="question"]')).to_have_text(locale_text(lang, 'Czy to Ty?'))
+                expect(dialog.locator('[data-part="save"]')).to_have_text(locale_text(lang, 'Tak, to ja'))
+                expect(dialog.locator('[data-part="cancel"]')).to_have_text(locale_text(lang, 'Anuluj'))
+                dialog.locator('[data-part="save"]').click()
+                expect(dialog.locator('.self-link-error')).to_have_text(locale_text(lang, TAKEN))
+                if lang == 'ru':
+                    expect(dialog.locator('.self-link-error')).to_have_text('Эта карточка уже связана с другим аккаунтом — обратитесь к владельцу дерева')
+                    expect(notice.locator('p')).to_have_text('Ваш аккаунт пока не связан с карточкой в дереве. Укажите себя, чтобы писать истории, комментировать и ставить лайки.')
+                    expect(notice.locator('button')).to_have_text('Это я — выбрать карточку')
+                text = dialog.inner_text() + notice.inner_text()
+                if lang != 'pl':
+                    for key in LINK_KEYS:
+                        self.assertNotIn(key, text)  # no Polish key left
+                ui.page.keyboard.press('Escape')
+                expect(dialog).to_have_count(0)
+
+    def test_TC_STORY_031_05_sizes_no_horizontal_scroll_and_large_enough_targets(self):
+        for size in ({'width': 320, 'height': 700}, {'width': 390, 'height': 844}, {'width': 430, 'height': 932}, {'width': 844, 'height': 390}, DESKTOP):
+            with self.subTest(size=size):
+                ui = self.unlinked(viewport=size, mobile=size['width'] < 768)
+                ui.allowed = ['409']
+                ui.open_details(ROOT_ID)
+                notice = self.notice(ui)
+                notice.scroll_into_view_if_needed()
+                metrics = ui.page.evaluate("""() => { const panel = document.getElementById('person-dialog'), b = document.querySelector('.self-link-open').getBoundingClientRect(),
+                    n = document.querySelector('.self-link-notice').getBoundingClientRect(), area = panel.getBoundingClientRect();
+                    return {page: document.documentElement.scrollWidth - document.documentElement.clientWidth, panel: panel.scrollWidth - panel.clientWidth,
+                      w: b.width, h: b.height, inside: n.left >= area.left - 1 && n.right <= area.right + 1}; }""")
+                self.assertLessEqual(metrics['page'], 0)
+                self.assertLessEqual(metrics['panel'], 0)
+                self.assertGreaterEqual(metrics['w'], 44)
+                self.assertGreaterEqual(metrics['h'], 44)
+                self.assertTrue(metrics['inside'])
+                notice.locator('button').click()
+                dialog = ui.page.locator('#self-link-dialog')
+                dialog.locator('#self-link-query').fill('Test')
+                sizes = ui.page.evaluate("""() => { const d = document.getElementById('self-link-dialog'), r = d.getBoundingClientRect();
+                    return {overflow: d.scrollWidth - d.clientWidth, page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+                      fits: r.left >= -1 && r.right <= innerWidth + 1, font: parseFloat(getComputedStyle(document.getElementById('self-link-query')).fontSize),
+                      targets: [...d.querySelectorAll('button')].filter(e => e.offsetParent).map(e => { const b = e.getBoundingClientRect(); return [b.width, b.height]; })}; }""")
+                self.assertLessEqual(sizes['overflow'], 0)
+                self.assertLessEqual(sizes['page'], 0)
+                self.assertTrue(sizes['fits'])
+                self.assertGreaterEqual(sizes['font'], 16)
+                self.assertGreater(len(sizes['targets']), 2)
+                for w, h in sizes['targets']:
+                    self.assertGreaterEqual(w, 44)
+                    self.assertGreaterEqual(h, 44)
+                self.choose(ui, 'Anna', MOTHER)
+                dialog.locator('[data-part="save"]').click()
+                expect(dialog.locator('.self-link-error')).to_be_visible()
+                self.choose(ui, 'Anna', MOTHER)
+                confirm = ui.page.evaluate("""() => { const d = document.getElementById('self-link-dialog');
+                    return {overflow: d.scrollWidth - d.clientWidth, targets: [...d.querySelectorAll('[data-part="confirm"] button')].map(e => { const b = e.getBoundingClientRect(); return [b.width, b.height]; })}; }""")
+                self.assertLessEqual(confirm['overflow'], 0)
+                for w, h in confirm['targets']:
+                    self.assertGreaterEqual(w, 44)
+                    self.assertGreaterEqual(h, 44)
+                self.tearDown()
+
+    def test_TC_STORY_031_06_guest_sees_nothing_and_asks_nothing(self):
+        ui = self.family().open()
+        ui.mock.stories_enabled = True
+        ui.open_details(ROOT_ID)
+        ui.page.wait_for_timeout(200)
+        self.assertEqual(ui.page.locator('.self-link-notice, #self-link-dialog, .stories-write-slot').count(), 0)
+        self.assertNotIn(LINK_BUTTON, ui.page.evaluate('document.documentElement.outerHTML'))
+        self.assertEqual(ui.mock.log, [])
+        self.assertEqual(ui.foreign(), [])
+
+    def test_TC_STORY_031_06_sign_out_and_another_account_leave_nothing_of_the_choice(self):
+        ui = self.unlinked()
+        self.open_choice(ui)
+        self.choose(ui, 'Ewa', TWIN_OF)  # X is in the middle of the choice
+        hold = ui.mock.hold('api', '/me/link')
+        ui.page.locator('#self-link-dialog [data-part="save"]').click()
+        for _ in range(50):
+            if hold['routes']:
+                break
+            ui.page.wait_for_timeout(50)
+        ui.page.evaluate('document.getElementById("family-sign-out").click()')  # the session ends (as from another tab)
+        ui.page.wait_for_function('!document.body.classList.contains("family-mode") && document.querySelectorAll(".person-node .node-name").length > 0')
+        # at once, while X's write is still unanswered: nothing of the choice is left in the page
+        self.assertEqual(ui.page.locator('.self-link-notice, #self-link-dialog, .stories-write-slot, dialog[open]').count(), 0)
+        self.assertNotIn('Czy to Ty?', ui.page.evaluate('document.documentElement.outerHTML'))
+        self.assertFalse(ui.page.evaluate('GenealogySelfLink.isOpen'))
+        ui.mock.release(hold)  # the late answer of X's link
+        ui.page.wait_for_timeout(400)
+        html = ui.page.evaluate('document.documentElement.outerHTML')
+        self.assertEqual(ui.page.locator('.self-link-notice, #self-link-dialog, .stories-write-slot').count(), 0)
+        for marker in (LINK_BUTTON, 'Czy to Ty?', 'self-link-query', 'member2@example.test'):
+            self.assertNotIn(marker, html)
+        self.assertIsNone(self.account(ui))
+        self.assertEqual(ui.storage_state(), {'local': [], 'session': [], 'indexed': 0, 'caches': []})
+        ui.sign_in('member')  # Y
+        ui.wait_family()
+        self.wait_account(ui, LINKED)
+        ui.open_details(ROOT_ID)
+        ui.page.wait_for_timeout(200)
+        self.assertEqual(ui.page.locator('.self-link-notice, #self-link-dialog').count(), 0)
+        self.assertEqual(self.account(ui)['personId'], LINKED)
+        found = self.assert_no_account_in_globals(ui, 'u-member2', 'member2@example.test', TWIN_OF)
+        self.assertNotIn('self-link-query', found['all'])
+
+
 class OlderSnapshotFormat(unittest.TestCase):
     """STORY-021 (criterion 8): a site without data/view (format v2) still opens, with its portraits at once."""
 

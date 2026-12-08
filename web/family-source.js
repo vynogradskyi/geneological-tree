@@ -4,7 +4,8 @@
    entries), so the rest of the page does not know the difference.
 
    - The views: GET <api>/v1/family-tree/{tree, people?lang=, people/<id>/details?lang=} with `Authorization: Bearer`;
-     GET <api>/v1/family-tree/me — who the account is in the tree (STORY-030), never kept beyond the session.
+     GET <api>/v1/family-tree/me — who the account is in the tree (STORY-030), never kept beyond the session;
+     POST <api>/v1/family-tree/me/link {personId} — the self-link of an unlinked account (STORY-031), the same answer.
      The ETag of an answer is kept in the memory of the tab (never in a persistent store) and sent back as
      If-None-Match; a 304 returns the kept answer. fetch uses cache:'no-store': the browser's HTTP cache keeps nothing.
    - 401: one more try with a fresh token; then SourceError 'auth'. 403: 'forbidden' (no right to the family tree).
@@ -78,6 +79,15 @@ window.GenealogyFamilySource = (() => {
       return value;
     }
 
+    /* The account view familyTree/me@1 of /me and /me/link, checked field by field. */
+    function account(text, path) {
+      let value;
+      try { value = JSON.parse(text); } catch (error) { throw new SourceError('corrupt', `Not JSON: ${path}`, {cause: error}); }
+      const flags = ['isAdmin', 'canEditTree', 'stories'];
+      if (!value || value.schema !== ME || !(value.personId === null || PERSON.test(value.personId))
+        || ![null, 'admin', 'self'].includes(value.linkSource) || !flags.every(key => typeof value[key] === 'boolean')) throw new SourceError('corrupt', `Not an account view: ${path}`);
+      return {personId: value.personId, linkSource: value.linkSource, isAdmin: value.isAdmin, canEditTree: value.canEditTree, stories: value.stories, known: true};
+    }
     /* GET /me (STORY-030): the link and the role of the signed-in account, familyTree/me@1. Personal and never cached:
        no ETag is kept for it. An API without /me (404) gives an unknown account, not an error: the family mode works,
        only the writing actions of the stories stay hidden. */
@@ -88,13 +98,26 @@ window.GenealogyFamilySource = (() => {
         if (!response.ok) throw new SourceError(typeOf(response.status), `HTTP ${response.status}: /me`, {status: response.status});
         try { return await response.text(); } catch (error) { throw cut('The answer', error); }
       });
-      if (text === null) return {...UNKNOWN};
-      let value;
-      try { value = JSON.parse(text); } catch (error) { throw new SourceError('corrupt', 'Not JSON: /me', {cause: error}); }
-      const flags = ['isAdmin', 'canEditTree', 'stories'];
-      if (!value || value.schema !== ME || !(value.personId === null || PERSON.test(value.personId))
-        || ![null, 'admin', 'self'].includes(value.linkSource) || !flags.every(key => typeof value[key] === 'boolean')) throw new SourceError('corrupt', 'Not an account view: /me');
-      return {personId: value.personId, linkSource: value.linkSource, isAdmin: value.isAdmin, canEditTree: value.canEditTree, stories: value.stories, known: true};
+      return text === null ? {...UNKNOWN} : account(text, '/me');
+    }
+    /* POST /me/link (STORY-031): links the signed-in account (the token says which) to `personId` and answers the
+       account after the link. 409: SourceError 'conflict' with code card_taken (another account has the card) or
+       already_linked (this account has a link); 404: no such person, or the self-link is off. Never cached; the
+       server answers the same card again with 200, so a retry after a lost answer is safe. */
+    async function linkSelf(personId) {
+      if (typeof personId !== 'string' || !PERSON.test(personId)) throw new SourceError('notfound', 'Not a person of the tree');
+      stats.api++;
+      const text = await send(api + PREFIX + '/me/link', {Accept: 'application/json', 'Content-Type': 'application/json'}, 'api',
+        {method: 'POST', body: JSON.stringify({personId})}, async response => {
+          if (response.status === 409) {
+            let code = null;
+            try { code = (await response.json())?.error; } catch {}
+            throw new SourceError('conflict', 'HTTP 409: /me/link', {status: 409, code: code === 'already_linked' ? 'already_linked' : 'card_taken'});
+          }
+          if (!response.ok) throw new SourceError(typeOf(response.status), `HTTP ${response.status}: /me/link`, {status: response.status});
+          try { return await response.text(); } catch (error) { throw cut('The answer', error); }
+        });
+      return account(text, '/me/link');
     }
 
     async function photoLinks() {
@@ -140,6 +163,7 @@ window.GenealogyFamilySource = (() => {
       people: lang => view(`/people?lang=${encodeURIComponent(lang)}`, 'people'),
       details: (id, lang) => view(`/people/${encodeURIComponent(id)}/details?lang=${encodeURIComponent(lang)}`, 'details'),
       me,
+      linkSelf,
       thumbBlob: portrait => object(portrait.thumb, 'low'),
       originalBlob: portrait => object(portrait.original)
     };

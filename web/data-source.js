@@ -8,9 +8,11 @@
      people(lang)              view `people`: cards of everybody in one language
      details(id, lang)         view `details`: Details of one person
      me()                      (family mode only) the account in the tree: familyTree/me@1, STORY-030
+     linkSelf(personId)        (family mode only) the self-link of an unlinked account: familyTree/me@1, STORY-031
      thumbBlob(portrait)       the thumbnail of a portrait, as a Blob
      originalUrl(portrait)     the address of the full-size portrait (or originalBlob(portrait): the portrait as a Blob)
-   and throws SourceError (type: network | server | rate | auth | forbidden | notfound | corrupt) on failure.
+   and throws SourceError (type: network | server | rate | auth | forbidden | notfound | corrupt | conflict) on failure;
+   conflict (STORY-031) carries `code`: card_taken | already_linked.
 
    GenealogySource wraps one transport: a session cache with deduplication (one request per view, however many
    callers), retry after a failure (a failed request is not cached), the epoch of the session (reset() drops the
@@ -18,7 +20,7 @@
    thumbnail as an object URL after a decode check. It never replaces a failing transport by another one: the caller
    gets the error (the family mode shows it, it does not fall back to the guest snapshot). */
 window.GenealogyDataSource = (() => {
-  const TYPES = ['network', 'server', 'rate', 'auth', 'forbidden', 'notfound', 'corrupt'];
+  const TYPES = ['network', 'server', 'rate', 'auth', 'forbidden', 'notfound', 'corrupt', 'conflict'];
   class SourceError extends Error {
     constructor(type, message, extra = {}) {
       super(message || type);
@@ -102,6 +104,24 @@ window.GenealogyDataSource = (() => {
     /* Who the signed-in account is (STORY-030, familyTree/me@1): one request per session of the family mode; the guest
        snapshot has no account (null, no request). */
     me() { return this.transport.me ? this.once('me', () => this.transport.me()) : Promise.resolve(null); }
+    /* The self-link of the signed-in account (STORY-031): a write, never cached or shared. Its answer (the account after
+       the link) becomes the answer of me() for the rest of the session; a refusal that says the account or the card
+       changed (conflict; notfound — the person left the tree or the self-link is off) drops the kept account, so the next me() asks the server what is true now. An answer after the session was closed is stale. */
+    async linkSelf(personId) {
+      if (!this.transport.linkSelf) throw new SourceError('notfound', 'No self-link in this mode');
+      const session = this.session;
+      let value;
+      try { value = await this.transport.linkSelf(personId); }
+      catch (error) {
+        if (session.closed) throw stale();
+        if (error?.type === 'conflict' || error?.type === 'notfound') { session.promises.delete('me'); session.values.delete('me'); }
+        throw error;
+      }
+      if (session.closed) throw stale();
+      session.values.set('me', value);
+      session.promises.set('me', Promise.resolve(value));
+      return value;
+    }
     /* The portraits {id: {thumb, original, width, height}}: part of the meta file of the guest snapshot; the family
        mode asks for them separately (portraits() of its transport), when the first portrait is needed. */
     async portraits() {

@@ -417,6 +417,22 @@
         "by": "adminUid",
         "source": "admin",
         "at": "2026-12-08T10:02:00.000Z"
+      },
+      {
+        "schema": "familyTree/member-audit@1",
+        "op": "self-link",
+        "uid": "viewerUid",
+        "personId": "person_0004",
+        "previousPersonId": null,
+        "previousSource": null,
+        "by": "viewerUid",
+        "source": "self",
+        "at": "2026-12-08T10:03:00.000Z"
+      }
+    ],
+    "selfLinkRequest": [
+      {
+        "personId": "person_0004"
       }
     ]
   },
@@ -1619,6 +1635,21 @@
         "source": "admin",
         "at": "2026-12-08T10:00:00.000Z"
       }
+    },
+    {
+      "name": "self-link-naming-an-account",
+      "def": "selfLinkRequest",
+      "field": "uid",
+      "value": {
+        "uid": "otherUid",
+        "personId": "person_0004"
+      }
+    },
+    {
+      "name": "self-link-without-card",
+      "def": "selfLinkRequest",
+      "field": "personId",
+      "value": {}
     }
   ]
 }
