@@ -1,66 +1,67 @@
-# История работ
+# Work history
 
-Одна строка на выполненную задачу: дата, ID, что сделано (до 100 символов). Новые строки — сверху.
-Подробности — в коммитах Git и в `sdlc/backlog.md`. Имён и семейных сведений здесь нет: репозиторий публичный.
-Исходные материалы к задачам с данными лежат локально в `Data/Sources/<дата>_<ID или тема>/`.
+One line per completed task: date, ID, what was done (up to 100 characters). New lines go on top.
+Details are in Git commits and in `sdlc/backlog.md`. No names or family details here: the repository is public.
+Source materials for data tasks are kept locally in `Data/Sources/<date>_<ID or topic>/`.
 
-| Дата | Задача | Что сделано |
+| Date | Task | What was done |
 |---|---|---|
-| 2026-12-08 | STORY-032 | Чтение историй в Details и полная история в режиме «семья»; сайт 6583f92; флаг off |
-| 2026-12-08 | STORY-031 | Самопривязка: POST /me/link, memberLocks; Rules da003ad9, platform-api-00009-fx2; флаг off |
-| 2026-12-08 | STORY-030 | Связь аккаунт → карточка: `family:member`, `/me`, мини-карточка; platform-api-00008-cwb |
-| 2026-12-08 | STORY-029 | Rules, индекс stories, platform-api-00007-vbj в production; флаг историй выключен |
-| 2026-12-07 | EPIC-001 | Истории: решения, правила, макет; стори STORY-028…038, 79 тест-кейсов |
-| 2026-12-07 | ai-sdlc-kit | Роли, скиллы, kt и общие правила вынесены в кит `.kit` (submodule); профиль `sdlc/project.md` |
-| 2026-12-06 | STORY-021, STORY-027 | Снимок v3 со скелетами, вход Google и режим «семья» из API; опубликовано |
-| 2026-12-06 | STORY-023 | 87 портретов (оригиналы+миниатюры) в Cloud Storage, Rules и ссылки в Firestore |
-| 2026-12-06 | rules | GitHub: всегда личная учётка `vynogradskyi` (rules, AGENTS, deploy) |
-| 2026-12-03 | STORY-026 | Ольга Левина: фото и сведения из Википедии (PL/RU/EN/UK), опубликовано |
-| 2026-12-03 | STORY-022 | API чтения дерева выпущен 02.12; закрыто без замера TC-05/06 и проверки 403 |
-| 2026-12-03 | STORY-025 | Удалён подтверждённый владельцем дубль (removePerson), сайт 148 чел. |
-| 2026-12-03 | STORY-025 | +16 человек по воспоминаниям в Firestore, скрипт пакетов, правка раскладки; сайт 149 чел. |
-| 2026-12-02 | STORY-024 | Запись через platform API, вход редактора; сайт публикуется из Firestore (f381bfc1ef09) |
-| 2026-12-02 | STORY-011 | 541 док. перенесены в Firestore без расхождений; источник истины переключён на Firestore |
-| 2026-12-02 | STORY-025 | Создана постановка дополнений по воспоминаниям и мини-историй, 7 тест-кейсов |
-| 2026-11-30 | memoirs-part1 | Из транскрипта собраны 15 мини-историй с сохранением слога; Word и TXT локально |
-| 2026-11-30 | EPIC-004 | Поставлены эпик и 5 стори: Firestore, API, Cloud Storage, раздельная загрузка |
-| 2026-11-30 | perf-plan | Исследованы рекомендации и подготовлен поэтапный план production-оптимизации |
-| 2026-11-30 | STORY-019 | Дополнена ветвь и портреты; исправлена общая раскладка; опубликовано 30.11 |
-| 2026-11-30 | STORY-020 | Добавлен подтверждённый портрет существующей записи; четыре языка; опубликовано 30.11 |
-| 2026-11-27 | STORY-018 | Дополнена подтверждённая фамилия одной записи во всех языковых файлах |
-| 2026-11-27 | uk | Добавлен украинский язык: интерфейс, имена, места, заметки, вопросы |
-| 2026-11-27 | translations | Переведены заметки, занятия и вопросы RU/EN; подпись «poprz.» в словарях |
-| 2026-11-27 | languages | Имена EN = PL, RU кириллицей; города, области, страны по Wikidata |
-| 2026-11-27 | sources-field | Удалено поле sources из данных, схемы и редактора; ⓘ только для лицензии фото |
-| 2026-11-27 | sources | Data/Sources: оставлены только оригиналы и подтверждения; история — в этом файле |
-| 2026-11-27 | refactor | Сайт только для чтения, данные в Data/, убраны вход и перетаскивание карточек |
-| 2026-11-27 | tests | Регрессионный набор (Node, редактор, Playwright) блокирует деплой при поломке |
-| 2026-11-27 | STORY-017 | Подсветка прямых предков и потомков; светлая карта — линия, тёмная — детали |
-| 2026-11-27 | BUG-007 | Группы детей размещаются под своими родителями, а не у основной персоны |
-| 2026-11-27 | photo | Заменён основной портрет одного родственника по запросу владельца |
-| 2026-11-27 | STORY-016 | Добавлена новая семейная ветвь по двум схемам и подписанным портретам |
-| 2026-11-27 | STORY-015 | Уточнены связи, дата и имя; добавлена первая супруга, обновлено фото |
-| 2026-11-27 | STORY-014 | Добавлена супруга родственника с датой рождения и фото |
-| 2026-11-27 | STORY-013 | Добавлена подтверждённая мать родственницы, сведения о рождении и фото |
-| 2026-11-27 | STORY-012 | Уточнены полные даты рождения нескольких родственников |
-| 2026-11-27 | STORY-009 | Источники человека открываются значком ⓘ у имени; позиция при смене экрана |
-| 2026-11-26 | STORY-008 | У подтверждённо живых скрыты дата и место смерти |
-| 2026-11-26 | BUG-003 | Переводы применяются во всех видах карточки после смены языка |
-| 2026-11-25 | BUG-006 | Исправлены подтверждённые родительские связи и уровень боковой ветки |
-| 2026-11-25 | STORY-007 | Импортирован пакет сведений, портретов и схемы; групповые обрезки одобрены |
-| 2026-11-25 | group-photo | Опознаны люди на групповом фото, назначены портреты |
-| 2026-11-25 | generation | Исправлено поколение одной ветви по подтверждению владельца |
-| 2026-11-25 | STORY-006 | С основного экрана убраны три служебных блока |
-| 2026-11-25 | BUG-005 | Сёстры переставлены, чтобы карточка не разделяла супругов |
-| 2026-11-25 | BUG-004 | Боковая ветка вынесена вправо, без пересечения соседней семьи |
-| 2026-11-25 | STORY-005 | Родители сближены, внешний родитель выделен отдельным цветом |
-| 2026-11-25 | STORY-004 | Мягкий цветовой фон за карточками со смешением ветвей |
-| 2026-11-25 | STORY-003 | Слева добавлена шкала поколений |
-| 2026-11-25 | STORY-002 | В карточку без фото добавлен подтверждённый портрет |
-| 2026-11-25 | BUG-002 | У подтверждённо живых вместо `?` показывается `...` |
-| 2026-11-25 | STORY-001 | Цвета семейных ветвей с постепенным смешением к основной персоне |
-| 2026-11-25 | BUG-001 | Единственный ребёнок центрируется под родителем или парой |
-| 2026-11-24 | family-update | Импортирован пакет дополнений: рукописная схема, скриншоты, фото |
-| 2026-11-24 | site | Интерактивное дерево, PL/RU/EN, мобильная версия, деплой на Firebase |
-| 2026-11-23 | corrections | Внесены исправления владельца по скриншотам |
-| 2026-11-22 | handoff | Начальные архивы с данными и фотографиями семьи |
+| 2026-12-08 | STORY-033 | Create, edit, delete a family story in Details editor with device draft; site 98d9156; flag off |
+| 2026-12-08 | STORY-032 | Reading stories in Details and full story in "family" mode; site 6583f92; flag off |
+| 2026-12-08 | STORY-031 | Self-link: POST /me/link, memberLocks; Rules da003ad9, platform-api-00009-fx2; flag off |
+| 2026-12-08 | STORY-030 | Account → card link: `family:member`, `/me`, mini-card; platform-api-00008-cwb |
+| 2026-12-08 | STORY-029 | Rules, stories index, platform-api-00007-vbj in production; stories flag off |
+| 2026-12-07 | EPIC-001 | Stories: decisions, rules, mockup; stories STORY-028…038, 79 test cases |
+| 2026-12-07 | ai-sdlc-kit | Roles, skills, kt and common rules moved to the `.kit` submodule; profile `sdlc/project.md` |
+| 2026-12-06 | STORY-021, STORY-027 | Snapshot v3 with skeletons, Google sign-in and "family" mode from the API; published |
+| 2026-12-06 | STORY-023 | 87 portraits (originals + thumbnails) in Cloud Storage, Rules and links in Firestore |
+| 2026-12-06 | rules | GitHub: always the personal account `vynogradskyi` (rules, AGENTS, deploy) |
+| 2026-12-03 | STORY-026 | One person: photo and details from Wikipedia (PL/RU/EN/UK), published |
+| 2026-12-03 | STORY-022 | Tree read API released 02.12; closed without TC-05/06 timing and the 403 check |
+| 2026-12-03 | STORY-025 | Removed an owner-confirmed duplicate (removePerson), site 148 people |
+| 2026-12-03 | STORY-025 | +16 people from memoirs in Firestore, change-bundle script, layout fix; site 149 people |
+| 2026-12-02 | STORY-024 | Writes via platform API, editor sign-in; site published from Firestore (f381bfc1ef09) |
+| 2026-12-02 | STORY-011 | 541 docs moved to Firestore with no differences; source of truth switched to Firestore |
+| 2026-12-02 | STORY-025 | Added the memoirs additions and mini-stories spec, 7 test cases |
+| 2026-11-30 | memoirs-part1 | 15 mini-stories assembled from the transcript, voice preserved; Word and TXT local |
+| 2026-11-30 | EPIC-004 | Epic and 5 stories: Firestore, API, Cloud Storage, split loading |
+| 2026-11-30 | perf-plan | Researched recommendations and prepared a phased production optimization plan |
+| 2026-11-30 | STORY-019 | Added a branch and portraits; fixed shared layout; published 30.11 |
+| 2026-11-30 | STORY-020 | Added a confirmed portrait to an existing record; four languages; published 30.11 |
+| 2026-11-27 | STORY-018 | Added a confirmed surname to one record in all language files |
+| 2026-11-27 | uk | Added Ukrainian: interface, names, places, notes, questions |
+| 2026-11-27 | translations | Translated notes, occupations and questions RU/EN; "poprz." label in dictionaries |
+| 2026-11-27 | languages | EN names = PL, RU in Cyrillic; cities, regions, countries from Wikidata |
+| 2026-11-27 | sources-field | Removed the sources field from data, schema and editor; ⓘ only for photo license |
+| 2026-11-27 | sources | Data/Sources: only originals and confirmations kept; history is in this file |
+| 2026-11-27 | refactor | Read-only site, data in Data/, removed sign-in and card dragging |
+| 2026-11-27 | tests | Regression suite (Node, editor, Playwright) blocks deploy on failure |
+| 2026-11-27 | STORY-017 | Highlight of direct ancestors and descendants; light map — line, dark — details |
+| 2026-11-27 | BUG-007 | Child groups are placed under their own parents, not under the main person |
+| 2026-11-27 | photo | Replaced the main portrait of one relative at the owner's request |
+| 2026-11-27 | STORY-016 | Added a new family branch from two diagrams and signed portraits |
+| 2026-11-27 | STORY-015 | Clarified links, date and name; added a first spouse, updated photo |
+| 2026-11-27 | STORY-014 | Added a relative's spouse with birth date and photo |
+| 2026-11-27 | STORY-013 | Added a confirmed mother of a relative, birth details and photo |
+| 2026-11-27 | STORY-012 | Clarified full birth dates of several relatives |
+| 2026-11-27 | STORY-009 | Person sources open with the ⓘ icon by the name; position kept on screen change |
+| 2026-11-26 | STORY-008 | Death date and place hidden for confirmed-living people |
+| 2026-11-26 | BUG-003 | Translations apply in all card views after a language change |
+| 2026-11-25 | BUG-006 | Fixed confirmed parent links and the side-branch level |
+| 2026-11-25 | STORY-007 | Imported a package of details, portraits and diagram; group crops approved |
+| 2026-11-25 | group-photo | Identified people in a group photo, assigned portraits |
+| 2026-11-25 | generation | Fixed the generation of one branch on the owner's confirmation |
+| 2026-11-25 | STORY-006 | Removed three service blocks from the main screen |
+| 2026-11-25 | BUG-005 | Reordered sisters so a card does not separate spouses |
+| 2026-11-25 | BUG-004 | Side branch moved to the right, no crossing of the neighboring family |
+| 2026-11-25 | STORY-005 | Parents brought closer, external parent highlighted in a separate color |
+| 2026-11-25 | STORY-004 | Soft color background behind cards with branch blending |
+| 2026-11-25 | STORY-003 | Added a generation scale on the left |
+| 2026-11-25 | STORY-002 | Added a confirmed portrait to a card without a photo |
+| 2026-11-25 | BUG-002 | Confirmed-living people show `...` instead of `?` |
+| 2026-11-25 | STORY-001 | Family branch colors with gradual blending toward the main person |
+| 2026-11-25 | BUG-001 | An only child is centered under the parent or couple |
+| 2026-11-24 | family-update | Imported an additions package: handwritten diagram, screenshots, photos |
+| 2026-11-24 | site | Interactive tree, PL/RU/EN, mobile version, Firebase deploy |
+| 2026-11-23 | corrections | Applied the owner's corrections from screenshots |
+| 2026-11-22 | handoff | Initial archives with the family's data and photographs |
