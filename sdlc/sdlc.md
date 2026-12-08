@@ -2,6 +2,10 @@
 
 Актуализировано: 27.11.2026. Правила — [rules.md](rules.md), эксплуатация и публикация — [deploy.md](deploy.md).
 
+## STORY-030 — связь аккаунта с человеком дерева — 08.12.2026
+
+В работе (не закоммичено, в production не выпущено): в platform (ветка `story-030`, worktree) — команда владельца `npm run family:member -- link|unlink|show` (связь `apps/familyTree/members/{uid}` только при действующем доступе к дереву, закрытый аудит `apps/familyTree/memberAudit`), эндпоинт `GET /v1/family-tree/me` (`familyTree/me@1`: `personId|null`, `linkSource`, `isAdmin`, `canEditTree`, `stories`; работает независимо от флага историй); на сайте — запрос `/me` при входе (ответ только в памяти вкладки) и общий компонент мини-карточки `web/mini-card.js` с подписью «Член семьи». Экраны, где мини-карточка появится, — STORY-032/037/038; кнопка «Это я» — STORY-031.
+
 ## STORY-029 — модель и хранение семейных историй — 07.12.2026
 
 Реализовано (не закоммичено, в production не выпущено): контракт `familyTree/story@1` и выгрузки `familyTree/stories-export@1` — `Data/Information/family-tree-story.schema.json`, синтетика `tests/fixtures/stories/`, тесты `tests/test_story_model.py`, `tests/test_story_privacy.py`; в platform — API `/v1/family-tree/stories` за флагом `FAMILY_TREE_STORIES_ENABLED` (права, связь `apps/familyTree/members/{uid}`, версии, аудит `storyAudit`, каскадное удаление), запрещающие Rules, индекс, команда `npm run family:stories`. Проверено локально: дерево `sh tests/run_all.sh`; platform `check`, `test:rules`, `api:test`, `test:family-stories`, `test:family-tree-api` (кроме одного теста STORY-024, падающего и на чистом HEAD platform). Интерфейс сайта не менялся; назначение связей — STORY-030. Выпуск — [deploy.md](deploy.md), «Семейные истории».

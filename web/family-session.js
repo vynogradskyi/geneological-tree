@@ -82,9 +82,12 @@ window.GenealogyFamilySession = (() => {
     return {
       flagged, config, on: callback => { listeners.add(callback); return () => listeners.delete(callback); },
       get user() { return user; },
+      /* `first` only waits for the SDK to report the stored session once; the answer is the account of now, so after a
+         sign-out or another sign-in an earlier account is never given again. */
       async restore() {
         await connect();
-        const account = await first;
+        await first;
+        const account = user;
         if (!account) setFlag(false);
         return account;
       },

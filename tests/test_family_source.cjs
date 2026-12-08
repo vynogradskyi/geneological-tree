@@ -136,6 +136,27 @@ function sessionOf(fake,{flag=false,fetchStatus=200,body=config}={}){
   const hung=transportOf((url,init)=>new Promise((resolve,reject)=>init.signal.addEventListener('abort',()=>reject(new Error('aborted')))),{timeout:20});
   await rejects(hung.transport.tree(),'network');
  }
+ {  // GET /me (STORY-030): the account in the tree; personal, never kept as an ETag, an older API without it is "unknown"
+  const answer={schema:'familyTree/me@1',personId:'person_0003',linkSource:'admin',isAdmin:false,canEditTree:false,stories:false};
+  const me=`https://api.example${P}/me`;
+  const {transport,log}=transportOf(apiHandler({[me]:reply(200,answer,{ETag:'W/"m"'})}));
+  same(await transport.me(),{...answer,known:true,schema:undefined});
+  assert.equal(log[0].url,me);assert.equal(log[0].init.headers.Authorization,'Bearer tok');assert.equal(log[0].init.cache,'no-store');assert.equal(log[0].init.credentials,'omit');
+  await transport.me();assert.equal(log[1].init.headers['If-None-Match'],undefined);  // no ETag is kept for a personal answer
+  same(await transportOf(apiHandler({[me]:reply(200,{...answer,personId:null,linkSource:null,isAdmin:true,canEditTree:true})})).transport.me(),
+   {personId:null,linkSource:null,isAdmin:true,canEditTree:true,stories:false,known:true});
+  same(await transportOf(apiHandler({[me]:reply(404,{error:'not_found'})})).transport.me(),Family.UNKNOWN);
+  for(const [status,type] of [[401,'auth'],[403,'forbidden'],[429,'rate'],[503,'server']])await rejects(transportOf(()=>reply(status,{})).transport.me(),type);
+  for(const bad of [{...answer,schema:'familyTree/view@1'},{...answer,personId:'Zofia'},{...answer,isAdmin:'yes'},{...answer,linkSource:'x'},{...answer,stories:undefined}])
+   await rejects(transportOf(()=>reply(200,bad)).transport.me(),'corrupt');
+  await rejects(transportOf(()=>reply(200,'not json')).transport.me(),'corrupt');
+  // the adapter: one request per session, none for the guest; an answer after the session was closed is stale
+  const family=new S.GenealogySource(transportOf(apiHandler({[me]:reply(200,answer)})).transport,{decode:async()=>{},createUrl:()=>'blob:x',revokeUrl(){}});
+  const [a,b]=await Promise.all([family.me(),family.me()]);same(a,b);
+  assert.equal(await new S.GenealogySource(new S.StaticSource({fetchImpl:async()=>{throw new Error('no request');}})).me(),null);
+  let release;const held=new S.GenealogySource({me:()=>new Promise(resolve=>{release=resolve;})});
+  const late=held.me();held.reset();release({...answer});const error=await rejects(late,'network');assert.equal(error.stale,true);
+ }
  // the portraits: Firestore documents, Storage objects
  const hash=char=>char.repeat(64),obj=(char,file)=>`apps/familyTree/photos/${hash(char)}/${file}`;
  const doc=(id,char,thumbObject=obj(char,'thumb-fit360x480-q87.jpg'))=>({name:`projects/demo/databases/(default)/documents/apps/familyTree/photos/${id}`,
@@ -204,5 +225,5 @@ function sessionOf(fake,{flag=false,fetchStatus=200,body=config}={}){
   }
   await sessionOf(fakeSdk(),{body:{...config,api:{baseUrl:'https://api.example/'}}}).session.signIn();
  }
- console.log('Family mode: session (flag, SDK on demand, restore, sign-in errors, events), API source (Bearer, ETag/304, 401 refresh, typed errors, timeout), portraits (Firestore documents, Storage objects, release) verified.');
+ console.log('Family mode: session (flag, SDK on demand, restore, sign-in errors, events), API source (Bearer, ETag/304, 401 refresh, typed errors, timeout), /me (STORY-030), portraits (Firestore documents, Storage objects, release) verified.');
 })().catch(error=>{console.error(error);process.exit(1);});

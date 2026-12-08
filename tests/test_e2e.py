@@ -13,6 +13,7 @@ import hashlib
 import os
 from pathlib import Path
 import re
+from urllib.parse import unquote
 import subprocess
 import sys
 import tempfile
@@ -1582,7 +1583,8 @@ class FamilySignIn(FamilyCase):
         ui.wait_family()
         expect(ui.card(FATHER).locator('.node-name').first).to_have_text(family_mock.DIFFERENT_NAME)
         self.assertNotEqual(guest_name, family_mock.DIFFERENT_NAME)
-        self.assertEqual(ui.mock.api_paths(), [PREFIX + '/tree', PREFIX + '/people?lang=pl'])
+        self.assertEqual([path for path in ui.mock.api_paths() if path != PREFIX + '/me'], [PREFIX + '/tree', PREFIX + '/people?lang=pl'])
+        self.assertEqual(len([path for path in ui.mock.api_paths() if path == PREFIX + '/me']), 1)  # STORY-030: who the account is, once (asked right after the tree)
         for headers in (item['headers'] for item in ui.mock.requests('api')):
             self.assertEqual(headers['authorization'], 'Bearer token-u-member')
         ui.open_details(ROOT_ID)
@@ -2335,6 +2337,307 @@ class StagedLoading(E2ETestCase):
         with self.page.expect_download(timeout=60000):
             self.page.click('#download-pdf')
         self.assertEqual([url for url in requests if '/details/' in url], [])
+
+
+# STORY-030: the account in the tree (GET /me) and the mini card of a person. The screens of the stories (STORY-031/032/
+# 037/038) do not exist yet: the mini card is checked as the component the page offers them (GenealogyMiniCard.forPerson),
+# placed in the Details panel as those screens will place it.
+LINKED, NO_PORTRAIT, LONG_NAME = 'person_0003', 'person_0006', 'Bartłomiej-Konstanty Przybyszewski-Wierzbicki-Szczepańczyk'
+ACCOUNT_MARKERS = ('familyTree/me@1', 'linkSource', 'isAdmin', 'canEditTree')
+
+
+class FamilyAccount(FamilyCase):
+    def me_requests(self, ui):
+        return ui.mock.requests('api', PREFIX + '/me')
+
+    def wait_me(self, ui, count=1):
+        ui.page.wait_for_timeout(100)
+        for _ in range(50):
+            if len(self.me_requests(ui)) >= count:
+                break
+            ui.page.wait_for_timeout(100)
+        ui.page.wait_for_timeout(200)  # the answer reaches the page
+
+    def place(self, ui, ids, lang='pl'):
+        """Mini cards of `ids` in the open Details panel, as the screens of STORY-032/037/038 will place them."""
+        ui.page.evaluate("""ids => { document.getElementById('test-authors')?.remove();
+            const box = document.createElement('section'); box.id = 'test-authors'; box.className = 'details-section';
+            for (const id of ids) { const row = document.createElement('div'); row.append(GenealogyMiniCard.forPerson(id)); box.append(row); }
+            document.getElementById('person-details').append(box); }""", ids)
+        return ui.page.locator('#test-authors')
+
+    def account(self, ui):
+        """The in-memory account state of the page (web/app.js account()), seen through the test-only hooks."""
+        return ui.page.evaluate('window.GENEALOGY_TEST_HOOKS.account()')
+
+    def wait_account(self, ui, person):
+        ui.page.wait_for_function('expected => window.GENEALOGY_TEST_HOOKS.account?.()?.personId === expected', arg=person)
+
+    def account_text(self, ui):
+        """Everything of the page and the browser storage where the answer of /me could be left."""
+        return ui.page.evaluate("""() => document.documentElement.outerHTML + JSON.stringify(window.GENEALOGY) + JSON.stringify({...localStorage}) + JSON.stringify({...sessionStorage})""")
+
+    def test_TC_STORY_030_04_the_account_is_asked_once_and_kept_only_in_the_memory_of_the_tab(self):
+        ui = self.family().open()
+        ui.sign_in()
+        ui.wait_family()
+        self.wait_me(ui)
+        asked = self.me_requests(ui)
+        self.assertEqual(len(asked), 1)
+        self.assertEqual(asked[0]['headers']['authorization'], 'Bearer token-u-member')
+        self.assertEqual(ui.mock.api_paths()[0], PREFIX + '/tree')  # the tree comes first, /me never delays it
+        self.wait_account(ui, LINKED)
+        self.assertEqual(self.account(ui), {'personId': LINKED, 'linkSource': 'admin', 'isAdmin': False, 'canEditTree': False, 'stories': False, 'known': True})
+        self.assertEqual(ui.storage_state(), {'local': ['fake-auth-session', 'familyTree.signedIn'], 'session': [], 'indexed': 0, 'caches': []})
+        text = self.account_text(ui)
+        for marker in ACCOUNT_MARKERS:
+            self.assertNotIn(marker, text)
+        self.assertEqual(ui.page.evaluate("Object.keys(window).filter(key => /account|^me$/i.test(key))"), [])
+        ui.open_details(ROOT_ID)  # the rest of the family mode does not ask again
+        ui.page.click('#close-person')
+        self.assertEqual(len(self.me_requests(ui)), 1)
+
+    def test_TC_STORY_030_04_without_me_or_with_a_failing_me_the_family_mode_still_works(self):
+        for fault in ('missing', 503, 'corrupt'):
+            with self.subTest(fault=fault):
+                ui = self.family().open()
+                ui.allowed = ['404', '503']
+                if fault == 'missing':
+                    ui.mock.me_missing = True
+                else:
+                    answer = (503, {'error': 'unavailable'}) if fault == 503 else (200, {'schema': 'familyTree/me@0'})
+                    ui.mock.api_fault = lambda path, answer=answer: answer if path.startswith(PREFIX + '/me') else None
+                ui.sign_in()
+                ui.wait_family()
+                self.wait_me(ui)
+                ui.page.wait_for_timeout(500)
+                self.assertEqual(len(self.me_requests(ui)), 1)  # the early request and the one after the sign-in are one
+                expect(ui.card(FATHER).locator('.node-name').first).to_have_text(family_mock.DIFFERENT_NAME)
+                expect(ui.page.locator('#family-panel')).to_be_hidden()
+                expect(ui.page.locator('#family-badge')).to_be_visible()
+                if fault == 'missing':
+                    self.assertEqual(self.account(ui)['known'], False)  # an older API: an unknown account, no writing actions
+                else:
+                    self.assertIsNone(self.account(ui))
+                    ui.mock.api_fault = None  # the API answers again: a screen that needs the account asks once more
+                    asked = len(self.me_requests(ui))
+                    ready = 'window.GENEALOGY_TEST_HOOKS.accountReady().then(value => value?.personId ?? null)'
+                    self.assertIsNone(ui.page.evaluate(ready))  # right after the failure: no request, the pause is kept
+                    self.assertIsNone(ui.page.evaluate(ready))
+                    self.assertEqual(len(self.me_requests(ui)), asked)
+                    ui.page.wait_for_timeout(ui.page.evaluate('window.GENEALOGY_TEST_HOOKS.mePause') + 200)
+                    self.assertEqual(ui.page.evaluate('window.GENEALOGY_TEST_HOOKS.accountReady().then(value => value?.personId)'), LINKED)
+                    self.assertEqual(self.account(ui)['personId'], LINKED)
+                    self.assertEqual(len(self.me_requests(ui)), asked + 1)
+                    self.assertEqual(ui.page.evaluate('window.GENEALOGY_TEST_HOOKS.accountReady().then(value => value?.personId)'), LINKED)
+                    self.assertEqual(len(self.me_requests(ui)), asked + 1)  # a known account is not asked again
+                self.tearDown()
+
+    def test_TC_STORY_030_04_a_revoked_right_seen_by_me_ends_the_family_mode(self):
+        ui = self.family().open()
+        ui.allowed = ['403']
+        ui.mock.api_fault = lambda path: (403, {'error': 'forbidden'}) if path.startswith(PREFIX + '/me') else None
+        ui.sign_in()
+        ui.page.wait_for_function('!document.body.classList.contains("family-mode") && document.querySelectorAll(".person-node .node-name").length > 0', timeout=15000)
+        expect(ui.page.locator('#family-sign-in')).to_be_visible()
+
+    def test_TC_STORY_030_05_mini_card_portrait_initials_band_name_years_and_navigation(self):
+        ui = self.family().open()
+        ui.mock.photo_fault[NO_PORTRAIT] = 'no-document'
+        ui.sign_in()
+        ui.wait_family()
+        ui.page.wait_for_function('document.querySelectorAll(".person-node .node-skeleton").length === 0', timeout=15000)
+        ui.open_details(ROOT_ID)
+        box = self.place(ui, [LINKED, NO_PORTRAIT, 'person_9999'])
+        cards = box.locator('.mini-card')
+        expect(cards).to_have_count(2)
+        linked, plain = cards.nth(0), cards.nth(1)
+        ui.page.wait_for_function(f'document.querySelector(\'#test-authors .mini-card[data-person-id="{LINKED}"] img\')?.src.startsWith("blob:")')
+        storage = [item for item in ui.mock.requests('storage') if 'thumb' in unquote(item['url'])]
+        self.assertTrue(storage)
+        self.assertTrue(all(item['headers']['authorization'].startswith('Firebase token-u-member') for item in storage))
+        expect(plain.locator('img')).to_have_count(0)
+        people = json.loads(ui.mock.views['people.pl.json'])['people']
+        for card, pid in ((linked, LINKED), (plain, NO_PORTRAIT)):
+            person = people[pid]
+            expect(card.locator('.mini-card-name')).to_have_text(' '.join(filter(None, [person.get('firstName'), person.get('lastName')])))
+            expect(card.locator('.mini-card-years')).to_have_text(ui.card(pid).locator('.node-dates').text_content())
+            self.assertIn('linear-gradient', card.evaluate('el => el.style.getPropertyValue("--mini-band")'))
+        initials = ''.join(part[0] for part in filter(None, [people[NO_PORTRAIT].get('firstName'), people[NO_PORTRAIT].get('lastName')]))
+        expect(plain.locator('.mini-card-avatar b')).to_have_text(initials or '?')
+        expect(box.locator('.mini-member')).to_have_text('Członek rodziny')
+        html = box.evaluate('el => el.outerHTML')
+        for secret in ('member@example.test', 'u-member', 'token-'):
+            self.assertNotIn(secret, html)
+        linked.click()
+        expect(ui.page.locator('#person-name')).to_have_text(' '.join(filter(None, [people[LINKED].get('firstName'), people[LINKED].get('lastName')])))
+        self.assertEqual(ui.selected(), [LINKED])
+
+    def test_TC_STORY_030_05_and_07_names_and_the_family_member_caption_in_every_language(self):
+        ui = self.member()
+        ui.page.evaluate("document.body.append(Object.assign(document.createElement('div'), {id: 'test-outside'})); document.getElementById('test-outside').append(GenealogyMiniCard.forPerson('person_9999'))")
+        ui.open_details(ROOT_ID)
+        named, names = 'person_0001', {}  # its name differs in every language (person_0003 does not), so a wrong language fails
+        for lang in ('ru', 'en', 'uk', 'pl'):
+            with self.subTest(lang=lang):
+                ui.page.select_option('#language-select', lang)
+                ui.page.wait_for_function(f'window.GENEALOGY.cardsLanguage === "{lang}"')
+                expect(ui.page.locator('#test-outside .mini-member')).to_have_text(locale_text(lang, 'Członek rodziny'))  # follows the language without a new card
+                ui.page.wait_for_function('document.getElementById("person-dialog").open && !document.querySelector("#person-details .details-wait")')
+                ui.page.wait_for_timeout(300)  # Details of the new language replace the panel; the screens draw their cards again
+                box = self.place(ui, [named, 'person_9999'])
+                person = json.loads(ui.mock.views[f'people.{lang}.json'])['people'][named]
+                names[lang] = ' '.join(filter(None, [person.get('firstName'), person.get('lastName')]))
+                expect(box.locator('.mini-card-name')).to_have_text(names[lang])
+                expect(box.locator('.mini-card')).to_have_attribute('aria-label', re.compile('^' + re.escape(locale_text(lang, 'Otwórz: {value}').split('{value}')[0])))
+                caption = box.locator('.mini-member')
+                expect(caption).to_have_text(locale_text(lang, 'Członek rodziny'))
+                muted = ui.page.evaluate("(() => { const probe = Object.assign(document.createElement('span'), {style: 'color: var(--muted)'}); document.body.append(probe); const color = getComputedStyle(probe).color; probe.remove(); return color; })()")
+                self.assertEqual(caption.evaluate('el => getComputedStyle(el).color'), muted)  # --muted
+                self.assertEqual(caption.evaluate('el => el.querySelectorAll("a,button,img").length + (el.closest("a,button") ? 1 : 0)'), 0)
+        self.assertEqual(len(set(names.values())), 4, names)  # the check above could tell the languages apart
+
+    def test_TC_STORY_030_10_mini_card_fits_every_width_wraps_long_names_and_is_large_enough(self):
+        for size in ({'width': 320, 'height': 700}, {'width': 390, 'height': 844}, {'width': 430, 'height': 932}, {'width': 844, 'height': 390}, DESKTOP):
+            with self.subTest(size=size):
+                ui = self.member(viewport=size, mobile=size['width'] < 768)
+                details = ui.open_details(ROOT_ID)
+                box = self.place(ui, [LINKED, NO_PORTRAIT, 'person_9999'])
+                ui.page.evaluate("""name => document.querySelector('#test-authors').append(GenealogyMiniCard.render(
+                    {personId: 'person_0007', name, years: '1901–1987', initials: 'BP', band: null, portraitUrl: null}))""", LONG_NAME)
+                details.locator('#test-authors').scroll_into_view_if_needed()
+                metrics = ui.page.evaluate("""() => { const panel = document.getElementById('person-dialog'), area = panel.getBoundingClientRect();
+                    return {page: document.documentElement.scrollWidth - document.documentElement.clientWidth, panel: panel.scrollWidth - panel.clientWidth,
+                      cards: [...document.querySelectorAll('#test-authors .mini-card')].map(card => { const r = card.getBoundingClientRect(),
+                        name = card.querySelector('.mini-card-name').getBoundingClientRect(); return {w: r.width, h: r.height, left: r.left - area.left, right: area.right - r.right, lines: Math.round(name.height / 18)}; })}; }""")
+                self.assertLessEqual(metrics['page'], 0)
+                self.assertLessEqual(metrics['panel'], 0)
+                for card in metrics['cards']:
+                    self.assertGreaterEqual(card['w'], 44)
+                    self.assertGreaterEqual(card['h'], 44)
+                    self.assertGreaterEqual(card['left'], 0)
+                    self.assertGreaterEqual(card['right'], 0)
+                if size['width'] <= 430:
+                    self.assertGreater(metrics['cards'][-1]['lines'], 1, 'a long name wraps')
+                self.tearDown()
+
+    def test_TC_STORY_030_08_sign_out_and_another_account_leave_nothing_of_the_first(self):
+        ui = self.family().open()
+        ui.sign_in('member')
+        ui.wait_family()
+        self.wait_me(ui)
+        ui.open_details(ROOT_ID)
+        self.place(ui, [LINKED])
+        ui.page.click('#close-person')
+        ui.page.click('#family-sign-out')
+        ui.page.wait_for_function('!document.body.classList.contains("family-mode") && document.querySelectorAll(".person-node .node-name").length > 0')
+        self.assertEqual(ui.page.locator('.mini-card, .mini-member').count(), 0)
+        self.assertEqual(ui.page.evaluate(f'GenealogyMiniCard.forPerson("{LINKED}").className'), 'mini-member')  # nothing is resolved any more
+        self.assertIsNone(self.account(ui))
+        self.assertEqual(ui.storage_state(), {'local': [], 'session': [], 'indexed': 0, 'caches': []})
+        mocked = len(ui.mock.log)
+        ui.sign_in('admin')
+        ui.wait_family()
+        self.wait_me(ui, 2)
+        self.wait_account(ui, 'person_0001')
+        self.assertEqual(self.account(ui), {'personId': 'person_0001', 'linkSource': 'admin', 'isAdmin': True, 'canEditTree': True, 'stories': False, 'known': True})
+        later = [item for item in ui.mock.log[mocked:] if item['kind'] == 'api']
+        self.assertTrue([item for item in later if item['url'].endswith('/me')])
+        self.assertTrue(all(item['headers']['authorization'] == 'Bearer token-u-admin' for item in later))
+        text = self.account_text(ui)
+        for marker in ACCOUNT_MARKERS + ('member@example.test', 'u-member"'):
+            self.assertNotIn(marker, text)
+        self.assertEqual(ui.page.locator('.mini-card').count(), 0)
+
+    def test_TC_STORY_030_08_a_late_answer_of_the_first_account_is_not_taken_by_the_next(self):
+        ui = self.family().open()
+        hold = ui.mock.hold('api', PREFIX + '/me', token='u-member')  # only the answer of A is late
+        ui.sign_in('member')
+        ui.wait_family()
+        self.wait_me(ui)
+        self.assertIsNone(self.account(ui))
+        ui.page.click('#family-sign-out')
+        ui.page.wait_for_function('!document.body.classList.contains("family-mode") && document.querySelectorAll(".person-node .node-name").length > 0')
+        ui.sign_in('admin')
+        ui.wait_family()
+        self.wait_account(ui, 'person_0001')
+        ui.mock.release(hold)  # A's answer (person_0003) arrives during B's session
+        ui.page.wait_for_timeout(400)
+        self.assertEqual(self.account(ui)['personId'], 'person_0001')
+        self.assertTrue(self.account(ui)['isAdmin'])
+        ui.page.click('#family-sign-out')
+        ui.page.wait_for_function('!document.body.classList.contains("family-mode") && document.querySelectorAll(".person-node .node-name").length > 0')
+        self.assertIsNone(self.account(ui))
+
+    # Every public global of the page (window.GENEALOGY*, window.Genealogy*), walked to a depth with cycles cut, plus the
+    # answers of its promises (GENEALOGY_READY, GENEALOGY_SESSION.restore()): what the console could get out of the page.
+    PAGE_GLOBALS = '''async () => {
+      const seen = new WeakSet(), out = [];
+      const walk = (value, depth) => {
+        if (value === null || value === undefined) return;
+        const type = typeof value;
+        if (type === 'string' || type === 'number' || type === 'boolean') { out.push(String(value)); return; }
+        if ((type !== 'object' && type !== 'function') || depth > 6 || seen.has(value) || value instanceof Node || value === window) return;
+        seen.add(value);
+        if (value instanceof Map) { for (const [k, v] of value) { walk(k, depth + 1); walk(v, depth + 1); } return; }
+        if (value instanceof Set) { for (const v of value) walk(v, depth + 1); return; }
+        for (const key of Object.getOwnPropertyNames(value)) {
+          if (type === 'function' && ['caller', 'callee', 'arguments', 'prototype'].includes(key)) continue;
+          let item; try { item = value[key]; } catch { continue; }
+          out.push(key); walk(item, depth + 1);
+        }
+      };
+      for (const key of Object.getOwnPropertyNames(window)) if (/^genealogy/i.test(key) && key !== 'GENEALOGY_TEST_HOOKS') walk(window[key], 0);
+      const answers = {ready: await window.GENEALOGY_READY, restored: await window.GENEALOGY_SESSION.restore()};
+      walk(answers, 0);
+      return {all: out.join('\\n'), answers: JSON.stringify(answers), restored: JSON.stringify(answers.restored)};
+    }'''
+
+    def assert_no_account_in_globals(self, ui, uid, email, person_id):
+        found = ui.page.evaluate(self.PAGE_GLOBALS)
+        for secret in (uid, email, f'token-{uid}'):
+            self.assertFalse(secret in found['all'], f'{secret} is in a page global')
+        self.assertNotIn(person_id, found['answers'])  # person IDs are in the tree model; the account answers carry none
+        return found
+
+    def test_TC_STORY_030_08_restored_session_leaves_nothing_after_sign_out_and_another_account(self):
+        """A browser that signed in before (STORY-027 Q3): the page starts through GENEALOGY_READY of web/data-loader.js."""
+        ui = self.family().seed('member')
+        ui.open()
+        ui.wait_family()
+        self.wait_account(ui, LINKED)
+        ready = 'window.GENEALOGY_READY.then(value => ({keys: Object.keys(value).sort(), text: JSON.stringify(value)}))'
+        first = ui.page.evaluate(ready)
+        self.assertEqual(first['keys'], ['family', 'static'])  # the page took its copy; the promise keeps nothing of the family
+        self.assertIn('u-member', ui.page.evaluate('window.GENEALOGY_SESSION.restore().then(JSON.stringify)'))  # A is signed in now
+        ui.page.click('#family-sign-out')
+        ui.page.wait_for_function('!document.body.classList.contains("family-mode") && document.querySelectorAll(".person-node .node-name").length > 0 && window.GENEALOGY.cardsLanguage')
+        self.assertIsNone(self.account(ui))
+        ui.sign_in('admin')
+        ui.wait_family()
+        self.wait_account(ui, 'person_0001')
+        after = ui.page.evaluate(ready)
+        self.assertEqual(after['keys'], ['family', 'static'])
+        for secret in ('member@example.test', 'u-member', family_mock.DIFFERENT_NAME, 'token-'):
+            self.assertNotIn(secret, after['text'])
+        self.assertEqual(ui.page.evaluate('window.GENEALOGY_SESSION.user?.uid'), 'u-admin')
+        found = self.assert_no_account_in_globals(ui, 'u-member', 'member@example.test', LINKED)  # nothing of A while B is signed in
+        self.assertIn('u-admin', found['restored'])  # restore() answers the account of now
+        text = ui.page.evaluate("""() => document.documentElement.outerHTML + JSON.stringify({...localStorage}) + JSON.stringify({...sessionStorage})""")
+        for secret in ('member@example.test', 'u-member"', 'token-u-member'):
+            self.assertNotIn(secret, text)
+        self.assertEqual(ui.storage_state()['session'], [])
+        ui.page.click('#family-sign-out')
+        ui.page.wait_for_function('!document.body.classList.contains("family-mode") && document.querySelectorAll(".person-node .node-name").length > 0 && window.GENEALOGY.cardsLanguage')
+        self.assertIsNone(self.account(ui))
+        guest = ui.page.evaluate('JSON.stringify(window.GENEALOGY) + JSON.stringify(window.GENEALOGY_SESSION.user)')
+        self.assertNotIn(family_mock.DIFFERENT_NAME, guest)  # the model is the guest snapshot again
+        for secret in ('admin@example.test', 'member@example.test'):
+            self.assertNotIn(secret, guest)
+        self.assertEqual(ui.storage_state(), {'local': [], 'session': [], 'indexed': 0, 'caches': []})
+        for uid, email, person_id in (('u-member', 'member@example.test', LINKED), ('u-admin', 'admin@example.test', 'person_0001')):
+            found = self.assert_no_account_in_globals(ui, uid, email, person_id)
+        self.assertEqual(found['restored'], 'null')
 
 
 class OlderSnapshotFormat(unittest.TestCase):

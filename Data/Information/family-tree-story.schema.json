@@ -451,7 +451,7 @@
       }
     },
     "member": {
-      "description": "Связь аккаунта входа с карточкой дерева apps/familyTree/members/{uid} (контракт STORY-029/030/031). Нет документа или personId нет в personOrder дерева — аккаунт не связан: запись историй отклоняется (403 not_linked). Пишет только административная команда platform (STORY-030) или API самопривязки (STORY-031); клиентская запись запрещена Rules.",
+      "description": "Связь аккаунта входа с карточкой дерева apps/familyTree/members/{uid} (контракт STORY-029/030/031). Нет документа или personId нет в personOrder дерева — аккаунт не связан: запись историй отклоняется (403 not_linked). Пишет только административная команда platform `npm run family:member` (STORY-030; связь только при действующем доступе к дереву, снять можно всегда; каждое изменение — в memberAudit) или API самопривязки (STORY-031); клиентская запись запрещена Rules.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -475,6 +475,121 @@
             "admin",
             "self"
           ]
+        }
+      }
+    },
+    "memberAudit": {
+      "description": "Закрытый аудит изменений связи apps/familyTree/memberAudit/{auto} (STORY-030; самопривязка — STORY-031): кто, кому, когда, прежняя связь. Пишут только команда platform `npm run family:member` и API; клиентам Rules запрещают чтение и запись; в выгрузку историй не входит. В Firestore at — Timestamp.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "op",
+        "uid",
+        "personId",
+        "previousPersonId",
+        "previousSource",
+        "by",
+        "source",
+        "at"
+      ],
+      "properties": {
+        "schema": {
+          "const": "familyTree/member-audit@1"
+        },
+        "op": {
+          "enum": [
+            "link",
+            "relink",
+            "confirm",
+            "unlink"
+          ]
+        },
+        "uid": {
+          "$ref": "#/$defs/uid"
+        },
+        "personId": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/personId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "previousPersonId": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/personId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "previousSource": {
+          "enum": [
+            "admin",
+            "self",
+            null
+          ]
+        },
+        "by": {
+          "$ref": "#/$defs/uid"
+        },
+        "source": {
+          "enum": [
+            "admin",
+            "self"
+          ]
+        },
+        "at": {
+          "$ref": "#/$defs/timestamp"
+        }
+      }
+    },
+    "meView": {
+      "description": "Ответ GET /v1/family-tree/me (familyTree/me@1, STORY-030) для режима «семья»: связь и роль самого вошедшего аккаунта. personId — карточка по текущей связи, пока человек есть в personOrder дерева, иначе null («не связан»); isAdmin — глобальный admin платформы; canEditTree — editor дерева или admin; stories — включён ли API историй. Без UID, email, linkedBy и linkedAt; ответ не кэшируется (no-store), клиент держит его только в памяти вкладки. Показ действий по этим признакам — только удобство: права проверяет сервер.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "personId",
+        "linkSource",
+        "isAdmin",
+        "canEditTree",
+        "stories"
+      ],
+      "properties": {
+        "schema": {
+          "const": "familyTree/me@1"
+        },
+        "personId": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/personId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "linkSource": {
+          "enum": [
+            "admin",
+            "self",
+            null
+          ]
+        },
+        "isAdmin": {
+          "type": "boolean"
+        },
+        "canEditTree": {
+          "type": "boolean"
+        },
+        "stories": {
+          "type": "boolean"
         }
       }
     },

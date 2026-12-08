@@ -365,6 +365,59 @@
         "authorUid": "viewerA",
         "deletedAt": "2026-12-07T11:00:00.000Z"
       }
+    ],
+    "meView": [
+      {
+        "schema": "familyTree/me@1",
+        "personId": "person_0004",
+        "linkSource": "admin",
+        "isAdmin": false,
+        "canEditTree": false,
+        "stories": false
+      },
+      {
+        "schema": "familyTree/me@1",
+        "personId": null,
+        "linkSource": null,
+        "isAdmin": true,
+        "canEditTree": true,
+        "stories": true
+      }
+    ],
+    "memberAudit": [
+      {
+        "schema": "familyTree/member-audit@1",
+        "op": "relink",
+        "uid": "viewerUid",
+        "personId": "person_0002",
+        "previousPersonId": "person_0001",
+        "previousSource": "self",
+        "by": "adminUid",
+        "source": "admin",
+        "at": "2026-12-08T10:00:00.000Z"
+      },
+      {
+        "schema": "familyTree/member-audit@1",
+        "op": "unlink",
+        "uid": "viewerUid",
+        "personId": null,
+        "previousPersonId": "person_0002",
+        "previousSource": "admin",
+        "by": "adminUid",
+        "source": "admin",
+        "at": "2026-12-08T10:01:00.000Z"
+      },
+      {
+        "schema": "familyTree/member-audit@1",
+        "op": "confirm",
+        "uid": "viewerUid",
+        "personId": "person_0002",
+        "previousPersonId": "person_0002",
+        "previousSource": "self",
+        "by": "adminUid",
+        "source": "admin",
+        "at": "2026-12-08T10:02:00.000Z"
+      }
     ]
   },
   "invalid": [
@@ -1497,6 +1550,75 @@
         "deletedAt": "2026-12-07T11:00:00.000Z"
       },
       "field": "authorUid"
+    },
+    {
+      "name": "me-with-uid",
+      "def": "meView",
+      "field": "uid",
+      "value": {
+        "schema": "familyTree/me@1",
+        "personId": "person_0004",
+        "linkSource": "admin",
+        "isAdmin": false,
+        "canEditTree": false,
+        "stories": false,
+        "uid": "viewerUid"
+      }
+    },
+    {
+      "name": "me-with-email",
+      "def": "meView",
+      "field": "email",
+      "value": {
+        "schema": "familyTree/me@1",
+        "personId": "person_0004",
+        "linkSource": "admin",
+        "isAdmin": false,
+        "canEditTree": false,
+        "stories": false,
+        "email": "x@example.com"
+      }
+    },
+    {
+      "name": "me-bad-person",
+      "def": "meView",
+      "field": "personId",
+      "value": {
+        "schema": "familyTree/me@1",
+        "personId": "Zofia",
+        "linkSource": "admin",
+        "isAdmin": false,
+        "canEditTree": false,
+        "stories": false
+      }
+    },
+    {
+      "name": "me-without-stories",
+      "def": "meView",
+      "field": "stories",
+      "value": {
+        "schema": "familyTree/me@1",
+        "personId": "person_0004",
+        "linkSource": "admin",
+        "isAdmin": false,
+        "canEditTree": false
+      }
+    },
+    {
+      "name": "member-audit-unknown-op",
+      "def": "memberAudit",
+      "field": "op",
+      "value": {
+        "schema": "familyTree/member-audit@1",
+        "op": "merge",
+        "uid": "viewerUid",
+        "personId": "person_0002",
+        "previousPersonId": "person_0001",
+        "previousSource": "self",
+        "by": "adminUid",
+        "source": "admin",
+        "at": "2026-12-08T10:00:00.000Z"
+      }
     }
   ]
 }

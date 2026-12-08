@@ -82,6 +82,26 @@ class HostedBuildTest(unittest.TestCase):
                     self.assertNotIn(host, text, f'{host} in {path.relative_to(self.output)}')
         self.assertNotIn('storage', (ROOT / 'firebase.json').read_text().lower())  # Hosting only: no Storage deploy target
 
+    def test_TC_STORY_030_test_hooks_are_never_defined_by_the_site(self):
+        """The page shows its account state only to an object the browser tests define (tests/family_mock.py); the built
+        site itself never creates it, so the published page exposes nothing (STORY-030, criterion 9)."""
+        self.build()
+        # The one allowed mention: app.js reads the object once and only fills a plain object (not a DOM element).
+        allowed = 'const hooks=window.GENEALOGY_TEST_HOOKS;'
+        users = []
+        for path in self.output.rglob('*'):
+            if not path.is_file():
+                continue
+            text = path.read_bytes().decode('utf-8', errors='ignore')
+            name = path.relative_to(self.output).as_posix()
+            if name == 'web/app.js':
+                self.assertEqual(text.count(allowed), 1)
+                self.assertIn('!(hooks instanceof Node)', text)
+                text = text.replace(allowed, '')
+            if re.search(r'GENEALOGY_TEST_HOOKS', text, re.IGNORECASE):
+                users.append(name)  # any other mention in any published file: an assignment, a read, an id, a string
+        self.assertEqual(users, [])
+
     def test_rejects_unsupported_manifest_and_inconsistent_json(self):
         self.manifest['version'] = 1
         with self.assertRaisesRegex(ValueError, 'No supported'):

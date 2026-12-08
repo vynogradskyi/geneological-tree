@@ -65,7 +65,8 @@ window.GENEALOGY_READY = (async () => {
       session.markSignedIn();
       const people = source.people(language);
       people.catch(() => {});
-      return {static: true, family: true, source, session, account, meta: await source.meta(), tree, language, people};
+      // No account here (STORY-030): the page reads it from the session; it also empties this result once taken (app.js).
+      return {static: true, family: true, source, session, meta: await source.meta(), tree, language, people};
     } finally { guest.dispose(); }
   }
   if (location.protocol !== 'file:') {

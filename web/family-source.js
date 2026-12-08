@@ -3,7 +3,8 @@
    STORY-021 as the mode 'family' and returns exactly what the guest source returns (same views, same portrait
    entries), so the rest of the page does not know the difference.
 
-   - The views: GET <api>/v1/family-tree/{tree, people?lang=, people/<id>/details?lang=} with `Authorization: Bearer`.
+   - The views: GET <api>/v1/family-tree/{tree, people?lang=, people/<id>/details?lang=} with `Authorization: Bearer`;
+     GET <api>/v1/family-tree/me — who the account is in the tree (STORY-030), never kept beyond the session.
      The ETag of an answer is kept in the memory of the tab (never in a persistent store) and sent back as
      If-None-Match; a 304 returns the kept answer. fetch uses cache:'no-store': the browser's HTTP cache keeps nothing.
    - 401: one more try with a fresh token; then SourceError 'auth'. 403: 'forbidden' (no right to the family tree).
@@ -17,7 +18,9 @@
    portraits of the documents, asked only when a portrait is needed; there is no publication date in the family mode (Q8). */
 window.GenealogyFamilySource = (() => {
   const {SourceError, GenealogySource} = window.GenealogyDataSource;
-  const VIEW = 'familyTree/view@1', PREFIX = '/v1/family-tree', TIMEOUT = 20000;
+  const VIEW = 'familyTree/view@1', ME = 'familyTree/me@1', PREFIX = '/v1/family-tree', TIMEOUT = 20000;
+  const PERSON = /^person_[0-9]{4,}$/;
+  const UNKNOWN = Object.freeze({personId: null, linkSource: null, isAdmin: false, canEditTree: false, stories: false, known: false});
   const typeOf = status => status === 401 ? 'auth' : status === 403 ? 'forbidden' : status === 404 ? 'notfound' : status === 429 ? 'rate' : 'server';
 
   /* Firestore REST value → plain value (the fields of familyTree/photo@1 are strings, integers and maps). */
@@ -75,6 +78,25 @@ window.GenealogyFamilySource = (() => {
       return value;
     }
 
+    /* GET /me (STORY-030): the link and the role of the signed-in account, familyTree/me@1. Personal and never cached:
+       no ETag is kept for it. An API without /me (404) gives an unknown account, not an error: the family mode works,
+       only the writing actions of the stories stay hidden. */
+    async function me() {
+      stats.api++;
+      const text = await send(api + PREFIX + '/me', {Accept: 'application/json'}, 'api', {}, async response => {
+        if (response.status === 404) return null;
+        if (!response.ok) throw new SourceError(typeOf(response.status), `HTTP ${response.status}: /me`, {status: response.status});
+        try { return await response.text(); } catch (error) { throw cut('The answer', error); }
+      });
+      if (text === null) return {...UNKNOWN};
+      let value;
+      try { value = JSON.parse(text); } catch (error) { throw new SourceError('corrupt', 'Not JSON: /me', {cause: error}); }
+      const flags = ['isAdmin', 'canEditTree', 'stories'];
+      if (!value || value.schema !== ME || !(value.personId === null || PERSON.test(value.personId))
+        || ![null, 'admin', 'self'].includes(value.linkSource) || !flags.every(key => typeof value[key] === 'boolean')) throw new SourceError('corrupt', 'Not an account view: /me');
+      return {personId: value.personId, linkSource: value.linkSource, isAdmin: value.isAdmin, canEditTree: value.canEditTree, stories: value.stories, known: true};
+    }
+
     async function photoLinks() {
       const portraits = {};
       let page = '';
@@ -117,6 +139,7 @@ window.GenealogyFamilySource = (() => {
       tree: () => view('/tree', 'tree'),
       people: lang => view(`/people?lang=${encodeURIComponent(lang)}`, 'people'),
       details: (id, lang) => view(`/people/${encodeURIComponent(id)}/details?lang=${encodeURIComponent(lang)}`, 'details'),
+      me,
       thumbBlob: portrait => object(portrait.thumb, 'low'),
       originalBlob: portrait => object(portrait.original)
     };
@@ -127,5 +150,5 @@ window.GenealogyFamilySource = (() => {
     source.stats = source.transport.stats;
     return source;
   });
-  return {transport, plain};
+  return {transport, plain, UNKNOWN};
 })();

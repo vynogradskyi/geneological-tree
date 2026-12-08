@@ -1,5 +1,5 @@
 """Family stories never reach the public snapshot, the file:// package, the PDF input or Git (STORY-029, criterion 11,
-TC-STORY-029-09 step 2). Synthetic data only; needs Pillow like the other snapshot tests.
+TC-STORY-029-09 step 2), nor do the account links of STORY-030 (TC-STORY-030-08 step 2). Synthetic data only; needs Pillow like the other snapshot tests.
 
 Stories live only in Firestore platform (apps/familyTree/stories) and in private exports outside Git
 (familyTree/stories-export@1). The guest snapshot is built from the tree export, which has no story documents; a story
@@ -24,6 +24,8 @@ STORY_NAME = re.compile(r'(?<![a-z])stor(y|ies)(?![a-z])', re.IGNORECASE)  # sto
 # Markers of the story contract: paths, schema names and distinctive synthetic contents.
 MARKERS = ['apps/familyTree/stories', 'storyAudit', 'familyTree/story@1', 'familyTree/stories-export@1', 'familyTree/story-tombstone@1',
            'family-tree-story', STORY['id'], STORY['title'], 'wujkiem Jasiem', 'savedName', 'authorUid']
+# Account links (STORY-030, TC-STORY-030-08 step 2): the link, its audit and the answer of /me never reach the snapshot.
+MARKERS += ['apps/familyTree/members', 'memberAudit', 'familyTree/me@1', 'familyTree/member-audit@1', 'linkedBy', 'linkSource', 'authorPersonId']
 
 
 class StoryPrivacyTest(unittest.TestCase):

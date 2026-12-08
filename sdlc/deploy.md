@@ -319,6 +319,15 @@ EOF
 - Дочистка после прерванного удаления (история уже заменена надгробием, остались комментарии/лайки или записи аудита правки с текстом; выгрузка сообщает число подчинённых): `npm run family:stories -- --cleanup --project vynogradskyi-platform` (отчёт: подчинённых и записей аудита с текстом), затем то же с `--apply`; повторный DELETE истории её автором или admin делает то же для одной истории.
 - Восстановление — только в пустую коллекцию историй (иначе отказ): `npm run family:stories -- --restore --input <выгрузка> --project <id>` (проверка и план), затем то же с `--apply`. Восстановить отдельную удалённую историю нельзя: удаление полное (решение владельца 07.12.2026).
 
+## Связь аккаунта с карточкой и «кто я» (STORY-030; выпуск выполняет владелец или devops)
+
+- Код — в platform (ветка `story-030` от `codex/platform-foundation`): `GET /v1/family-tree/me` (контракт `familyTree/me@1`, `$defs/meView` схемы историй; `no-store`, без ETag, без UID и email; работает при `FAMILY_TREE_API_ENABLED=true` независимо от `FAMILY_TREE_STORIES_ENABLED`) и команда владельца `npm run family:member`.
+- Порядок выпуска (по отдельному разрешению владельца): 1) сохранить текущие Rules; 2) `npx firebase deploy --only firestore:rules --project vynogradskyi-platform` — добавлена только явная строка-запрет `apps/familyTree/memberAudit` (по смыслу запрет уже действовал); индексы не меняются; 3) новая ревизия Cloud Run `platform-api` с прежними переменными; 4) проверка: `/health`, `/me` без токена — 401, с тестовым токеном владельца — `personId:null`, `stories:false`; чтение дерева и CORS прежние; 5) затем сайт (push в `main`): клиент запрашивает `/me` при входе, при 404 старого API работает как раньше, поэтому порядок некритичен.
+- Назначение связи — после `npm run access -- grant` (без `--apply` — только проверка и план):
+  `npm run family:member -- link --project vynogradskyi-platform --uid USER_UID --person person_0001 [--by ADMIN_UID] --apply`;
+  смена — тот же `link` с другим `--person`; снятие — `unlink --uid USER_UID --apply`; просмотр — `show --uid USER_UID`. Связать можно только аккаунт с действующим правом `familyTree` (или admin) и только с человеком из `personOrder`; снять — всегда. Каждое изменение пишется в закрытый `apps/familyTree/memberAudit`; `access/{uid}` команда не меняет. Вывод — только `personId`.
+- Откат: прежняя ревизия `platform-api` (`/me` → 404, сайт работает как до STORY-030); назначенные связи остаются и используются API историй.
+
 ## Разделение доставки platform и дерева
 
 | Изменение | Где реализовать и выпускать |

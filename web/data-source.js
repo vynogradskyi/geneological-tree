@@ -7,6 +7,7 @@
      tree()                    view `tree`: links, marriages, portrait flags, no texts about people
      people(lang)              view `people`: cards of everybody in one language
      details(id, lang)         view `details`: Details of one person
+     me()                      (family mode only) the account in the tree: familyTree/me@1, STORY-030
      thumbBlob(portrait)       the thumbnail of a portrait, as a Blob
      originalUrl(portrait)     the address of the full-size portrait (or originalBlob(portrait): the portrait as a Blob)
    and throws SourceError (type: network | server | rate | auth | forbidden | notfound | corrupt) on failure.
@@ -98,6 +99,9 @@ window.GenealogyDataSource = (() => {
     tree() { return this.once('tree', () => this.transport.tree()); }
     people(lang) { return this.once(`people:${lang}`, () => this.transport.people(lang)); }
     details(id, lang) { return this.once(`details:${lang}:${id}`, () => this.transport.details(id, lang)); }
+    /* Who the signed-in account is (STORY-030, familyTree/me@1): one request per session of the family mode; the guest
+       snapshot has no account (null, no request). */
+    me() { return this.transport.me ? this.once('me', () => this.transport.me()) : Promise.resolve(null); }
     /* The portraits {id: {thumb, original, width, height}}: part of the meta file of the guest snapshot; the family
        mode asks for them separately (portraits() of its transport), when the first portrait is needed. */
     async portraits() {

@@ -180,7 +180,8 @@
 | Путь Firestore | Содержимое |
 |---|---|
 | `access/{uid}` | Действующий общий ACL platform |
-| `apps/familyTree/members/{uid}` | Связь аккаунта с карточкой: `personId`, `linkedBy`, `linkedAt`, `source` (назначение — STORY-030/031) |
+| `apps/familyTree/members/{uid}` | Связь аккаунта с карточкой: `personId`, `linkedBy`, `linkedAt`, `source` (назначение — команда `npm run family:member`, STORY-030; самопривязка — STORY-031); свою связь клиент узнаёт через `GET /v1/family-tree/me` |
+| `apps/familyTree/memberAudit/{id}` | Закрытый аудит изменений связи (кто, кому, когда, прежняя связь), STORY-030/031 |
 | `apps/familyTree/stories/{storyId}` | История `familyTree/story@1`: заголовок, текст отрезками (текст и отметки `personId` + свой текст + `savedName`), участники с `via`, `personIds`, `language`, `authorUid`, даты, `version`, `photos` |
 | `apps/familyTree/stories/{storyId}/comments`, `/likes` | Комментарии и лайки (STORY-037/038) |
 | `apps/familyTree/storyAudit/{id}` | Закрытый аудит создания, правки и удаления: при правке срез «до»; после удаления истории — только метаданные, без текста |

@@ -251,5 +251,7 @@
   "Przeglądarka zablokowała okno logowania. Zezwól na okna i spróbuj ponownie.": "Браузер заблокировал окно входа. Разрешите всплывающие окна и попробуйте снова.",
   "Logowanie jest niedostępne.": "Вход недоступен.",
   "Nie udało się zalogować. Spróbuj ponownie.": "Не удалось войти. Попробуйте ещё раз.",
-  "OK": "OK"
+  "OK": "OK",
+  "Członek rodziny": "Член семьи",
+  "Otwórz: {value}": "Открыть: {value}"
 }

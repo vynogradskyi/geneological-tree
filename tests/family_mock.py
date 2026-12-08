@@ -9,7 +9,8 @@ One FamilyMock is installed on a Playwright context and answers, with no network
   - the Firebase Web SDK copy (web/vendor/firebase-auth.js) is replaced by a stub with the same interface
     (window.GenealogyFirebase.connect), whose accounts and session live in localStorage key `fake-auth-session`.
 Every other address outside the site is aborted. The log records every request that reached a mocked address.
-Tokens are `token-<uid>` (`-fresh` after a forced refresh); access: uid -> 'viewer' | 'editor' | None (403) | 'disabled'.
+Tokens are `token-<uid>` (`-fresh` after a forced refresh); access: uid -> 'viewer' | 'editor' | 'admin' | None (403) | 'disabled'.
+GET /me (STORY-030) answers familyTree/me@1 from LINKS (uid -> personId of the synthetic tree).
 """
 import hashlib
 import json
@@ -34,8 +35,11 @@ ACCOUNTS = {
     'nomember': {'uid': 'u-none', 'email': 'none@example.test', 'name': 'None'},
     'disabled': {'uid': 'u-disabled', 'email': 'off@example.test', 'name': 'Off'},
     'otherapp': {'uid': 'u-other', 'email': 'other@example.test', 'name': 'Other'},
+    'admin': {'uid': 'u-admin', 'email': 'admin@example.test', 'name': 'Admin'},
 }
-ACCESS = {'u-member': 'viewer', 'u-member2': 'viewer', 'u-none': None, 'u-disabled': None, 'u-other': None}
+ACCESS = {'u-member': 'viewer', 'u-member2': 'viewer', 'u-none': None, 'u-disabled': None, 'u-other': None, 'u-admin': 'admin'}
+# Links of the accounts to cards (STORY-030, GET /me): member is the mother of the synthetic tree, member2 is not linked.
+LINKS = {'u-member': 'person_0003', 'u-admin': 'person_0001'}
 
 SDK_STUB = """
 (function () {
@@ -102,6 +106,9 @@ class FamilyMock:
                 'thumb': {'object': thumb_object, 'sha256': sha256(thumb), 'size': len(thumb), 'width': portrait['width'],
                           'height': portrait['height'], 'spec': 'fit360x480-q87'}}
         self.access = dict(ACCESS)
+        self.links = dict(LINKS)
+        self.stories_enabled = False
+        self.me_missing = False     # an API without GET /me (an older platform-api): 404
         self.log = []
         self.api_fault = None        # callable(path) -> (status, body) or None
         self.photo_fault = {}        # personId -> 404 | 403 | 'broken' | 'no-document'
@@ -118,9 +125,9 @@ class FamilyMock:
     def api_paths(self):
         return [item['url'][len(API):] for item in self.log if item['kind'] == 'api' and item['method'] == 'GET']
 
-    def hold(self, kind, contains=''):
-        """Requests of this kind (and url part) wait until release(); returns the hold."""
-        hold = {'kind': kind, 'contains': contains, 'routes': []}
+    def hold(self, kind, contains='', token=None):
+        """Requests of this kind (and url part, and with the token of this uid) wait until release(); returns the hold."""
+        hold = {'kind': kind, 'contains': contains, 'token': token, 'routes': []}
         self.holds.append(hold)
         return hold
 
@@ -138,6 +145,8 @@ class FamilyMock:
     # -- installation ----------------------------------------------------------------------------------------
     def install(self, context):
         context.add_init_script('window.__fakeAuth = Object.assign(window.__fakeAuth || {}, {accounts: %s});' % json.dumps(ACCOUNTS))
+        # STORY-030: the page shows its in-memory account state to the tests only through this object (web/app.js).
+        context.add_init_script('window.GENEALOGY_TEST_HOOKS = {};')
         context.route(re.compile(r'.*'), self.handle)
         return self
 
@@ -163,7 +172,8 @@ class FamilyMock:
             return route.fulfill(status=204, headers={**self.cors(), 'access-control-allow-methods': 'GET, OPTIONS'})
         self.log.append({'kind': kind, 'method': route.request.method, 'url': url, 'headers': dict(route.request.headers)})
         for hold in self.holds:
-            if hold['kind'] == kind and hold['contains'] in url:
+            if hold['kind'] == kind and hold['contains'] in url and (
+                    not hold['token'] or route.request.headers.get('authorization', '').startswith(f"Bearer token-{hold['token']}")):
                 hold['routes'].append(route)
                 return
         self.answer(route)
@@ -196,11 +206,20 @@ class FamilyMock:
             return self.reply(route, 401, {'error': 'unauthorized'}, {'cache-control': 'no-store'})
         if self.api_fault and (fault := self.api_fault(path)):
             return self.reply(route, fault[0], fault[1], {'retry-after': '1', 'cache-control': 'no-store'})
-        if self.access.get(uid) not in ('viewer', 'editor'):
+        if self.access.get(uid) not in ('viewer', 'editor', 'admin'):
             return self.reply(route, 403, {'error': 'forbidden'}, {'cache-control': 'no-store'})
         relative = parts.path[len(PREFIX):].lstrip('/')
         query = parse_qs(parts.query)
         lang = (query.get('lang') or [''])[0]
+        if relative == 'me':  # STORY-030: personal, never cached, no UID or email
+            if self.me_missing:
+                return self.reply(route, 404, {'error': 'not_found'}, {'cache-control': 'no-store'})
+            role, tree = self.access[uid], json.loads(self.views['tree.json'])
+            person = self.links.get(uid)
+            person = person if person in tree['personOrder'] else None
+            return self.reply(route, 200, {'schema': 'familyTree/me@1', 'personId': person, 'linkSource': 'admin' if person else None,
+                                            'isAdmin': role == 'admin', 'canEditTree': role in ('editor', 'admin'), 'stories': self.stories_enabled},
+                              {'cache-control': 'no-store', 'vary': 'Authorization'})
         if relative == 'tree':
             name = 'tree.json'
         elif relative == 'people' and lang in ('pl', 'ru', 'en', 'uk'):
@@ -224,7 +243,7 @@ class FamilyMock:
         parts = urlsplit(request.url)
         if uid is None:
             return self.reply(route, 401, {'error': {'code': 401}})
-        if self.access.get(uid) not in ('viewer', 'editor'):
+        if self.access.get(uid) not in ('viewer', 'editor', 'admin'):
             return self.reply(route, 403, {'error': {'code': 403, 'status': 'PERMISSION_DENIED'}})
         if not parts.path.endswith('/documents/apps/familyTree/photos'):
             return self.reply(route, 404, {'error': {'code': 404}})
@@ -247,7 +266,7 @@ class FamilyMock:
             return self.reply(route, 404, {})
         if uid is None:
             return self.reply(route, 401, {'error': {'code': 401}})
-        if 'token' in parse_qs(parts.query) or self.access.get(uid) not in ('viewer', 'editor'):
+        if 'token' in parse_qs(parts.query) or self.access.get(uid) not in ('viewer', 'editor', 'admin'):
             return self.reply(route, 403, {'error': {'code': 403}})
         name = unquote(match.group(2))
         owner = next((pid for pid, doc in self.documents.items() if name in (doc['thumb']['object'], doc['original']['object'])), None)

@@ -23,7 +23,10 @@
   byId('family-wait').hidden=true;
   if(seed?.blocked){blockedBoot(seed.blocked);return;}
   // The guest snapshot (STORY-021): the model starts from the tree and gets the cards of the language when they arrive.
-  let snapshot=seed?.static?seed:null,source=snapshot?.source||null;
+  let snapshot=seed?.static?{...seed}:null,source=snapshot?.source||null;
+  // A restored family session (STORY-027 Q3): GENEALOGY_READY resolves to this object for the life of the tab, so it must
+  // not keep the source, the session, the tree or the cards of the family after a sign-out (STORY-030 criterion 9).
+  if(seed?.family)for(const key of Object.keys(seed))if(key!=='static'&&key!=='family')delete seed[key];
   const storage=snapshot?{mode:'readonly',state:null}:await GenealogyStorage.open(seed);
   const G = snapshot?GenealogyFamilyModel.fromTree(snapshot.meta,snapshot.tree):structuredClone(storage.state);
   let layoutKeys=[];  // keys the layout adds to the model (nodes, edges, sizes…), kept for reuse by replace()
@@ -272,12 +275,14 @@
       (complete&&p.notes?`<section class="details-section"><h3>Historia i uwagi</h3><p class="notes">${esc(p.notes)}</p></section>`:'')+
       (complete&&issues.length?`<section class="details-section"><h3>Do wyjaśnienia</h3>${issues.map(text=>`<p class="issue">${esc(text)}</p>`).join('')}</section>`:'');
     clearSources=GenealogySourceInfo.mount($('person-details').querySelector('.source-info')||$('person-details'),personDialog);
-    $('person-details').querySelectorAll('[data-relative]').forEach(button=>button.onclick=()=>{const next=button.dataset.relative;focusPerson(next,state.scale<.65?.9:state.scale);if(responsive.mobile)sheetReturn={x:state.x,y:state.y,scale:state.scale};openPerson(next);});
+    $('person-details').querySelectorAll('[data-relative]').forEach(button=>button.onclick=()=>goToPerson(button.dataset.relative));
     if($('retry-details'))$('retry-details').onclick=()=>{fillDetails(id,{loading:true});loadDetails(id);};
     bindEnlarge(id,p,portrait);
     I.dom($('person-details'));personDialog.scrollTop=previousScroll;
     return p;
   }
+  /* A person named elsewhere (a relative, the mini card of an author): the tree moves to the card, Details opens. */
+  function goToPerson(id){if(!people.has(id))return;focusPerson(id,state.scale<.65?.9:state.scale);if(responsive.mobile)sheetReturn={x:state.x,y:state.y,scale:state.scale};openPerson(id);}
   function openPerson(id,{preserveView=false}={}){
     const previousScroll=personDialog.scrollTop,previousView={...state};
     onPersonView();detailsToken++;selectPerson(id);
@@ -358,7 +363,7 @@
   /* Portraits of the guest snapshot: visible cards first, then the rest, six requests at a time. */
   const portraits=(()=>{
     const jobs=new Map(),waiting=[];let active=0;
-    const settle=(id,status,url)=>{portraitState.set(id,{status,url});paintPortrait(id);};
+    const settle=(id,status,url)=>{portraitState.set(id,{status,url});paintPortrait(id);if(status==='ready')GenealogyMiniCard.paintPortrait(id,url);};
     async function run({id,done}){
       const from=source,epoch=from.epoch;  // the source of this request: another one may have replaced it meanwhile
       try{const url=await from.thumb(id);if(from===source&&epoch===from.epoch)settle(id,'ready',url);}
@@ -429,6 +434,50 @@
      or another account bring back the guest snapshot with nothing of the family left in the page. */
   const session=window.GENEALOGY_SESSION||(snapshot&&snapshot.meta.family?.signIn&&location.protocol!=='file:'?GenealogyFamilySession.create():null);
   let familyMode=!!snapshot?.family,transition=false,subscribed=false,blanked=false;
+  /* Who the signed-in account is in the tree (STORY-030): GET /me of the API, familyTree/me@1 without UID or email —
+     {personId|null, linkSource, isAdmin, canEditTree, stories, known}. Only here, in the memory of this page: not in G,
+     the DOM or any storage of the browser; dropped with the page of the family (clearPage). Entry points of the screens
+     of STORY-031/032/033/037/038 (not used by this story yet):
+       account()       the answer, or null until it arrives / when it could not be had (no writing actions then);
+       accountReady()  a promise of the answer: after a failure (429, 5xx, network, corrupt) it asks /me again — the
+                       source keeps no failed request — so a screen that needs the account retries when it opens; one
+                       request per failure, and none for ME_PAUSE ms after it (the last error is given back meanwhile).
+     The rights themselves are checked by the server anyway. */
+  let familyAccount=null;
+  const account=()=>familyAccount;
+  const accountReady=()=>familyAccount?Promise.resolve(familyAccount):familyMode&&source?loadAccount(source):Promise.resolve(null);
+  /* The mini card of a person of the page (web/mini-card.js): null for an unknown or removed person. */
+  function miniCardView(personId){
+    const raw=typeof personId==='string'&&people.get(personId);if(!raw)return null;
+    const p=display(raw),portrait=portraitOf(personId),theme=colors.people[personId];
+    if(raw.hasPortrait&&!portrait?.url)portraits.request(personId);  // the portrait comes later: GenealogyMiniCard.paintPortrait
+    return {personId,name:fullName(raw),years:life(p),initials:[p.firstName?.[0],p.lastName?.[0]].filter(Boolean).join('')||'?',
+      band:theme?`linear-gradient(90deg,${theme.bands[0]} 0 50%,${theme.bands[1]} 50% 100%)`:null,portraitUrl:portrait?.status==='ready'?portrait.url:null};
+  }
+  /* All /me requests go through askMe: callers at the same moment share one request (the early one of loadFamily and
+     loadAccount of enterFamily), and after a failure there is no new request for ME_PAUSE ms. */
+  const ME_PAUSE=5000,meAsks=new WeakMap();
+  function askMe(current){
+    let state=meAsks.get(current);if(!state)meAsks.set(current,state={pending:null,error:null,failedAt:0});
+    if(state.pending)return state.pending;
+    if(state.error&&Date.now()-state.failedAt<ME_PAUSE)return Promise.reject(state.error);
+    const asked=state.pending=current.me();
+    asked.then(()=>{state.error=null;},error=>{state.error=error;state.failedAt=Date.now();}).then(()=>{if(state.pending===asked)state.pending=null;});
+    return asked;
+  }
+  /* An answer is taken only for the source (session) that asked: a late answer after a sign-out or of another account
+     changes nothing (the closed source rejects it as stale, the check of `source` covers the rest). */
+  function loadAccount(current){
+    return askMe(current).then(value=>{if(current===source&&familyMode&&value)familyAccount=Object.freeze({...value});return current===source?familyAccount:null;},error=>{
+      if(error?.stale||current!==source||!familyMode)return null;
+      if(error.type==='auth'||error.type==='forbidden'){familyFailure(error);return null;}  // the right is gone: as for the other answers
+      familyAccount=null;return null;  // not known (network, server): no writing actions until accountReady() asks again
+    });
+  }
+  // Observation for the browser tests only: tests/family_mock.py defines the test hooks object before the page starts;
+  // nothing of the site defines it (tests/test_hosted_build.py), so the published page exposes nothing.
+  const hooks=window.GENEALOGY_TEST_HOOKS;  // a plain object only: an element with that id (DOM clobbering) is not it
+  if(hooks&&typeof hooks==='object'&&!(hooks instanceof Node)&&Object.getPrototypeOf(hooks)===Object.prototype)Object.assign(hooks,{account,accountReady,mePause:ME_PAUSE});
   const signInButton=$('family-sign-in');
   function paintAccount(){
     $('family-account').hidden=!session;
@@ -447,6 +496,7 @@
     $('person-details').replaceChildren();shown=null;clearSources();
     search.value='';closeSearch();results.replaceChildren();
     portraitState.clear();portraits.reset();hideLoadError();
+    familyAccount=null;GenealogyMiniCard.unbind();document.querySelectorAll('.mini-card,.mini-member').forEach(element=>element.remove());
   }
   /* Nothing of the tree stays in the page while only the message is shown. */
   function blank(){
@@ -467,6 +517,7 @@
     people.clear();G.data.people.forEach(p=>people.set(p.id,p));
     state.selected=people.has(selected)?selected:null;lineage=GenealogyLineage.collect(G.data,G.edges,state.selected);
     familyMode=family;blanked=false;document.body.classList.remove('family-blocked');paintAccount();
+    if(family)GenealogyMiniCard.bind({view:miniCardView,open:goToPerson});else GenealogyMiniCard.unbind();
     drawTree();Object.assign(state,view);transform();portraits.start();
   }
   /* Messages of the page for the reasons a signed-in user is sent back to the guest snapshot. */
@@ -506,7 +557,9 @@
   async function loadFamily(){  // tree, then the cards: what the API says about the family, in the language of the page
     const next=GenealogyDataSource.create('family',{session,config:await session.config(),base:{presentation:snapshot.meta.presentation,credits:snapshot.meta.credits}});
     try{
-      const tree=await next.tree(),[meta,cards]=await Promise.all([next.meta(),next.people(I.language)]);
+      const asked=next.tree();
+      askMe(next).catch(()=>{});  // asked right after the tree (one request of the session, see loadAccount), never blocks it
+      const tree=await asked,[meta,cards]=await Promise.all([next.meta(),next.people(I.language)]);
       return {source:next,meta,tree,cards};  // enterFamily checks the language again: it may have been changed meanwhile
     }catch(error){next.dispose();throw error;}
   }
@@ -524,7 +577,7 @@
       }
       familyFailure(error);return;
     }
-    session.markSignedIn();clearPage();previous.dispose();adopt(next,true);watchSession();
+    session.markSignedIn();clearPage();previous.dispose();adopt(next,true);loadAccount(next.source);watchSession();
   }
   function watchSession(){
     if(subscribed)return;subscribed=true;
@@ -545,6 +598,7 @@
   };
   $('family-sign-out').onclick=()=>{responsive.closeMenu();leaveFamily(null);};
   if(session&&snapshot?.family)watchSession();
+  if(snapshot?.family){GenealogyMiniCard.bind({view:miniCardView,open:goToPerson});loadAccount(source);}  // a browser that signed in before (STORY-027 Q3)
   if(session)for(const select of languageSelectors)select.addEventListener('change',()=>paintAccount());
   paintAccount();
   if(snapshot?.notice)notify(reasonText(snapshot.notice));
