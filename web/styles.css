@@ -64,3 +64,43 @@
 .note-link{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;background:#eef3f7;border:1px solid #cfdbe6;border-radius:10px;padding:12px 14px;font-size:14px;line-height:1.5;color:#2d4250}.note-link p{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}.self-link-open{flex:0 1 auto;max-width:100%;min-height:44px;white-space:normal;text-align:left}.stories-write-slot[hidden]{display:none}
 .self-link-dialog{width:min(520px,calc(100vw - 20px));max-height:calc(var(--visual-height,100dvh) - 20px);color:inherit;border:1px solid var(--border);border-radius:14px;background:#fffefc;padding:0;overscroll-behavior:contain}.self-link-dialog::backdrop{background:#172c245c;backdrop-filter:blur(2px)}.self-link-step{padding:16px 18px 18px}.self-link-step[hidden]{display:none}.self-link-step label{display:block;font-weight:600;margin-bottom:8px}.self-link-step input[type=search]{padding-left:14px}.self-link-hint{font-size:13px;color:var(--muted);line-height:1.5;margin-top:8px}.self-link-results{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:4px;max-height:min(50dvh,420px);overflow-y:auto}.self-link-results .mini-card{width:100%}.self-link-results .no-results{padding:10px 0}.self-link-card{margin:6px 0 4px}.self-link-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:16px}.self-link-actions button{min-height:44px}.self-link-error{margin:12px 18px 0;padding:11px 14px;border-left:3px solid #b14a33;background:#fff1e9;color:#863c2d;font-size:14px;line-height:1.5;overflow-wrap:anywhere}.self-link-error[hidden]{display:none}.mini-card-detail{font-size:12px;color:var(--muted)}.mini-card-still:hover{background:transparent}
 .mobile-view .self-link-dialog{position:fixed;inset:0;width:100vw;max-width:none;height:var(--visual-height,100dvh);max-height:var(--visual-height,100dvh);margin:0;border:0;border-radius:0;padding-top:env(safe-area-inset-top)}.mobile-view .self-link-results{max-height:none}
+/* Family stories in Details (STORY-032, design-rules «Истории и фотоархив в сведениях о человеке») */
+:root{--mention:#2b5ea7}
+.stories-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin-bottom:12px}
+.stories-head h3{margin:0}
+.story-write-slot[hidden]{display:none}
+.stories-write-slot:has(.self-link-notice){flex-basis:100%}
+.story-add,.stories-retry{min-height:44px;font-size:14px;padding:8px 14px}
+.story-rows{display:flex;flex-direction:column;gap:8px}
+.story-row{display:flex;gap:12px;width:100%;min-height:44px;padding:10px 12px;text-align:left;font:inherit;line-height:1.35;border-radius:10px}
+.story-row-thumb[hidden],.story-row-counts[hidden],.story-gallery[hidden]{display:none}
+.story-row-body{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.story-row-title{font-size:15px;overflow-wrap:anywhere}
+.story-row-meta{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.story-row-meta .mini-member{font-size:13px}
+.story-row-excerpt{font-size:14px;line-height:1.4;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.stories-all{display:inline-flex;align-items:center;min-height:44px;margin-top:8px;padding:8px 2px;border:0;background:transparent;color:var(--green);font-weight:700;text-align:left}
+.stories-all:hover{background:transparent;text-decoration:underline}
+.stories-empty p,.stories-error p{margin:0 0 10px;overflow-wrap:anywhere;line-height:1.5}
+.story-skeletons{display:flex;flex-direction:column;gap:8px}
+.story-skeleton{display:flex;flex-direction:column;gap:7px;padding:12px;border:1px solid var(--border);border-radius:10px}
+.story-skeleton .skeleton-line{display:block;height:12px;border-radius:4px}
+.story-skeleton .story-skeleton-title{width:55%;height:15px}
+.story-skeleton .story-skeleton-meta{width:35%}
+.story-skeleton .story-skeleton-text{width:100%}
+.story-skeleton .story-skeleton-short{width:70%}
+.story-back{display:inline-flex;align-items:center;gap:6px;min-height:44px;min-width:44px;max-width:100%;padding:6px 10px 6px 4px;border:0;background:transparent;color:var(--green);font-weight:700;text-align:left}
+.story-back-arrow{font-size:22px;line-height:1}
+.story-back-name{overflow-wrap:anywhere}
+.stories-list,.story-full{padding:22px;min-width:0}
+.stories-list-title,.story-title{margin:0 0 14px;font-size:22px;line-height:1.25;overflow-wrap:anywhere}
+.story-byline,.story-people{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-bottom:12px;min-width:0}
+.story-label{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.story-date{font-size:13px;color:var(--muted)}
+.story-chips{display:flex;flex-wrap:wrap;gap:6px;min-width:0;max-width:100%}
+.story-chips .mini-card{background:#f0f4eb}
+.story-chip-gone{display:inline-flex;align-items:center;min-height:44px;padding:0 10px;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.story-text{margin:18px 0;font-size:16px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.mention{display:inline;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:none;font:inherit;line-height:inherit;color:var(--mention);text-align:inherit;white-space:inherit;overflow-wrap:anywhere;text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}
+.mention:hover{background:none;text-decoration-style:solid}
+.mention-gone{color:var(--muted);text-decoration:none}

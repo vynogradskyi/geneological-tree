@@ -2734,7 +2734,10 @@ class SelfLink(FamilyCase):
                 ui.open_details(ROOT_ID)
                 ui.page.wait_for_timeout(200)
                 self.assertEqual(ui.page.locator('.self-link-notice').count(), 0)
-                expect(ui.page.locator('#person-details .stories-write-slot')).to_be_hidden()
+                if stories:  # STORY-032: a linked account has the button «+ Dodaj historię» in this place
+                    expect(ui.page.locator('#person-details .stories-write-slot .story-add')).to_be_visible()
+                else:  # the stories off: no section at all
+                    self.assertEqual(ui.page.locator('#person-details .stories-write-slot').count(), 0)
                 # TC-STORY-031-03 step 3: there is no action to change or remove one's own link anywhere
                 text = ui.page.evaluate('document.body.innerText')
                 for word in (LINK_BUTTON, 'powiązanie', 'Odłącz', 'Zmień kartę'):
@@ -2799,7 +2802,7 @@ class SelfLink(FamilyCase):
         self.assertEqual(self.account(ui), {'personId': TWIN, 'linkSource': 'self', 'isAdmin': False, 'canEditTree': False, 'stories': True, 'known': True})
         self.assertEqual(ui.mock.links['u-member2'], TWIN)
         self.assertEqual(ui.page.locator('.self-link-notice').count(), 0)
-        expect(ui.page.locator('#person-details .stories-write-slot')).to_be_hidden()
+        expect(ui.page.locator('#person-details .stories-write-slot .story-add')).to_be_visible()  # the notice gives way to the add button (STORY-032)
         self.assertEqual(ui.page.evaluate('document.activeElement.id'), 'person-name')  # the focus stays in Details
         expect(ui.page.locator('#announcer')).to_have_text('Konto powiązane z kartą: Ewa Testowa')
         self.assertEqual(ui.page.evaluate('window.__marker'), 1)
@@ -3077,6 +3080,807 @@ class SelfLink(FamilyCase):
         self.assertEqual(self.account(ui)['personId'], LINKED)
         found = self.assert_no_account_in_globals(ui, 'u-member2', 'member2@example.test', TWIN_OF)
         self.assertNotIn('self-link-query', found['all'])
+
+
+# ---- STORY-032: reading the stories in Details and the full story ---------------------------------------------------
+# Synthetic stories: tests/fixtures/stories/e2e.json, answered by tests/family_mock.py (GET /stories). P5 (MOTHER, the
+# card of `member`) has 5 stories, P3 (GRANDMOTHER_DEAD) 3, P1 (GRANDMOTHER_FATHER_SIDE) 1 — the story S shared with P3 —,
+# P0 nobody's. Authors: member (linked with P5), admin (ROOT_ID), member2 (not linked), u-gone (card no longer in the tree).
+P5, P3, P1, P0 = 'person_0003', 'person_0005', 'person_0007', 'person_0011'
+XSS_OF, LONG_OF, RU_OF = 'person_0009', 'person_0010', 'person_0008'
+STORY = {story['title']: story for story in family_mock.STORIES}
+SHARED, MENTIONS, XSS_TITLE = 'Wspólne święta', 'Wakacje z wnuczką', '<script>window.__xss=1</script> Tytuł'
+MENTION_BLUE, ADD_STORY = 'rgb(43, 94, 167)', '+ Dodaj historię'
+LOCALES = {lang: json.loads((ROOT_DIR / f'locales/{lang}.json').read_text(encoding='utf-8')) for lang in ('pl', 'ru', 'en', 'uk')}
+STORY_TITLES = [story['title'] for story in family_mock.STORIES if story['title'] not in LOCALES['pl']]  # not «Rodzina»: a text of the page too
+STORY_KEYS = ['Historie', '+ Dodaj historię', 'Wszystkie historie ({value}) →', 'Autor', 'dodano {value}', 'Uczestnicy ({value})',
+              'Wczytuję historie…', 'Nie udało się wczytać historii. Spróbuj ponownie.', 'HISTORIA', 'HISTORIE', 'Członek rodziny',
+              '{value}: nie ma jeszcze historii. Opowiedz pierwszą — pojawi się u wszystkich jej uczestników.']
+
+
+class FamilyStories(FamilyCase):
+    me_requests, wait_me, account = FamilyAccount.me_requests, FamilyAccount.wait_me, FamilyAccount.account
+    PAGE_GLOBALS = FamilyAccount.PAGE_GLOBALS
+
+    def reader(self, account='member', stories=True, sign_in=False, **kwargs):
+        """The family mode of `account` with the stories API on (or off)."""
+        ui = self.family(**kwargs)
+        ui.mock.stories_enabled = stories
+        if sign_in:
+            ui.open()
+            ui.sign_in(account)
+        else:
+            ui.seed(account)
+            ui.open()
+        ui.wait_family()
+        ui.page.wait_for_function('window.GENEALOGY_TEST_HOOKS.account?.()?.known === true')
+        return ui
+
+    def section(self, ui):
+        return ui.page.locator('#person-details [data-stories-section]')
+
+    def muted(self, ui):
+        """The colour of --muted on this page (the branch colours redefine it)."""
+        return ui.page.evaluate("() => { const e = document.createElement('span'); e.style.color = 'var(--muted)'; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; }")
+
+    def card_name(self, ui, person):
+        """The name of a person as on the card, in the language of the page."""
+        return ui.page.evaluate('id => (p => [p.firstName, p.lastName].filter(Boolean).join(" "))(window.GENEALOGY.data.people.find(p => p.id === id))', person)
+
+    def tap(self, ui, person):
+        """Open a person without waiting for the panel (an answer may end the family mode at once)."""
+        ui.fit()
+        if person not in ui.lineage():
+            ui.tap_card(person)
+        ui.tap_card(person)
+
+    def open_person(self, ui, person):
+        """Details of `person` with the stories answered (or failed)."""
+        if ui.dialog_open():
+            ui.page.click('#close-person')
+        ui.open_details(person)
+        ui.page.wait_for_function('() => { const s = document.querySelector("#person-details [data-stories-section]"); return s && !s.hasAttribute("aria-busy"); }')
+        return self.section(ui)
+
+    def titles(self, ui):
+        return ui.page.eval_on_selector_all('#person-details .story-row .story-row-title', 'els => els.map(e => e.textContent)')
+
+    def newest(self, person):
+        stories = sorted((s for s in family_mock.STORIES if person in s['personIds']), key=lambda s: (s['createdAt'], s['id']), reverse=True)
+        return [s['title'] for s in stories]
+
+    def open_story(self, ui, title):
+        ui.page.locator('#person-details .story-row', has=ui.page.locator('.story-row-title', has_text=title)).first.click()
+        expect(ui.page.locator('#story-title')).to_have_text(title)
+        return ui.page.locator('#person-details .story-full')
+
+    def stories_requests(self, ui):
+        return ui.mock.requests('api', PREFIX + '/stories')
+
+    def page_text(self, ui):
+        """Everything of the page, the browser storage and the page globals where a story could be left."""
+        return ui.page.evaluate("""async () => document.documentElement.outerHTML + JSON.stringify(window.GENEALOGY) + JSON.stringify({...localStorage})
+            + JSON.stringify({...sessionStorage}) + JSON.stringify((await caches.keys()))""") + ui.page.evaluate(self.PAGE_GLOBALS)['all']
+
+    def assert_no_stories_left(self, ui):
+        text = self.page_text(ui)
+        for title in STORY_TITLES:
+            self.assertNotIn(title, text)
+        for marker in ('Latem ', 'Najstarsza historia Anny', 'familyTree/story@1', 'story-row', 'story-back'):
+            self.assertNotIn(marker, text)
+        self.assertEqual(ui.storage_state()['indexed'], 0)
+        self.assertEqual(ui.storage_state()['caches'], [])
+        self.assertEqual(ui.page.locator('[data-stories-section], .story-full, .stories-list, #story-back').count(), 0)
+
+    # TC-STORY-032-01 (criteria 1, 2, 4)
+    def test_TC_STORY_032_01_the_section_between_family_and_life_with_the_three_newest(self):
+        ui = self.reader()
+        section = self.open_person(ui, P5)
+        order = ui.page.eval_on_selector_all('#person-details > section', 'els => els.map(e => e.className)')
+        family, stories, life = (next(i for i, name in enumerate(order) if key in name) for key in ('family-section', 'stories-section', 'life-section'))
+        self.assertEqual((stories, life), (family + 1, family + 2))  # «Rodzina», «Historie», «Życie»
+        expect(section.locator('.stories-head h3')).to_have_text('Historie')
+        expect(section.locator('.stories-head .story-add')).to_have_text(ADD_STORY)
+        self.assertEqual(self.titles(ui), self.newest(P5)[:3])
+        self.assertEqual(len(self.newest(P5)), 5)
+        expect(section.locator('.stories-all')).to_have_text('Wszystkie historie (5) →')
+        first = section.locator('.story-row').first
+        expect(first.locator('.story-row-meta')).to_have_text('Anna Testowa · 5 listopada 2026')
+        expect(first.locator('.story-row-excerpt')).to_have_text(
+            'Latem wnuczka Zosia pojechała z ApiOjciec Testowy i z Henryk Dawny nad jezioro.\nWieczorem stary Henryk opowiadał bajki.')
+        self.assertEqual(section.locator('.story-row a, .story-row button, .story-row .mention').count(), 0)  # mentions are plain text here
+        for title in ('Anna: czwarta historia', 'Anna: trzecia historia'):  # u-gone (card removed) and member2 (no link)
+            caption = section.locator('.story-row', has=ui.page.locator('.story-row-title', has_text=title)).locator('.mini-member')
+            expect(caption).to_have_text('Członek rodziny')
+            self.assertEqual(caption.evaluate('e => getComputedStyle(e).color'), self.muted(ui))
+        lines = section.locator('.story-row-excerpt').evaluate_all('els => els.map(e => [e.getBoundingClientRect().height, parseFloat(getComputedStyle(e).lineHeight), e.scrollHeight > e.clientHeight + 1])')
+        for height, line, _ in lines:
+            self.assertLessEqual(height, line * 2 + 1)  # at most 2 lines
+        self.assertTrue(lines[2][2])  # the long text of the third story is cut
+        section = self.open_person(ui, P3)
+        self.assertEqual(self.titles(ui), self.newest(P3))
+        self.assertEqual(section.locator('.stories-all').count(), 0)
+        self.open_person(ui, P1)
+        self.assertEqual(self.titles(ui), [SHARED])
+        section = self.open_person(ui, P0)
+        self.assertEqual(section.locator('.story-row').count(), 0)
+        expect(section.locator('.stories-empty p')).to_have_text('Michał Obcy: nie ma jeszcze historii. Opowiedz pierwszą — pojawi się u wszystkich jej uczestników.')
+        expect(section.locator('.stories-empty .story-add')).to_have_text(ADD_STORY)
+        for request in self.stories_requests(ui):
+            self.assertEqual(request['headers']['authorization'], 'Bearer token-u-member')
+            self.assertRegex(request['url'], r'/stories\?people=person_\d{4}&limit=100$')
+
+    def test_the_stories_off_or_an_unknown_account_give_no_section_and_no_request(self):
+        """Owner decision 08.12.2026 (STORY-032): stories:false, /me 404 or failing — no section, no request to /stories."""
+        for case in ('off', 'missing', 'failing'):
+            with self.subTest(case=case):
+                ui = self.family()
+                ui.mock.stories_enabled = case != 'off'
+                if case == 'missing':
+                    ui.mock.me_missing = True
+                if case == 'failing':
+                    ui.allowed = ['503']
+                    ui.mock.api_fault = lambda path: (503, {'error': 'unavailable'}) if path.startswith(PREFIX + '/me') else None
+                ui.seed()
+                ui.open()
+                ui.wait_family()
+                self.wait_me(ui)
+                ui.open_details(P5)
+                ui.page.wait_for_timeout(400)
+                self.assertEqual(ui.page.locator('[data-stories-section], .story-add, .stories-write-slot').count(), 0)
+                self.assertEqual(self.stories_requests(ui), [])
+                order = ui.page.eval_on_selector_all('#person-details > section', 'els => els.map(e => e.className)')
+                self.assertLess(next(i for i, n in enumerate(order) if 'family-section' in n), next(i for i, n in enumerate(order) if 'life-section' in n))
+                ui.close()
+                self.ui = None
+
+    def test_the_guest_keeps_life_before_family(self):
+        ui = self.family().open()
+        ui.open_details(P5)
+        order = ui.page.eval_on_selector_all('#person-details > section', 'els => els.map(e => e.className)')
+        self.assertLess(next(i for i, n in enumerate(order) if 'life-section' in n), next(i for i, n in enumerate(order) if 'family-section' in n))
+
+    # TC-STORY-032-02 (criterion 3), without STORY-036
+    def test_TC_STORY_032_02_all_stories_in_the_same_panel_and_back(self):
+        ui = self.reader()
+        section = self.open_person(ui, P5)
+        section.locator('.stories-all').click()
+        expect(ui.page.locator('#stories-list-title')).to_have_text('Wszystkie historie (5)')
+        self.assertEqual(ui.page.evaluate('document.querySelectorAll("dialog[open]").length'), 1)
+        self.assertEqual(self.titles(ui), self.newest(P5))
+        self.assertEqual(ui.page.evaluate('document.activeElement.id'), 'stories-list-title')
+        back = ui.page.locator('#story-back')
+        expect(back).to_have_text('‹Anna Testowa')
+        self.assertEqual(back.get_attribute('aria-label'), 'Wróć do karty: Anna Testowa')
+        # a story of the list goes back to the list (owner decision 08.12.2026)
+        self.open_story(ui, 'Anna: pierwsza historia')
+        self.assertEqual(ui.page.locator('#story-back').get_attribute('aria-label'), 'Wróć do listy historii: Anna Testowa')
+        ui.page.click('#story-back')
+        expect(ui.page.locator('#stories-list-title')).to_be_visible()
+        self.assertEqual(ui.page.evaluate('document.activeElement.querySelector(".story-row-title")?.textContent'), 'Anna: pierwsza historia')
+        ui.page.click('#story-back')
+        expect(self.section(ui)).to_be_visible()
+        expect(ui.page.locator('#person-name')).to_have_text('Anna Testowa')
+        self.assertEqual(ui.page.evaluate('document.activeElement.className'), 'stories-all')
+        self.assertEqual(ui.page.locator('#story-back').count(), 0)
+        self.assertEqual(len(self.stories_requests(ui)), 1)  # the list and the way back need no request
+
+    # TC-STORY-032-03 (criterion 5)
+    def test_TC_STORY_032_03_one_story_of_two_people_changes_and_goes_for_both(self):
+        ui = self.reader()
+        story = STORY[SHARED]
+        for person in (P1, P3):
+            self.open_person(ui, person)
+            self.assertIn(SHARED, self.titles(ui))
+        ui.mock.stories[story['id']]['title'] = 'Wspólne święta — poprawione'
+        for person in (P1, P3):
+            self.open_person(ui, person)
+            self.assertIn('Wspólne święta — poprawione', self.titles(ui))
+            self.assertNotIn(SHARED, self.titles(ui))
+        del ui.mock.stories[story['id']]  # deleted: the API reads no tombstone
+        self.open_person(ui, P1)
+        self.assertEqual(self.titles(ui), [])
+        expect(self.section(ui).locator('.stories-empty')).to_be_visible()
+        self.open_person(ui, P3)
+        self.assertEqual(len(self.titles(ui)), 2)
+        self.assertNotIn('Wspólne święta — poprawione', self.titles(ui))
+
+    # TC-STORY-032-04 (criteria 6, 7, 8)
+    def test_TC_STORY_032_04_the_full_story_in_the_panel_mentions_people_and_back(self):
+        ui = self.reader(viewport={'width': 1280, 'height': 600})
+        section = self.open_person(ui, P5)
+        row = section.locator('.story-row').first
+        ui.page.wait_for_function('document.querySelector("#person-details .details-hero img")?.complete')  # the portrait changes the height above
+        ui.page.wait_for_timeout(300)
+        row.evaluate('e => e.scrollIntoView({block: "end"})')
+        scrolled = ui.page.evaluate('document.getElementById("person-dialog").scrollTop')
+        self.assertGreater(scrolled, 0)
+        view = ui.transform()
+        story = self.open_story(ui, MENTIONS)
+        self.assertEqual(ui.page.evaluate('document.querySelectorAll("dialog[open]").length'), 1)
+        self.assertEqual(ui.transform(), view)
+        self.assertEqual(story.evaluate('e => [...e.children].filter(c => !c.hidden).map(c => c.className)'),
+                         ['story-title', 'story-byline', 'story-people', 'story-text', 'story-reactions'])
+        self.assertEqual(story.evaluate('e => [...e.children].map(c => c.className)')[4], 'story-gallery')  # the place of the photos, before the likes
+        self.assertEqual(ui.page.get_attribute('#person-dialog', 'aria-labelledby'), 'story-title')
+        expect(ui.page.locator('.person-heading > span')).to_have_text('HISTORIA')
+        expect(story.locator('.story-byline .mini-card')).to_have_attribute('data-person-id', P5)  # the author as a person of the tree
+        expect(story.locator('.story-date')).to_have_text('dodano 5 listopada 2026')
+        expect(story.locator('.story-people .story-label')).to_have_text('Uczestnicy (5)')
+        chips = story.locator('.story-chips > *').evaluate_all('els => els.map(e => e.dataset.personId || "gone:" + e.textContent)')
+        self.assertEqual(chips, [ROOT_ID, FATHER, 'gone:Henryk Dawny', P5, SIBLING])
+        mentions = story.locator('.story-text .mention')
+        self.assertEqual(mentions.evaluate_all('els => els.map(e => e.textContent)'), ['wnuczka Zosia', family_mock.DIFFERENT_NAME + ' Testowy'])
+        for style in mentions.evaluate_all('els => els.map(e => { const s = getComputedStyle(e); return [s.color, s.textDecorationLine, s.cursor]; })'):
+            self.assertEqual(style, [MENTION_BLUE, 'underline', 'pointer'])
+        gone = story.locator('.story-text .mention-gone')
+        self.assertEqual(gone.evaluate_all('els => els.map(e => e.textContent)'), ['Henryk Dawny', 'stary Henryk'])
+        for style in gone.evaluate_all('els => els.map(e => { const s = getComputedStyle(e); return [s.color, s.textDecorationLine, s.cursor, e.tagName]; })'):
+            self.assertEqual(style, [self.muted(ui), 'none', 'auto', 'SPAN'])
+        chip_gone = story.locator('.story-chip-gone')
+        self.assertEqual(chip_gone.evaluate('e => [getComputedStyle(e).color, e.tagName]'), [self.muted(ui), 'SPAN'])
+        ui.page.click('#story-back')
+        expect(section.locator('.story-row').first).to_be_visible()
+        self.assertEqual(ui.page.evaluate('document.getElementById("person-dialog").scrollTop'), scrolled)
+        self.assertEqual(ui.page.evaluate('document.activeElement.dataset.storyId'), STORY[MENTIONS]['id'])
+        self.assertEqual(ui.transform(), view)
+        self.assertEqual(ui.page.get_attribute('#person-dialog', 'aria-labelledby'), 'person-name')
+        # a mention opens that person in the tree, as a relative does
+        self.open_story(ui, MENTIONS)
+        ui.page.locator('.story-text .mention', has_text='wnuczka Zosia').click()
+        expect(ui.page.locator('#person-name')).to_have_text('Zofia Testowa')
+        self.assertEqual(ui.selected(), [ROOT_ID])
+        self.assertEqual(ui.page.locator('#story-back').count(), 0)
+        # and so does a chip of a participant
+        ui.page.wait_for_function('() => { const s = document.querySelector("#person-details [data-stories-section]"); return s && !s.hasAttribute("aria-busy"); }')
+        self.open_story(ui, MENTIONS)
+        ui.page.locator(f'.story-chips .mini-card[data-person-id="{FATHER}"]').click()
+        expect(ui.page.locator('#person-name')).to_have_text(family_mock.DIFFERENT_NAME + ' Testowy')
+        self.assertEqual(ui.selected(), [FATHER])
+
+    # TC-STORY-032-05 (criterion 9)
+    def test_TC_STORY_032_05_the_text_is_only_text_and_wraps(self):
+        dialogs = []
+        for viewport in ({'width': 320, 'height': 700}, DESKTOP):
+            with self.subTest(viewport=viewport['width']):
+                ui = self.reader(viewport=viewport, mobile=viewport['width'] < 768)
+                ui.page.on('dialog', lambda dialog: (dialogs.append(dialog.message), dialog.dismiss()))
+                self.open_person(ui, XSS_OF)
+                self.assertEqual(self.titles(ui), [XSS_TITLE])
+                story = self.open_story(ui, XSS_TITLE)
+                expect(story.locator('.story-text')).to_contain_text('Tekst <img src=x onerror="window.__xss=2"> i <b>pogrubienie</b> oraz javascript:window.__xss=3 <img src=y onerror="window.__xss=4"> koniec.')
+                self.assertEqual(ui.page.locator('#person-details script, .story-title *, .story-text img, .story-text b, .story-text a').count(), 0)
+                self.assertIsNone(ui.page.evaluate('window.__xss'))
+                self.open_person(ui, LONG_OF)
+                story = self.open_story(ui, 'Długie słowo')
+                self.assertEqual(story.locator('.story-text').evaluate('e => getComputedStyle(e).whiteSpace'), 'pre-wrap')
+                self.assertIn('\nDruga linia\ntrzecia linia', story.locator('.story-text').evaluate('e => e.textContent'))
+                lines = story.locator('.story-text').evaluate('e => e.getClientRects().length && Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight))')
+                self.assertGreaterEqual(lines, 5)  # the line breaks are kept
+                widths = ui.page.evaluate("""() => { const d = document.getElementById('person-dialog'), t = document.querySelector('.story-text');
+                    return [d.scrollWidth - d.clientWidth, document.documentElement.scrollWidth - document.documentElement.clientWidth, t.scrollWidth - t.clientWidth]; }""")
+                self.assertEqual([max(0, w) for w in widths], [0, 0, 0])
+                ui.page.click('#story-back')
+                expect(self.section(ui)).to_be_visible()
+                self.assertLessEqual(ui.page.evaluate('document.getElementById("person-dialog").scrollWidth - document.getElementById("person-dialog").clientWidth'), 0)
+                ui.close()
+                self.ui = None
+        self.assertEqual(dialogs, [])
+
+    # TC-STORY-032-06 (criterion 10)
+    def test_TC_STORY_032_06_languages_change_captions_never_the_text(self):
+        ui = self.reader()
+        self.open_person(ui, RU_OF)
+        story_text = 'Это история на русском языке. Её текст не переводится.'
+        for lang in ('ru', 'en', 'uk', 'pl'):
+            ui.page.select_option('#person-language-select', lang)
+            ui.page.wait_for_function(f'window.GENEALOGY.cardsLanguage === "{lang}" && document.documentElement.lang === "{lang}"')
+            ui.page.wait_for_timeout(200)
+            section = self.section(ui)
+            expect(section.locator('.stories-head h3')).to_have_text(LOCALES[lang]['Historie'])
+            expect(section.locator('.story-add')).to_have_text(LOCALES[lang]['+ Dodaj historię'])
+            self.assertEqual(self.titles(ui), ['Рассказ деда'])
+            expect(section.locator('.story-row-excerpt')).to_have_text(story_text)
+            date = ui.page.evaluate(f'new Intl.DateTimeFormat("{lang}", {{day: "numeric", month: "long", year: "numeric"}}).format(new Date("2026-11-11T10:00:00.000Z"))')
+            expect(section.locator('.story-row-date')).to_have_text(' · ' + date)
+            self.assert_no_keys(ui, lang)
+        self.open_story(ui, 'Рассказ деда')
+        for lang in ('ru', 'en', 'uk', 'pl'):
+            ui.page.select_option('#person-language-select', lang)
+            ui.page.wait_for_function(f'window.GENEALOGY.cardsLanguage === "{lang}" && document.documentElement.lang === "{lang}"')
+            ui.page.wait_for_timeout(200)
+            story = ui.page.locator('#person-details .story-full')
+            expect(story.locator('.story-text')).to_have_text(story_text)
+            expect(ui.page.locator('#story-title')).to_have_text('Рассказ деда')
+            expect(story.locator('.story-byline .story-label')).to_have_text(LOCALES[lang]['Autor'])
+            expect(ui.page.locator('.person-heading > span')).to_have_text(LOCALES[lang]['HISTORIA'])
+            name = self.card_name(ui, RU_OF)
+            self.assertEqual(ui.page.get_attribute('#story-back', 'aria-label'), LOCALES[lang]['Wróć do karty: {value}'].replace('{value}', name))
+            self.assertEqual(ui.selected(), [RU_OF])
+            self.assert_no_keys(ui, lang)
+        ui.page.click('#story-back')
+        # the empty state and the error in every language
+        ui.allowed = ['503']
+        ui.page.click('#close-person')
+        for lang in ('ru', 'en', 'uk', 'pl'):
+            ui.page.select_option('#language-select', lang)
+            ui.page.wait_for_function(f'window.GENEALOGY.cardsLanguage === "{lang}" && document.documentElement.lang === "{lang}"')
+            section = self.open_person(ui, P0)
+            name = ui.page.text_content('#person-name')
+            expect(section.locator('.stories-empty p')).to_have_text(LOCALES[lang]['{value}: nie ma jeszcze historii. Opowiedz pierwszą — pojawi się u wszystkich jej uczestników.'].replace('{value}', name))
+            ui.mock.api_fault = lambda path: (503, {'error': 'unavailable'}) if path.startswith(PREFIX + '/stories') else None
+            section = self.open_person(ui, P5)
+            expect(section.locator('.stories-error p')).to_have_text(LOCALES[lang]['Nie udało się wczytać historii. Spróbuj ponownie.'])
+            expect(section.locator('.stories-retry')).to_have_text(LOCALES[lang]['Spróbuj ponownie'])
+            self.assert_no_keys(ui, lang)
+            ui.mock.api_fault = None
+            ui.page.click('#close-person')
+
+    def test_TC_STORY_032_06_a_text_equal_to_an_interface_text_is_not_translated(self):
+        ui = self.reader()
+        ui.page.select_option('#language-select', 'ru')
+        ui.page.wait_for_function('window.GENEALOGY.cardsLanguage === "ru"')
+        section = self.open_person(ui, UNKNOWN_NAME)
+        self.assertEqual(self.titles(ui), ['Rodzina'])  # «Rodzina» and «Historia i uwagi» are texts of the interface too
+        expect(section.locator('.story-row-excerpt')).to_have_text('Historia i uwagi')
+        story = self.open_story(ui, 'Rodzina')
+        expect(story.locator('.story-text')).to_have_text('Historia i uwagi')
+        ui.page.select_option('#person-language-select', 'en')
+        ui.page.wait_for_function('window.GENEALOGY.cardsLanguage === "en"')
+        ui.page.wait_for_timeout(200)
+        expect(ui.page.locator('#story-title')).to_have_text('Rodzina')
+        expect(story.locator('.story-text')).to_have_text('Historia i uwagi')
+
+    def assert_no_keys(self, ui, lang):
+        if lang == 'pl':
+            return
+        text = ui.page.evaluate("""() => { const d = document.getElementById('person-dialog');
+            return d.innerText + ' ' + [...d.querySelectorAll('[aria-label]')].map(e => e.getAttribute('aria-label')).join(' '); }""")
+        for key in STORY_KEYS:
+            if LOCALES[lang][key] != key:
+                part = max(key.split('{value}'), key=len).strip()  # the longest literal part of the key
+                self.assertNotIn(part, text, (lang, key))
+
+    # TC-STORY-032-07 (criterion 11)
+    def test_TC_STORY_032_07_skeletons_then_an_error_with_retry_in_the_section(self):
+        ui = self.reader()
+        ui.page.emulate_media(reduced_motion='reduce')
+        ui.allowed = ['500']
+        hold = ui.mock.hold('api', '/stories')
+        ui.open_details(P5)
+        section = self.section(ui)
+        expect(section.locator('.story-skeleton')).to_have_count(3)
+        self.assertEqual(section.get_attribute('aria-busy'), 'true')
+        self.assertEqual(set(section.locator('.skeleton-line').evaluate_all('els => els.map(e => getComputedStyle(e).animationName)')), {'none'})
+        size = section.locator('.story-skeleton').first.bounding_box()
+        self.assertGreaterEqual(size['height'], 60)  # the size of a row of a story
+        ui.page.wait_for_timeout(2000)  # a slow answer: the skeletons stay
+        expect(section.locator('.story-skeleton')).to_have_count(3)
+        ui.mock.release(hold, fail=500)
+        expect(section.locator('.stories-error')).to_be_visible()
+        expect(section.locator('.stories-error p')).to_have_text('Nie udało się wczytać historii. Spróbuj ponownie.')
+        expect(ui.page.locator('#family-panel')).to_be_hidden()  # the rest of Details works
+        expect(ui.page.locator('#person-details .life-section')).to_be_visible()
+        ui.page.locator('#person-details .family-section .relative-link').first.click()
+        expect(ui.page.locator('#person-name')).not_to_have_text('Anna Testowa')
+        ui.page.click('#close-person')
+        hold = ui.mock.hold('api', '/stories')
+        ui.open_details(P5)
+        ui.mock.release(hold, fail=500)
+        expect(section.locator('.stories-retry')).to_be_visible()
+        section.locator('.stories-retry').click()  # the mock answers again
+        expect(section.locator('.story-row')).to_have_count(3)
+        state = ui.storage_state()
+        self.assertEqual(state, {'local': ['fake-auth-session', 'familyTree.signedIn'], 'session': [], 'indexed': 0, 'caches': []})
+        stored = ui.page.evaluate('JSON.stringify({...localStorage}) + JSON.stringify({...sessionStorage})')
+        for title in STORY_TITLES:
+            self.assertNotIn(title, stored)
+        ui.page.emulate_media(reduced_motion='no-preference')
+        hold = ui.mock.hold('api', '/stories')
+        ui.page.click('#close-person')
+        ui.open_details(P3)
+        self.assertNotEqual(set(self.section(ui).locator('.skeleton-line').evaluate_all('els => els.map(e => getComputedStyle(e).animationName)')), {'none'})
+        ui.mock.release(hold)
+
+    # TC-STORY-032-08 (criteria 12, 13)
+    def test_TC_STORY_032_08_the_guest_sees_nothing_and_asks_nothing(self):
+        ui = self.family()
+        ui.mock.stories_enabled = True
+        ui.open()
+        for person in (P5, ROOT_ID):
+            ui.open_details(person)
+            self.assertEqual(ui.page.locator('[data-stories-section], .story-add, .story-row, .stories-write-slot, .story-row-counts').count(), 0)
+            ui.page.click('#close-person')
+        self.assertEqual(ui.mock.log, [])
+        self.assertEqual(ui.foreign(), [])
+        html = ui.page.evaluate('document.documentElement.outerHTML')
+        for title in STORY_TITLES:
+            self.assertNotIn(title, html)
+
+    def test_TC_STORY_032_08_sign_out_leaves_no_story(self):
+        ui = self.reader()
+        self.open_person(ui, P5)
+        self.open_story(ui, MENTIONS)
+        ui.page.evaluate('document.getElementById("family-sign-out").click()')
+        ui.page.wait_for_function('!document.body.classList.contains("family-mode") && document.querySelectorAll(".person-node .node-name").length > 0')
+        self.assert_no_stories_left(ui)
+        self.assertEqual(ui.storage_state()['local'], [])
+        expect(ui.page.locator('.person-heading > span')).to_have_text('KARTA OSOBY')
+
+    def test_TC_STORY_032_08_revoked_access_ends_the_stories(self):
+        for status in (401, 403):
+            with self.subTest(status=status):
+                ui = self.reader()
+                ui.allowed = [str(status)]
+                self.open_person(ui, P5)
+                self.open_story(ui, MENTIONS)
+                if status == 401:
+                    ui.mock.expired.add('u-member')
+                else:
+                    ui.mock.access['u-member'] = None
+                ui.page.click('#close-person')
+                asked = len(self.stories_requests(ui))
+                self.tap(ui, P5)  # Details of P5 are kept by the session: only the stories are asked, and refused
+                ui.page.wait_for_function('!document.body.classList.contains("family-mode")')
+                self.assertGreater(len(self.stories_requests(ui)), asked)
+                expect(ui.page.locator('#family-panel-text')).to_have_text('Sesja wygasła lub dostęp został cofnięty. Wylogowano.')
+                ui.page.wait_for_function('!document.body.classList.contains("family-mode") && document.querySelectorAll(".person-node .node-name").length > 0')
+                self.assert_no_stories_left(ui)
+                ui.close()
+                self.ui = None
+
+    def test_TC_STORY_032_08_another_account_does_not_see_the_stories_of_the_first(self):
+        ui = self.reader()
+        self.open_person(ui, P5)
+        self.open_story(ui, MENTIONS)
+        other = ui.context.new_page()
+        other.goto(ui.base + 'locales/pl.json')
+        other.evaluate('account => localStorage.setItem("fake-auth-session", JSON.stringify(account))', family_mock.ACCOUNTS['member2'])
+        expect(ui.page.locator('#family-panel-text')).to_have_text('Konto zostało zmienione. Pokazano wersję dla gości.')
+        ui.page.wait_for_function('!document.body.classList.contains("family-mode") && document.querySelectorAll(".person-node .node-name").length > 0')
+        self.assert_no_stories_left(ui)
+        other.close()
+        ui.page.click('#family-panel-ok')
+        mocked = len(ui.mock.log)
+        ui.sign_in('member2')  # B
+        ui.wait_family()
+        ui.page.wait_for_function('window.GENEALOGY_TEST_HOOKS.account?.()?.known === true')
+        self.open_person(ui, P1)
+        for item in ui.mock.log[mocked:]:
+            if item['kind'] == 'api':
+                self.assertEqual(item['headers']['authorization'], 'Bearer token-u-member2')
+        self.assertEqual(self.titles(ui), [SHARED])
+
+    # TC-STORY-032-09 (criterion 14)
+    def test_TC_STORY_032_09_sizes_without_horizontal_scroll(self):
+        sizes = [({'width': 320, 'height': 700}, True), ({'width': 390, 'height': 844}, True), ({'width': 430, 'height': 932}, True),
+                 ({'width': 844, 'height': 390}, True), (DESKTOP, False)]
+        for viewport, mobile in sizes:
+            with self.subTest(viewport=f"{viewport['width']}x{viewport['height']}"):
+                ui = self.reader(viewport=viewport, mobile=mobile)
+                for level in ('details', 'all', 'story'):
+                    if level == 'details':
+                        self.open_person(ui, P5)
+                    elif level == 'all':
+                        self.section(ui).locator('.stories-all').click()
+                    else:
+                        self.open_story(ui, MENTIONS)
+                    ui.page.wait_for_timeout(150)
+                    overflow = ui.page.evaluate("""() => { const d = document.getElementById('person-dialog'), h = document.documentElement;
+                        return [d.scrollWidth - d.clientWidth, h.scrollWidth - h.clientWidth]; }""")
+                    self.assertEqual([max(0, v) for v in overflow], [0, 0], level)
+                    small = ui.page.evaluate("""() => [...document.querySelectorAll('#person-dialog .story-row, #person-dialog .stories-all, #person-dialog .story-add, #story-back, #person-dialog .stories-retry, #person-dialog .story-chips > *, #person-dialog .story-byline .mini-card')]
+                        .filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect()).filter(r => r.width < 44 || r.height < 44).length""")
+                    self.assertEqual(small, 0, level)
+                if mobile:
+                    self.assertTrue(ui.page.evaluate('document.getElementById("person-dialog").classList.contains("sheet-expanded")'))
+                ui.close()
+                self.ui = None
+
+    def test_TC_STORY_032_09_keyboard_enter_escape_and_the_focus_back(self):
+        ui = self.reader()
+        section = self.open_person(ui, P5)
+        section.locator('.story-row').first.focus()
+        ui.page.keyboard.press('Tab')  # the second row, reached with the keyboard
+        self.assertEqual(ui.page.evaluate('document.activeElement.dataset.storyId'), self.newest_ids(P5)[1])
+        self.assertEqual(ui.page.evaluate('getComputedStyle(document.activeElement).outlineStyle'), 'solid')  # visible focus
+        ui.page.keyboard.press('Enter')
+        expect(ui.page.locator('#story-title')).to_be_focused()
+        ui.page.keyboard.press('Tab')
+        self.assertTrue(ui.page.evaluate('!!document.activeElement.closest("#person-dialog")'))
+        ui.page.keyboard.press('Escape')  # one level back, the panel stays
+        self.assertTrue(ui.dialog_open())
+        self.assertEqual(ui.page.evaluate('document.activeElement.dataset.storyId'), self.newest_ids(P5)[1])
+        section.locator('.stories-all').focus()
+        ui.page.keyboard.press('Enter')
+        expect(ui.page.locator('#stories-list-title')).to_be_focused()
+        ui.page.locator('#person-details .story-row').nth(4).focus()
+        ui.page.keyboard.press('Enter')
+        ui.page.keyboard.press('Escape')  # the story → the list
+        expect(ui.page.locator('#stories-list-title')).to_be_visible()
+        self.assertEqual(ui.page.evaluate('document.activeElement.dataset.storyId'), self.newest_ids(P5)[4])
+        ui.page.keyboard.press('Escape')  # the list → Details
+        self.assertTrue(ui.dialog_open())
+        expect(ui.page.locator('#person-name')).to_be_visible()
+        self.assertEqual(ui.page.evaluate('document.activeElement.className'), 'stories-all')
+        ui.page.keyboard.press('Escape')  # Details close as before
+        self.assertFalse(ui.dialog_open())
+
+    def test_TC_STORY_032_09_escape_goes_back_once_even_if_the_browser_also_sends_cancel(self):
+        """Review of 08.12.2026: a handled Escape followed by «cancel» (Safari/Firefox) must not close the panel as well."""
+        ui = self.reader()
+        section = self.open_person(ui, P5)
+        section.locator('.stories-all').click()
+        expect(ui.page.locator('#stories-list-title')).to_be_visible()
+        ui.page.evaluate("""() => { const d = document.getElementById('person-dialog');
+            d.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
+            window.__cancelPrevented = !d.dispatchEvent(new Event('cancel', {cancelable: true})); }""")  # not prevented would mean: the browser closes the panel
+        self.assertTrue(ui.page.evaluate('window.__cancelPrevented'))
+        self.assertTrue(ui.dialog_open())
+        expect(ui.page.locator('#person-name')).to_be_visible()  # one level back (the list → Details), not two
+        self.assertTrue(ui.page.evaluate("!document.getElementById('person-dialog').dispatchEvent(new Event('cancel', {cancelable: true}))"))
+        self.assertTrue(ui.dialog_open())  # a «cancel» right after the handled Escape is swallowed
+        ui.page.wait_for_timeout(200)
+        ui.page.keyboard.press('Escape')  # a later Escape in Details closes as before
+        self.assertFalse(ui.dialog_open())
+
+    def test_TC_STORY_032_07_stories_404_while_the_flag_is_on_removes_the_section_and_keeps_the_focus(self):
+        ui = self.reader()
+        ui.allowed = ['404']
+        ui.mock.api_fault = lambda path: (404, {'error': 'not_found'}) if path.startswith(PREFIX + '/stories') else None
+        ui.open_details(P5)
+        ui.page.wait_for_function('document.querySelectorAll("#person-details [data-stories-section]").length === 0')
+        self.assertEqual(ui.page.locator('#person-details .story-add, #person-details .stories-error').count(), 0)
+        expect(ui.page.locator('#person-details .life-section')).to_be_visible()
+        # the answer of a section that had the focus (the retry button): the 404 comes after the error
+        ui.page.click('#close-person')
+        ui.mock.api_fault = lambda path: (503, {'error': 'unavailable'}) if path.startswith(PREFIX + '/stories') else None
+        ui.allowed = ['404', '503']
+        ui.open_details(P5)
+        retry = self.section(ui).locator('.stories-retry')
+        expect(retry).to_be_visible()
+        retry.focus()
+        ui.mock.api_fault = lambda path: (404, {'error': 'not_found'}) if path.startswith(PREFIX + '/stories') else None
+        retry.click()
+        ui.page.wait_for_function('document.querySelectorAll("#person-details [data-stories-section]").length === 0')
+        self.assertTrue(ui.page.evaluate('!!document.activeElement.closest("#person-dialog")'))  # not lost to the page body
+        expect(ui.page.locator('#person-name')).to_be_focused()
+
+    def test_TC_STORY_032_07_a_corrupt_answer_is_an_error_with_retry_and_not_a_story(self):
+        ui = self.reader()
+        bad = [{'stories': 'x', 'nextCursor': None}, {'stories': [{'id': 'story_x', 'title': 'Zepsuta'}], 'nextCursor': None}, {'nextCursor': None}]
+        for answer in bad:
+            with self.subTest(answer=str(answer)[:40]):
+                if ui.dialog_open():
+                    ui.page.click('#close-person')
+                ui.mock.api_fault = lambda path, answer=answer: (200, answer) if path.startswith(PREFIX + '/stories') else None
+                ui.open_details(P5)
+                section = self.section(ui)
+                expect(section.locator('.stories-error')).to_be_visible()
+                expect(section.locator('.stories-error p')).to_have_text('Nie udało się wczytać historii. Spróbuj ponownie.')
+                self.assertEqual(section.locator('.story-row').count(), 0)
+                ui.mock.api_fault = None
+                section.locator('.stories-retry').click()
+                expect(section.locator('.story-row')).to_have_count(3)
+
+    def test_TC_STORY_032_07_a_participant_without_a_saved_name_is_not_corrupt(self):
+        ui = self.reader()
+        for story in ui.mock.stories.values():
+            for participant in story['participants']:
+                participant.pop('savedName', None)
+        section = self.open_person(ui, P5)
+        expect(section.locator('.story-row')).to_have_count(3)
+        self.assertEqual(section.locator('.stories-error').count(), 0)
+        section.locator('.stories-all').click()
+        expect(ui.page.locator('#stories-list-title')).to_have_text('Wszystkie historie (5)')
+
+    def test_TC_STORY_032_07_a_faulty_cursor_does_not_repeat_a_story(self):
+        ui = self.reader()
+        every = sorted(ui.mock.stories.values(), key=lambda story: (story['createdAt'], story['id']), reverse=True)
+        mine = [story for story in every if P5 in story['personIds']]
+        page = {'stories': [ui.mock.story_view('u-member', story) for story in mine[:4]], 'nextCursor': mine[3]['id']}
+        ui.mock.api_fault = lambda path: (200, page) if path.startswith(PREFIX + '/stories?') else None  # every page is the same
+        section = self.open_person(ui, P5)
+        section.locator('.stories-all').click()
+        expect(ui.page.locator('#stories-list-title')).to_have_text('Wszystkie historie (4)')
+        self.assertEqual(len(self.titles(ui)), 4)
+        self.assertEqual(len(set(ui.page.eval_on_selector_all('#person-details .story-row', 'els => els.map(e => e.dataset.storyId)'))), 4)
+
+    def test_TC_STORY_032_08_a_late_answer_of_the_previous_person_or_after_sign_out_is_not_shown(self):
+        ui = self.reader()
+        hold = ui.mock.hold('api', f'people={P5}')
+        ui.open_details(P5)
+        expect(self.section(ui).locator('.story-skeleton')).to_have_count(3)
+        ui.page.click('#close-person')
+        section = self.open_person(ui, P3)  # another person while the first answer is late
+        expect(section.locator('.story-row').first).to_be_visible()
+        before = self.titles(ui)
+        self.assertEqual(before, self.newest(P3))
+        ui.mock.release(hold)
+        ui.page.wait_for_timeout(400)
+        self.assertEqual(self.titles(ui), before)  # the late answer of P5 changes nothing
+        self.assertEqual(ui.page.locator('#person-details [data-stories-section]').count(), 1)
+        for title in set(self.newest(P5)) - set(before):
+            self.assertNotIn(title, ui.page.locator('#person-details').inner_text())
+        # after the sign-out
+        ui.page.click('#close-person')
+        hold = ui.mock.hold('api', f'people={P5}')
+        ui.open_details(P5)
+        expect(self.section(ui).locator('.story-skeleton')).to_have_count(3)
+        ui.page.evaluate("document.getElementById('family-sign-out').click()")  # the open panel covers the header
+        ui.page.wait_for_function('!document.body.classList.contains("family-mode") && document.querySelectorAll(".person-node .node-name").length > 0')
+        ui.mock.release(hold)
+        ui.page.wait_for_timeout(400)
+        self.assertEqual(ui.page.locator('[data-stories-section], .story-row').count(), 0)
+        self.assert_no_stories_left(ui)
+
+    def test_TC_STORY_032_07_the_account_that_arrives_after_details_were_opened_adds_the_section(self):
+        ui = self.family()
+        ui.mock.stories_enabled = True
+        hold = ui.mock.hold('api', PREFIX + '/me')
+        ui.seed()
+        ui.open()
+        ui.wait_family()
+        ui.open_details(P5)
+        ui.page.wait_for_timeout(400)
+        self.assertEqual(ui.page.locator('[data-stories-section]').count(), 0)  # /me is not known: no section, no request
+        self.assertEqual(self.stories_requests(ui), [])
+        ui.mock.release(hold)
+        expect(self.section(ui)).to_be_visible()
+        expect(self.section(ui).locator('.story-row')).to_have_count(3)
+        self.assertEqual(self.titles(ui), self.newest(P5)[:3])
+        self.assertEqual(len(self.stories_requests(ui)), 1)
+        order = ui.page.eval_on_selector_all('#person-details > section', 'els => els.map(e => e.className)')
+        self.assertLess(next(i for i, n in enumerate(order) if 'family-section' in n), next(i for i, n in enumerate(order) if 'stories-section' in n))
+        self.assertLess(next(i for i, n in enumerate(order) if 'stories-section' in n), next(i for i, n in enumerate(order) if 'life-section' in n))
+
+    def test_TC_STORY_032_09_a_long_name_in_the_back_button_wraps_at_every_width(self):
+        for size in ({'width': 320, 'height': 700}, {'width': 390, 'height': 844}, {'width': 844, 'height': 390}, DESKTOP):
+            with self.subTest(size=size):
+                ui = self.family(viewport=size, mobile=size['width'] < 768)
+                ui.mock.stories_enabled = True
+                ui.mock.set_name(P5, 'Bartłomiej-Konstanty', 'Przybyszewski-Wierzbicki-Szczepańczyk')
+                ui.seed()
+                ui.open()
+                ui.wait_family()
+                ui.page.wait_for_function('window.GENEALOGY_TEST_HOOKS.account?.()?.known === true')
+                section = self.open_person(ui, P5)
+                section.locator('.stories-all').click()
+                expect(ui.page.locator('#story-back')).to_be_visible()
+                for level in ('all', 'story'):
+                    if level == 'story':
+                        ui.page.locator('#person-details .story-row').first.click()
+                        expect(ui.page.locator('#story-title')).to_be_visible()
+                    metrics = ui.page.evaluate("""() => { const b = document.getElementById('story-back'), r = b.getBoundingClientRect(),
+                        d = document.getElementById('person-dialog'), a = d.getBoundingClientRect(), css = getComputedStyle(b), name = b.querySelector('.story-back-name').getBoundingClientRect();
+                        return {w: r.width, h: r.height, left: r.left - a.left, right: a.right - r.right, panel: d.scrollWidth - d.clientWidth,
+                          page: document.documentElement.scrollWidth - document.documentElement.clientWidth, font: css.fontSize, padding: css.paddingLeft + ' ' + css.paddingTop,
+                          lines: Math.round(name.height / parseFloat(css.lineHeight === 'normal' ? css.fontSize : css.lineHeight)), text: b.textContent}; }""")
+                    self.assertGreaterEqual(metrics['w'], 44, level)
+                    self.assertGreaterEqual(metrics['h'], 44, level)
+                    self.assertGreaterEqual(metrics['left'], 0, level)
+                    self.assertGreaterEqual(metrics['right'], 0, level)
+                    self.assertLessEqual(metrics['panel'], 0, level)
+                    self.assertLessEqual(metrics['page'], 0, level)
+                    self.assertIn('Przybyszewski-Wierzbicki-Szczepańczyk', metrics['text'])
+                    self.assertNotEqual(metrics['font'], '12px', level)  # the rule of the phone heading buttons does not shrink it
+                    self.assertEqual(metrics['padding'], '4px 6px', level)
+                    if size['width'] <= 390:
+                        self.assertGreater(metrics['lines'], 1, level)  # the long name wraps
+                    if level == 'all':
+                        ui.page.locator('#person-details .story-row').first.scroll_into_view_if_needed()
+                ui.close()
+                self.ui = None
+
+    def newest_ids(self, person):
+        return [STORY[title]['id'] for title in self.newest(person)]
+
+    # Regression of STORY-030 (owner decision 08.12.2026): TC-STORY-030-04 step 2, 05, 06, 07 on the screens of the stories
+    def test_TC_STORY_030_04_step_2_and_TC_STORY_031_01_step_2_unlinked_reads_and_sees_the_notice(self):
+        ui = self.reader('member2', sign_in=True)
+        self.assertEqual(ui.page.locator('dialog[open], .self-link-notice').count(), 0)  # no invitation after the sign-in
+        section = self.open_person(ui, P5)
+        self.assertEqual(self.titles(ui), self.newest(P5)[:3])
+        notice = section.locator('.stories-write-slot .self-link-notice')
+        expect(notice).to_have_count(1)
+        expect(notice.locator('p')).to_have_text('Twoje konto nie jest jeszcze powiązane z kartą w drzewie. Wskaż siebie, aby pisać historie, komentować i dawać polubienia.')
+        expect(notice.locator('button')).to_have_text('To ja — wybierz kartę')
+        self.assertEqual(ui.page.locator('.story-add').count(), 0)
+        story = self.open_story(ui, MENTIONS)
+        expect(story.locator('.story-text')).to_contain_text('pojechała z')
+        notice = story.locator('.story-reactions .self-link-notice')  # in the place of the like button and the comment form
+        expect(notice).to_have_count(1)
+        expect(notice.locator('button')).to_have_text('To ja — wybierz kartę')
+        self.assertEqual(ui.page.locator('.self-link-notice').count(), 1)
+        ui.page.click('#story-back')
+        self.open_person(ui, P0)
+        self.assertEqual(ui.page.locator('.self-link-notice').count(), 1)  # the empty state has no second notice
+        self.assertEqual(ui.page.locator('.story-add').count(), 0)
+
+    def test_TC_STORY_031_01_the_link_from_the_section_shows_the_add_button_at_once(self):
+        ui = self.reader('member2')
+        section = self.open_person(ui, P0)
+        section.locator('.self-link-notice button').click()
+        dialog = ui.page.locator('#self-link-dialog')
+        dialog.locator('#self-link-query').fill('Michał')
+        dialog.locator(f'.self-link-results .mini-card[data-person-id="{P0}"]').click()
+        dialog.locator('[data-part="save"]').click()
+        expect(dialog).to_have_count(0)
+        expect(section.locator('.stories-head .story-add')).to_have_text(ADD_STORY)
+        expect(section.locator('.stories-empty .story-add')).to_have_text(ADD_STORY)
+        self.assertEqual(ui.page.locator('.self-link-notice').count(), 0)
+
+    def test_TC_STORY_031_03_step_3_no_action_changes_or_removes_the_own_link(self):
+        ui = self.reader()  # Y, linked with P5
+        self.open_person(ui, P5)
+        text = ui.page.inner_text('#person-dialog')
+        story = self.open_story(ui, MENTIONS)
+        text += ui.page.inner_text('#person-dialog')
+        self.assertEqual(ui.page.locator('.self-link-notice, .self-link-open, #self-link-dialog').count(), 0)
+        for word in ('To ja', 'powiązan', 'Odłącz', 'Zmień kartę'):
+            self.assertNotIn(word, text)
+        self.assertEqual(story.locator('.story-reactions button').count(), 0)
+
+    def test_TC_STORY_030_05_the_author_mini_card_in_the_full_story(self):
+        ui = self.reader(sign_in=True)
+        ui.allowed = []
+        self.open_person(ui, P5)
+        story = self.open_story(ui, MENTIONS)
+        card = story.locator('.story-byline .mini-card')
+        expect(card.locator('.mini-card-name')).to_have_text('Anna Testowa')
+        expect(card.locator('.mini-card-avatar img')).to_have_count(1)  # the portrait of Cloud Storage
+        storage = [item for item in ui.mock.requests('storage') if '/o/' in item['url']]
+        self.assertTrue(storage)
+        self.assertTrue(all(item['headers']['authorization'].startswith('Firebase token-u-member') for item in storage))
+        self.assertTrue(card.evaluate('e => getComputedStyle(e).getPropertyValue("--mini-band") !== ""'))
+        html = ui.page.evaluate('document.getElementById("person-dialog").outerHTML')
+        for secret in ('u-member', 'member@example.test'):
+            self.assertNotIn(secret, html)
+        for lang in ('ru', 'en', 'uk', 'pl'):
+            ui.page.select_option('#person-language-select', lang)
+            ui.page.wait_for_function(f'window.GENEALOGY.cardsLanguage === "{lang}"')
+            ui.page.wait_for_timeout(200)
+            expect(story.locator('.story-byline .mini-card-name')).to_have_text(self.card_name(ui, P5))
+            self.assertEqual(story.locator('.story-byline .mini-card').get_attribute('aria-label'),
+                             LOCALES[lang]['Otwórz: {value}'].replace('{value}', self.card_name(ui, P5) + ', ' + story.locator('.mini-card-years').first.text_content()))
+        story.locator('.story-byline .mini-card').click()
+        expect(ui.page.locator('#person-name')).to_have_text('Anna Testowa')
+        self.assertEqual(ui.selected(), [P5])
+
+    def test_TC_STORY_030_06_the_author_follows_the_current_link(self):
+        ui = self.reader()
+        self.open_person(ui, P3)
+        story = self.open_story(ui, 'Maria: przepis')
+        expect(story.locator('.story-byline .mini-card')).to_have_attribute('data-person-id', P5)
+        ui.mock.links['u-member'] = SIBLING  # the admin moves the link X → P2
+        ui.page.click('#close-person')
+        self.open_person(ui, P3)
+        expect(self.section(ui).locator('.story-row', has=ui.page.locator('.story-row-title', has_text='Maria: przepis')).locator('.story-row-author')).to_have_text('Piotr Testowy')
+        story = self.open_story(ui, 'Maria: przepis')
+        expect(story.locator('.story-byline .mini-card')).to_have_attribute('data-person-id', SIBLING)
+        self.assertEqual(ui.page.locator(f'.story-byline .mini-card[data-person-id="{P5}"]').count(), 0)
+
+    def test_TC_STORY_030_07_an_author_without_a_card_is_a_family_member_in_every_language(self):
+        ui = self.reader()
+        self.open_person(ui, P5)
+        for title in ('Anna: czwarta historia', 'Anna: trzecia historia'):  # u-gone: the card left the tree; member2: no link
+            for lang in ('ru', 'en', 'uk', 'pl'):
+                ui.page.select_option('#person-language-select', lang)
+                ui.page.wait_for_function(f'window.GENEALOGY.cardsLanguage === "{lang}"')
+                ui.page.wait_for_timeout(150)
+                if not ui.page.locator('.story-full').count():
+                    self.open_story(ui, title)
+                byline = ui.page.locator('.story-full .story-byline')
+                expect(byline.locator('.mini-member')).to_have_text(LOCALES[lang]['Członek rodziny'])
+                self.assertEqual(byline.locator('.mini-card, img, a, button').count(), 0)
+                self.assertEqual(byline.locator('.mini-member').evaluate('e => getComputedStyle(e).color'), self.muted(ui))
+                expect(byline.locator('.story-date')).to_be_visible()
+            ui.page.click('#story-back')
+        ui.mock.links.pop('u-member')  # the admin removes the link of X: the stories of X stay, signed «Członek rodziny»
+        self.open_person(ui, P5)
+        story = self.open_story(ui, MENTIONS)
+        expect(story.locator('.story-byline .mini-member')).to_have_text('Członek rodziny')
+        expect(story.locator('.story-text')).to_contain_text('nad jezioro')
 
 
 class OlderSnapshotFormat(unittest.TestCase):

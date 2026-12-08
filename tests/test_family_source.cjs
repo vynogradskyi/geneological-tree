@@ -187,6 +187,46 @@ function sessionOf(fake,{flag=false,fetchStatus=200,body=config}={}){
   let release;const held=new S.GenealogySource({linkSelf:()=>new Promise(resolve=>{release=resolve;})});
   const late=held.linkSelf('person_0004');held.reset();release({personId:'person_0004'});const error=await rejects(late,'network');assert.equal(error.stale,true);
  }
+ {  // GET /stories?people= (STORY-032): every page of the stories of a person, checked field by field, never cached
+  const stored=JSON.parse(read('tests/fixtures/stories/e2e.json')).stories;
+  const view=story=>{const {authorUid,updatedBy,...rest}=story;return {...rest,authorPersonId:authorUid==='u-member'?'person_0003':null,canEdit:false};};
+  const mine=stored.filter(story=>story.personIds.includes('person_0003')).reverse().map(view);
+  const first=`https://api.example${P}/stories?people=person_0003&limit=100`;
+  const pages={[first]:reply(200,{stories:mine.slice(0,2),nextCursor:'c2'}),[first+'&cursor=c2']:reply(200,{stories:mine.slice(2),nextCursor:null})};
+  const {transport,log}=transportOf(apiHandler(pages));
+  const found=await transport.stories('person_0003');
+  same(found.map(story=>story.id),mine.map(story=>story.id));
+  same(log.map(item=>item.url),[first,first+'&cursor=c2']);
+  for(const item of log){assert.equal(item.init.headers.Authorization,'Bearer tok');assert.equal(item.init.cache,'no-store');assert.equal(item.init.credentials,'omit');assert.equal(item.init.headers['If-None-Match'],undefined);}
+  same(Object.keys(found[0]).sort(),['authorPersonId','body','canEdit','createdAt','id','language','participants','photos','title']);  // no UID of the author
+  assert.equal(found.find(story=>story.title==='Wakacje z wnuczką').body.find(s=>s.type==='mention').text,'wnuczka Zosia');
+  for(const [status,type] of [[401,'auth'],[403,'forbidden'],[404,'notfound'],[429,'rate'],[503,'server']])await rejects(transportOf(()=>reply(status,{})).transport.stories('person_0003'),type);
+  await rejects(transportOf(()=>{throw new TypeError('Failed to fetch');}).transport.stories('person_0003'),'network');
+  const good=mine[0];
+  for(const bad of [{...good,schema:'familyTree/story@2'},{...good,id:'short'},{...good,title:''},{...good,authorPersonId:'u-member'},{...good,body:[]},
+    {...good,body:[{type:'html',text:'<b>x</b>'}]},{...good,body:[{type:'mention',personId:'person_0001',text:null}]},{...good,participants:[]},{...good,createdAt:'yesterday'},{...good,canEdit:'no'}])
+   await rejects(transportOf(()=>reply(200,{stories:[bad],nextCursor:null})).transport.stories('person_0003'),'corrupt');
+  await rejects(transportOf(()=>reply(200,{stories:{}})).transport.stories('person_0003'),'corrupt');
+  await rejects(transportOf(()=>reply(200,'not json')).transport.stories('person_0003'),'corrupt');
+  const none=transportOf(()=>{throw new Error('no request');});
+  for(const bad of ['../me','person_1',null])await rejects(none.transport.stories(bad),'notfound');
+  assert.equal(none.log.length,0);
+  // the adapter: no cache (every opening asks again), none for the guest, a late answer is stale
+  let asked=0;const family=new S.GenealogySource(transportOf(apiHandler({[first]:()=>{asked++;return reply(200,{stories:mine,nextCursor:null});}})).transport,{decode:async()=>{},createUrl:()=>'blob:x',revokeUrl(){}});
+  await family.stories('person_0003');await family.stories('person_0003');assert.equal(asked,2);
+  await rejects(new S.GenealogySource(new S.StaticSource({fetchImpl:async()=>{throw new Error('no request');}})).stories('person_0003'),'notfound');
+  let release;const held=new S.GenealogySource({stories:()=>new Promise(resolve=>{release=resolve;})});
+  const late=held.stories('person_0003');held.reset();release([]);const error=await rejects(late,'network');assert.equal(error.stale,true);
+ }
+ {  // the texts of web/family-stories.js: a mention shows its own text, else the name of the card now, else the saved name
+  const box={window:{}};vm.createContext(box);vm.runInContext(read('web/family-stories.js'),box);
+  const T=box.window.GenealogyStories,names={person_0001:'Zofia Testowa',person_0002:'ApiOjciec Testowy'},nameOf=id=>names[id]??null;
+  const story=JSON.parse(read('tests/fixtures/stories/e2e.json')).stories.find(item=>item.title==='Wakacje z wnuczką');
+  assert.equal(T.excerpt(story,nameOf),'Latem wnuczka Zosia pojechała z ApiOjciec Testowy i z Henryk Dawny nad jezioro.\nWieczorem stary Henryk opowiadał bajki.');
+  assert.equal(T.mentionLabel({personId:'person_0002',text:null,savedName:'Jan Testowy'},nameOf),'ApiOjciec Testowy');
+  assert.equal(T.mentionLabel({personId:'person_0099',text:null,savedName:'Henryk Dawny'},nameOf),'Henryk Dawny');
+  assert.equal(T.SHOWN,3);
+ }
  // the portraits: Firestore documents, Storage objects
  const hash=char=>char.repeat(64),obj=(char,file)=>`apps/familyTree/photos/${hash(char)}/${file}`;
  const doc=(id,char,thumbObject=obj(char,'thumb-fit360x480-q87.jpg'))=>({name:`projects/demo/databases/(default)/documents/apps/familyTree/photos/${id}`,
@@ -255,5 +295,5 @@ function sessionOf(fake,{flag=false,fetchStatus=200,body=config}={}){
   }
   await sessionOf(fakeSdk(),{body:{...config,api:{baseUrl:'https://api.example/'}}}).session.signIn();
  }
- console.log('Family mode: session (flag, SDK on demand, restore, sign-in errors, events), API source (Bearer, ETag/304, 401 refresh, typed errors, timeout), /me (STORY-030), /me/link (STORY-031), portraits (Firestore documents, Storage objects, release) verified.');
+ console.log('Family mode: session (flag, SDK on demand, restore, sign-in errors, events), API source (Bearer, ETag/304, 401 refresh, typed errors, timeout), /me (STORY-030), /me/link (STORY-031), stories (STORY-032), portraits (Firestore documents, Storage objects, release) verified.');
 })().catch(error=>{console.error(error);process.exit(1);});

@@ -312,6 +312,11 @@ body.mobile-view {
   border:0;
   background:transparent;
 }
+.mobile-view .person-heading .story-back {
+  font-size:15px;
+  padding:6px 10px 6px 4px;
+  max-width:100%;
+}
 .mobile-view .dialog-actions {
   gap:4px;
 }

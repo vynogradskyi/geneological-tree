@@ -5,7 +5,9 @@
 
    - The views: GET <api>/v1/family-tree/{tree, people?lang=, people/<id>/details?lang=} with `Authorization: Bearer`;
      GET <api>/v1/family-tree/me — who the account is in the tree (STORY-030), never kept beyond the session;
-     POST <api>/v1/family-tree/me/link {personId} — the self-link of an unlinked account (STORY-031), the same answer.
+     POST <api>/v1/family-tree/me/link {personId} — the self-link of an unlinked account (STORY-031), the same answer;
+     GET <api>/v1/family-tree/stories?people=<id>&limit=100[&cursor=] — the stories of a person, newest first, every
+     page (STORY-032; no ETag, never kept: the screen holds them while it shows them).
      The ETag of an answer is kept in the memory of the tab (never in a persistent store) and sent back as
      If-None-Match; a 304 returns the kept answer. fetch uses cache:'no-store': the browser's HTTP cache keeps nothing.
    - 401: one more try with a fresh token; then SourceError 'auth'. 403: 'forbidden' (no right to the family tree).
@@ -19,8 +21,10 @@
    portraits of the documents, asked only when a portrait is needed; there is no publication date in the family mode (Q8). */
 window.GenealogyFamilySource = (() => {
   const {SourceError, GenealogySource} = window.GenealogyDataSource;
-  const VIEW = 'familyTree/view@1', ME = 'familyTree/me@1', PREFIX = '/v1/family-tree', TIMEOUT = 20000;
-  const PERSON = /^person_[0-9]{4,}$/;
+  const VIEW = 'familyTree/view@1', ME = 'familyTree/me@1', STORY = 'familyTree/story@1', PREFIX = '/v1/family-tree', TIMEOUT = 20000;
+  const PERSON = /^person_[0-9]{4,}$/, STORY_ID = /^[A-Za-z0-9]{20}$/, LANGUAGES = ['pl', 'ru', 'en', 'uk'];
+  /* Pages of the story list (STORY-032): 100 stories each (LIST_MAX of platform-api), at most STORY_PAGES of them. */
+  const STORY_PAGE = 100, STORY_PAGES = 20;
   const UNKNOWN = Object.freeze({personId: null, linkSource: null, isAdmin: false, canEditTree: false, stories: false, known: false});
   const typeOf = status => status === 401 ? 'auth' : status === 403 ? 'forbidden' : status === 404 ? 'notfound' : status === 429 ? 'rate' : 'server';
 
@@ -30,6 +34,25 @@ window.GenealogyFamilySource = (() => {
     if ('integerValue' in value) return Number(value.integerValue);
     if ('mapValue' in value) return Object.fromEntries(Object.entries(value.mapValue.fields || {}).map(([key, item]) => [key, plain(item)]));
     return null;
+  }
+  /* One story of the API (familyTree/story@1, $defs/storyView), checked field by field; only what the screen reads is
+     kept. Anything else is 'corrupt': a page never draws a story it does not understand. */
+  const text = (value, max) => typeof value === 'string' && value.length > 0 && [...value].length <= max;
+  function story(value) {
+    const ok = value && typeof value === 'object' && value.schema === STORY && STORY_ID.test(value.id) && text(value.title, 200)
+      && LANGUAGES.includes(value.language) && typeof value.createdAt === 'string' && !Number.isNaN(Date.parse(value.createdAt))
+      && (value.authorPersonId === null || PERSON.test(value.authorPersonId)) && typeof value.canEdit === 'boolean'
+      && Array.isArray(value.photos) && Array.isArray(value.body) && value.body.length > 0 && value.body.every(segment => segment && (
+        segment.type === 'text' ? text(segment.text, 20000)
+          : segment.type === 'mention' && PERSON.test(segment.personId) && (segment.text === null || text(segment.text, 100)) && text(segment.savedName, 200)))
+      && Array.isArray(value.participants) && value.participants.length > 0
+      && value.participants.every(item => item && PERSON.test(item.personId) && (item.savedName === undefined || text(item.savedName, 200)) && Array.isArray(item.via));
+    if (!ok) throw new SourceError('corrupt', 'Not a story of the family tree');
+    return Object.freeze({id: value.id, title: value.title, language: value.language, createdAt: value.createdAt,
+      authorPersonId: value.authorPersonId, canEdit: value.canEdit, photos: value.photos.length,
+      body: value.body.map(segment => Object.freeze(segment.type === 'text' ? {type: 'text', text: segment.text}
+        : {type: 'mention', personId: segment.personId, text: segment.text, savedName: segment.savedName})),
+      participants: value.participants.map(item => Object.freeze({personId: item.personId, savedName: item.savedName ?? null, via: [...item.via]}))});
   }
   const objectPath = /^apps\/familyTree\/photos\/[0-9a-f]{64}\/(original\.[a-z0-9]+|thumb-[a-z0-9-]+\.jpg)$/;
 
@@ -120,6 +143,29 @@ window.GenealogyFamilySource = (() => {
       return account(text, '/me/link');
     }
 
+    /* GET /stories?people=<id> (STORY-032): every story of the person, newest first by the date of adding, page after
+       page (the cursor of the server). 404: the stories API is off (SourceError 'notfound'). Never cached. */
+    async function stories(personId) {
+      if (typeof personId !== 'string' || !PERSON.test(personId)) throw new SourceError('notfound', 'Not a person of the tree');
+      const found = [], seen = new Set();
+      let cursor = null;
+      for (let page = 0; page < STORY_PAGES; page++) {
+        const path = `/stories?people=${encodeURIComponent(personId)}&limit=${STORY_PAGE}${cursor ? '&cursor=' + encodeURIComponent(cursor) : ''}`;
+        stats.api++;
+        const body = await send(api + PREFIX + path, {Accept: 'application/json'}, 'api', {}, async response => {
+          if (!response.ok) throw new SourceError(typeOf(response.status), `HTTP ${response.status}: /stories`, {status: response.status});
+          try { return await response.text(); } catch (error) { throw cut('The answer', error); }
+        });
+        let value;
+        try { value = JSON.parse(body); } catch (error) { throw new SourceError('corrupt', 'Not JSON: /stories', {cause: error}); }
+        if (!value || !Array.isArray(value.stories) || !(value.nextCursor === null || typeof value.nextCursor === 'string')) throw new SourceError('corrupt', 'Not a story list');
+        for (const item of value.stories.map(story)) if (!seen.has(item.id)) { seen.add(item.id); found.push(item); }  // a faulty cursor repeats a page
+        cursor = value.nextCursor;
+        if (!cursor) break;
+      }
+      return found;
+    }
+
     async function photoLinks() {
       const portraits = {};
       let page = '';
@@ -164,6 +210,7 @@ window.GenealogyFamilySource = (() => {
       details: (id, lang) => view(`/people/${encodeURIComponent(id)}/details?lang=${encodeURIComponent(lang)}`, 'details'),
       me,
       linkSelf,
+      stories,
       thumbBlob: portrait => object(portrait.thumb, 'low'),
       originalBlob: portrait => object(portrait.original)
     };
@@ -174,5 +221,5 @@ window.GenealogyFamilySource = (() => {
     source.stats = source.transport.stats;
     return source;
   });
-  return {transport, plain, UNKNOWN};
+  return {transport, plain, story, UNKNOWN};
 })();

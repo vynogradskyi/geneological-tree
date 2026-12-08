@@ -1,0 +1,489 @@
+{
+  "schema": "familyTree/story-e2e@1",
+  "description": "Synthetic stories for the browser tests of STORY-032 (tests/family_mock.py, tests/test_e2e.py): invented texts only, people of tests/fixtures/e2e. Stored form ($defs/story) with authorUid of the mock accounts; u-gone is linked to the person_0099 that is not in the tree (an author without a card), person_0099 in a story is a removed person. person_0012 has one whose title and text equal interface texts (Rodzina, Historia i uwagi); person_0003 has 5 stories, person_0005 3, person_0007 1 (a story shared with person_0005), person_0011 none.",
+  "stories": [
+    {
+      "schema": "familyTree/story@1",
+      "id": "e2eStory000000000001",
+      "treeId": "main",
+      "title": "Anna: pierwsza historia",
+      "language": "pl",
+      "body": [
+        {
+          "type": "text",
+          "text": "Najstarsza historia Anny."
+        }
+      ],
+      "participants": [
+        {
+          "personId": "person_0003",
+          "via": [
+            "plus"
+          ],
+          "savedName": "Anna Testowa"
+        }
+      ],
+      "personIds": [
+        "person_0003"
+      ],
+      "photos": [],
+      "authorUid": "u-member",
+      "createdAt": "2026-11-01T10:00:00.000Z",
+      "updatedAt": "2026-11-01T10:00:00.000Z",
+      "updatedBy": "u-member",
+      "version": 1
+    },
+    {
+      "schema": "familyTree/story@1",
+      "id": "e2eStory000000000002",
+      "treeId": "main",
+      "title": "Anna: druga historia",
+      "language": "pl",
+      "body": [
+        {
+          "type": "text",
+          "text": "Druga historia Anny."
+        }
+      ],
+      "participants": [
+        {
+          "personId": "person_0003",
+          "via": [
+            "plus"
+          ],
+          "savedName": "Anna Testowa"
+        }
+      ],
+      "personIds": [
+        "person_0003"
+      ],
+      "photos": [],
+      "authorUid": "u-admin",
+      "createdAt": "2026-11-02T10:00:00.000Z",
+      "updatedAt": "2026-11-02T10:00:00.000Z",
+      "updatedBy": "u-admin",
+      "version": 1
+    },
+    {
+      "schema": "familyTree/story@1",
+      "id": "e2eStory000000000003",
+      "treeId": "main",
+      "title": "Anna: trzecia historia",
+      "language": "pl",
+      "body": [
+        {
+          "type": "text",
+          "text": "Trzecia historia Anny, dłuższa: zdanie za zdaniem, zdanie za zdaniem, zdanie za zdaniem, zdanie za zdaniem, zdanie za zdaniem, zdanie za zdaniem, zdanie za zdaniem, zdanie za zdaniem, zdanie za zdaniem, zdanie za zdaniem, zdanie za zdaniem, zdanie za zdaniem, zdanie za zdaniem, zdanie za zdaniem, zdanie za zdaniem, zdanie za zdaniem, zdanie za zdaniem, zdanie za zdaniem, zdanie za zdaniem, zdanie za zdaniem, zdanie za zdaniem, zdanie za zdaniem, zdanie za zdaniem, zdanie za zdaniem, zdanie za zdaniem, zdanie za zdaniem, zdanie za zdaniem, zdanie za zdaniem, zdanie za zdaniem, zdanie za zdaniem, koniec."
+        }
+      ],
+      "participants": [
+        {
+          "personId": "person_0003",
+          "via": [
+            "plus"
+          ],
+          "savedName": "Anna Testowa"
+        }
+      ],
+      "personIds": [
+        "person_0003"
+      ],
+      "photos": [],
+      "authorUid": "u-member2",
+      "createdAt": "2026-11-03T10:00:00.000Z",
+      "updatedAt": "2026-11-03T10:00:00.000Z",
+      "updatedBy": "u-member2",
+      "version": 1
+    },
+    {
+      "schema": "familyTree/story@1",
+      "id": "e2eStory000000000004",
+      "treeId": "main",
+      "title": "Anna: czwarta historia",
+      "language": "pl",
+      "body": [
+        {
+          "type": "text",
+          "text": "Czwarta historia, autor bez karty w drzewie."
+        }
+      ],
+      "participants": [
+        {
+          "personId": "person_0003",
+          "via": [
+            "plus"
+          ],
+          "savedName": "Anna Testowa"
+        }
+      ],
+      "personIds": [
+        "person_0003"
+      ],
+      "photos": [],
+      "authorUid": "u-gone",
+      "createdAt": "2026-11-04T10:00:00.000Z",
+      "updatedAt": "2026-11-04T10:00:00.000Z",
+      "updatedBy": "u-gone",
+      "version": 1
+    },
+    {
+      "schema": "familyTree/story@1",
+      "id": "e2eStory000000000005",
+      "treeId": "main",
+      "title": "Wakacje z wnuczką",
+      "language": "pl",
+      "body": [
+        {
+          "type": "text",
+          "text": "Latem "
+        },
+        {
+          "type": "mention",
+          "personId": "person_0001",
+          "text": "wnuczka Zosia",
+          "savedName": "Zofia Testowa"
+        },
+        {
+          "type": "text",
+          "text": " pojechała z "
+        },
+        {
+          "type": "mention",
+          "personId": "person_0002",
+          "text": null,
+          "savedName": "Jan Testowy"
+        },
+        {
+          "type": "text",
+          "text": " i z "
+        },
+        {
+          "type": "mention",
+          "personId": "person_0099",
+          "text": null,
+          "savedName": "Henryk Dawny"
+        },
+        {
+          "type": "text",
+          "text": " nad jezioro.\nWieczorem "
+        },
+        {
+          "type": "mention",
+          "personId": "person_0099",
+          "text": "stary Henryk",
+          "savedName": "Henryk Dawny"
+        },
+        {
+          "type": "text",
+          "text": " opowiadał bajki."
+        }
+      ],
+      "participants": [
+        {
+          "personId": "person_0001",
+          "via": [
+            "mention"
+          ],
+          "savedName": "Zofia Testowa"
+        },
+        {
+          "personId": "person_0002",
+          "via": [
+            "mention"
+          ],
+          "savedName": "Jan Testowy"
+        },
+        {
+          "personId": "person_0099",
+          "via": [
+            "mention"
+          ],
+          "savedName": "Henryk Dawny"
+        },
+        {
+          "personId": "person_0003",
+          "via": [
+            "plus"
+          ],
+          "savedName": "Anna Testowa"
+        },
+        {
+          "personId": "person_0004",
+          "via": [
+            "plus"
+          ],
+          "savedName": "Piotr Testowy"
+        }
+      ],
+      "personIds": [
+        "person_0001",
+        "person_0002",
+        "person_0099",
+        "person_0003",
+        "person_0004"
+      ],
+      "photos": [],
+      "authorUid": "u-member",
+      "createdAt": "2026-11-05T10:00:00.000Z",
+      "updatedAt": "2026-11-05T10:00:00.000Z",
+      "updatedBy": "u-member",
+      "version": 1
+    },
+    {
+      "schema": "familyTree/story@1",
+      "id": "e2eStory000000000006",
+      "treeId": "main",
+      "title": "Maria: ogród",
+      "language": "pl",
+      "body": [
+        {
+          "type": "text",
+          "text": "Maria sadziła róże."
+        }
+      ],
+      "participants": [
+        {
+          "personId": "person_0005",
+          "via": [
+            "plus"
+          ],
+          "savedName": "Maria Łódzka"
+        }
+      ],
+      "personIds": [
+        "person_0005"
+      ],
+      "photos": [],
+      "authorUid": "u-admin",
+      "createdAt": "2026-11-06T10:00:00.000Z",
+      "updatedAt": "2026-11-06T10:00:00.000Z",
+      "updatedBy": "u-admin",
+      "version": 1
+    },
+    {
+      "schema": "familyTree/story@1",
+      "id": "e2eStory000000000007",
+      "treeId": "main",
+      "title": "Wspólne święta",
+      "language": "pl",
+      "body": [
+        {
+          "type": "text",
+          "text": "Na święta spotkały się "
+        },
+        {
+          "type": "mention",
+          "personId": "person_0005",
+          "text": null,
+          "savedName": "Maria Łódzka"
+        },
+        {
+          "type": "text",
+          "text": " i "
+        },
+        {
+          "type": "mention",
+          "personId": "person_0007",
+          "text": null,
+          "savedName": "Ewa Testowa"
+        },
+        {
+          "type": "text",
+          "text": "."
+        }
+      ],
+      "participants": [
+        {
+          "personId": "person_0005",
+          "via": [
+            "mention"
+          ],
+          "savedName": "Maria Łódzka"
+        },
+        {
+          "personId": "person_0007",
+          "via": [
+            "mention"
+          ],
+          "savedName": "Ewa Testowa"
+        }
+      ],
+      "personIds": [
+        "person_0005",
+        "person_0007"
+      ],
+      "photos": [],
+      "authorUid": "u-member",
+      "createdAt": "2026-11-07T10:00:00.000Z",
+      "updatedAt": "2026-11-07T10:00:00.000Z",
+      "updatedBy": "u-member",
+      "version": 1
+    },
+    {
+      "schema": "familyTree/story@1",
+      "id": "e2eStory000000000008",
+      "treeId": "main",
+      "title": "Maria: przepis",
+      "language": "pl",
+      "body": [
+        {
+          "type": "text",
+          "text": "Przepis na pierogi."
+        }
+      ],
+      "participants": [
+        {
+          "personId": "person_0005",
+          "via": [
+            "plus"
+          ],
+          "savedName": "Maria Łódzka"
+        }
+      ],
+      "personIds": [
+        "person_0005"
+      ],
+      "photos": [],
+      "authorUid": "u-member",
+      "createdAt": "2026-11-08T10:00:00.000Z",
+      "updatedAt": "2026-11-08T10:00:00.000Z",
+      "updatedBy": "u-member",
+      "version": 1
+    },
+    {
+      "schema": "familyTree/story@1",
+      "id": "e2eStory000000000009",
+      "treeId": "main",
+      "title": "<script>window.__xss=1</script> Tytuł",
+      "language": "pl",
+      "body": [
+        {
+          "type": "text",
+          "text": "Tekst <img src=x onerror=\"window.__xss=2\"> i <b>pogrubienie</b> oraz javascript:window.__xss=3 "
+        },
+        {
+          "type": "mention",
+          "personId": "person_0009",
+          "text": "<img src=y onerror=\"window.__xss=4\">",
+          "savedName": "Krystyna Obca"
+        },
+        {
+          "type": "text",
+          "text": " koniec."
+        }
+      ],
+      "participants": [
+        {
+          "personId": "person_0009",
+          "via": [
+            "mention",
+            "plus"
+          ],
+          "savedName": "Krystyna Obca"
+        }
+      ],
+      "personIds": [
+        "person_0009"
+      ],
+      "photos": [],
+      "authorUid": "u-member",
+      "createdAt": "2026-11-09T10:00:00.000Z",
+      "updatedAt": "2026-11-09T10:00:00.000Z",
+      "updatedBy": "u-member",
+      "version": 1
+    },
+    {
+      "schema": "familyTree/story@1",
+      "id": "e2eStory000000000010",
+      "treeId": "main",
+      "title": "Długie słowo",
+      "language": "pl",
+      "body": [
+        {
+          "type": "text",
+          "text": "Początek\n\nBardzodługiesłowoBardzodługiesłowoBardzodługiesłowoBardzodługiesłowoAbcdefghijkl\nDruga linia\ntrzecia linia"
+        }
+      ],
+      "participants": [
+        {
+          "personId": "person_0010",
+          "via": [
+            "plus"
+          ],
+          "savedName": "Tomasz Obcy"
+        }
+      ],
+      "personIds": [
+        "person_0010"
+      ],
+      "photos": [],
+      "authorUid": "u-member",
+      "createdAt": "2026-11-10T10:00:00.000Z",
+      "updatedAt": "2026-11-10T10:00:00.000Z",
+      "updatedBy": "u-member",
+      "version": 1
+    },
+    {
+      "schema": "familyTree/story@1",
+      "id": "e2eStory000000000011",
+      "treeId": "main",
+      "title": "Rodzina",
+      "language": "pl",
+      "body": [
+        {
+          "type": "text",
+          "text": "Historia i uwagi"
+        }
+      ],
+      "participants": [
+        {
+          "personId": "person_0012",
+          "via": [
+            "plus"
+          ],
+          "savedName": "Dawny"
+        }
+      ],
+      "personIds": [
+        "person_0012"
+      ],
+      "photos": [],
+      "authorUid": "u-member",
+      "createdAt": "2026-11-12T10:00:00.000Z",
+      "updatedAt": "2026-11-12T10:00:00.000Z",
+      "updatedBy": "u-member",
+      "version": 1
+    },
+    {
+      "schema": "familyTree/story@1",
+      "id": "e2eStory000000000012",
+      "treeId": "main",
+      "title": "Рассказ деда",
+      "language": "ru",
+      "body": [
+        {
+          "type": "text",
+          "text": "Это история на русском языке. Её текст не переводится."
+        }
+      ],
+      "participants": [
+        {
+          "personId": "person_0008",
+          "via": [
+            "plus"
+          ],
+          "savedName": "Adam Testowy"
+        }
+      ],
+      "personIds": [
+        "person_0008"
+      ],
+      "photos": [],
+      "authorUid": "u-member",
+      "createdAt": "2026-11-11T10:00:00.000Z",
+      "updatedAt": "2026-11-11T10:00:00.000Z",
+      "updatedBy": "u-member",
+      "version": 1
+    }
+  ]
+}

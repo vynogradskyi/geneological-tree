@@ -13,6 +13,10 @@ Tokens are `token-<uid>` (`-fresh` after a forced refresh); access: uid -> 'view
 GET /me (STORY-030) answers familyTree/me@1 from LINKS (uid -> personId of the synthetic tree).
 POST /me/link (STORY-031) self-links the account of the token as platform-api does: only with stories_enabled (else
 404), body exactly {personId}, 404 person_not_found, 409 already_linked / card_taken, the same card again 200.
+GET /stories?people=&limit=&cursor= and GET /stories/{id} (STORY-032) read the stories of `stories` (stored form of
+tests/fixtures/stories/e2e.json) as platform-api does: only with stories_enabled (else 404), newest first by createdAt
+(then id), every listed person in personIds, limit 1..100 (default 50), the cursor of the last story of a page;
+authorPersonId from the current links (None when the author has no card in the tree), no authorUid/updatedBy.
 """
 import hashlib
 import json
@@ -41,7 +45,8 @@ ACCOUNTS = {
 }
 ACCESS = {'u-member': 'viewer', 'u-member2': 'viewer', 'u-none': None, 'u-disabled': None, 'u-other': None, 'u-admin': 'admin'}
 # Links of the accounts to cards (STORY-030, GET /me): member is the mother of the synthetic tree, member2 is not linked.
-LINKS = {'u-member': 'person_0003', 'u-admin': 'person_0001'}
+LINKS = {'u-member': 'person_0003', 'u-admin': 'person_0001', 'u-gone': 'person_0099'}  # u-gone: an author whose card left the tree
+STORIES = json.loads((Path(__file__).resolve().parent / 'fixtures/stories/e2e.json').read_text(encoding='utf-8'))['stories']
 
 SDK_STUB = """
 (function () {
@@ -111,6 +116,7 @@ class FamilyMock:
         self.links = dict(LINKS)
         self.link_sources = {}       # uid -> 'self' after a self-link (otherwise 'admin')
         self.stories_enabled = False
+        self.stories = {story['id']: json.loads(json.dumps(story)) for story in STORIES}  # STORY-032: id -> stored story
         self.me_missing = False     # an API without GET /me (an older platform-api): 404
         self.log = []
         self.api_fault = None        # callable(path) -> (status, body) or None
@@ -223,6 +229,8 @@ class FamilyMock:
             return self.reply(route, 200, self.me_view(uid), {'cache-control': 'no-store', 'vary': 'Authorization'})
         if relative == 'me/link':  # STORY-031
             return self.self_link(route, request, uid)
+        if relative == 'stories' or relative.startswith('stories/'):  # STORY-032
+            return self.answer_stories(route, request, uid, relative, query)
         if request.method != 'GET':
             return self.reply(route, 405, {'error': 'method_not_allowed'})
         if relative == 'tree':
@@ -274,6 +282,46 @@ class FamilyMock:
                 return self.reply(route, 409, {'error': 'card_taken'}, no_store)
             self.links[uid], self.link_sources[uid] = person, 'self'
         return self.reply(route, 200, self.me_view(uid), no_store)
+
+    # -- the stories (STORY-032) -------------------------------------------------------------------------------
+    def story_view(self, uid, story):
+        view = {key: value for key, value in story.items() if key not in ('authorUid', 'updatedBy')}
+        view['authorPersonId'] = self.linked(story['authorUid'])
+        view['canEdit'] = self.access.get(uid) == 'admin' or (self.linked(uid) is not None and story['authorUid'] == uid)
+        return view
+
+    def answer_stories(self, route, request, uid, relative, query):
+        no_store = {'cache-control': 'no-store'}
+        if not self.stories_enabled:
+            return self.reply(route, 404, {'error': 'not_found'}, no_store)
+        if request.method != 'GET':
+            return self.reply(route, 405, {'error': 'method_not_allowed'}, no_store)
+        if relative != 'stories':
+            story = self.stories.get(relative.split('/', 1)[1])
+            if story is None:
+                return self.reply(route, 404, {'error': 'story_not_found'}, no_store)
+            return self.reply(route, 200, {'story': self.story_view(uid, story)}, no_store)
+        people = [item for item in (query.get('people') or [''])[0].split(',') if item]
+        limit_text = (query.get('limit') or [None])[0]
+        limit = 50 if limit_text is None else int(limit_text) if re.fullmatch(r'[0-9]{1,3}', limit_text) else 0
+        if not 1 <= limit <= 100 or len(people) > 10 or any(not re.fullmatch(r'person_[0-9]{4,}', item) for item in people):
+            return self.reply(route, 400, {'error': 'validation', 'code': 'request_invalid'}, no_store)
+        found = sorted((story for story in self.stories.values() if all(item in story['personIds'] for item in people)),
+                       key=lambda story: (story['createdAt'], story['id']), reverse=True)
+        cursor = (query.get('cursor') or [None])[0]
+        start = next((index + 1 for index, story in enumerate(found) if story['id'] == cursor), 0) if cursor else 0
+        page = found[start:start + limit]
+        more = start + limit < len(found)
+        return self.reply(route, 200, {'stories': [self.story_view(uid, story) for story in page],
+                                       'nextCursor': page[-1]['id'] if more else None}, no_store)
+
+    def set_name(self, person, first, last):
+        """Gives `person` this first and last name in every language (a long name for the layout tests, STORY-032)."""
+        for lang in ('pl', 'ru', 'en', 'uk'):
+            name = f'people.{lang}.json'
+            view = json.loads(self.views[name])
+            view['people'][person].update({'firstName': first, 'lastName': last})
+            self.views[name] = json.dumps(view, ensure_ascii=False, separators=(',', ':')).encode()
 
     def same_name(self, source, target):
         """Gives `target` the first and last name of `source` in every language (people with one name, STORY-031)."""

@@ -272,5 +272,19 @@
   "Konto powiązane z kartą: {value}": "Account linked to the card: {value}",
   "Tej karty nie można teraz wybrać — mogła zostać usunięta z drzewa. Wybierz inną kartę albo odśwież stronę.": "This card cannot be chosen now — it may have been removed from the tree. Choose another card or reload the page.",
   "Zbyt wiele prób. Poczekaj chwilę i spróbuj ponownie.": "Too many attempts. Wait a moment and try again.",
-  "Pokazano pierwsze wyniki — doprecyzuj wyszukiwanie.": "Showing the first results — refine the search."
+  "Pokazano pierwsze wyniki — doprecyzuj wyszukiwanie.": "Showing the first results — refine the search.",
+  "Historie": "Stories",
+  "+ Dodaj historię": "+ Add a story",
+  "Wszystkie historie ({value}) →": "All stories ({value}) →",
+  "Wszystkie historie ({value})": "All stories ({value})",
+  "{value}: nie ma jeszcze historii. Opowiedz pierwszą — pojawi się u wszystkich jej uczestników.": "{value}: no stories yet. Tell the first one — it will appear for everyone who takes part in it.",
+  "Wczytuję historie…": "Loading stories…",
+  "Nie udało się wczytać historii. Spróbuj ponownie.": "Could not load the stories. Please try again.",
+  "Autor": "Author",
+  "dodano {value}": "added {value}",
+  "Uczestnicy ({value})": "People in the story ({value})",
+  "HISTORIA": "STORY",
+  "HISTORIE": "STORIES",
+  "Wróć do karty: {value}": "Back to the card: {value}",
+  "Wróć do listy historii: {value}": "Back to the list of stories: {value}"
 }

@@ -24,6 +24,7 @@ SCHEMA = json.loads((ROOT / 'Data/Information/family-tree-story.schema.json').re
 FIXTURES = ROOT / 'tests/fixtures/stories'
 EXAMPLES = json.loads((FIXTURES / 'examples.json').read_text(encoding='utf-8'))
 CASES = json.loads((FIXTURES / 'story-cases.json').read_text(encoding='utf-8'))
+E2E = json.loads((FIXTURES / 'e2e.json').read_text(encoding='utf-8'))  # the stories of the browser tests (STORY-032)
 BUNDLE = json.loads((ROOT / 'tests/fixtures/firestore/expected-bundle.json').read_text(encoding='utf-8'))
 SERVER_OWNED = {'authorUid', 'updatedBy', 'createdAt', 'updatedAt', 'version', 'personIds', 'schema', 'treeId', 'photos'}
 
@@ -93,6 +94,31 @@ class StorySchemaTest(unittest.TestCase):
                 self.assertIn(item['personId'], order)
                 card = cards[item['personId']]
                 self.assertEqual(item['savedName'], ' '.join(filter(None, [card.get('firstName'), card.get('lastName')])))
+
+    def test_browser_test_stories_follow_the_contract(self):
+        """tests/fixtures/stories/e2e.json (STORY-032): stored stories of the contract with the invariants of the server
+        (personIds = participants, every mention is a participant with via 'mention'); people of the synthetic tree,
+        except person_0099 — the removed person on purpose; saved names as on the cards."""
+        root = BUNDLE['root']
+        order = set(BUNDLE['documents'][root]['personOrder'])
+        cards = BUNDLE['documents'][root + '/cards/pl']['people']
+        ids = [story['id'] for story in E2E['stories']]
+        self.assertEqual(len(ids), len(set(ids)))
+        for story in E2E['stories']:
+            with self.subTest(story=story['id']):
+                check(story, 'story')
+                self.assertEqual(story['personIds'], [p['personId'] for p in story['participants']])
+                mentioned = {s['personId'] for s in story['body'] if s['type'] == 'mention'}
+                for participant in story['participants']:
+                    self.assertEqual('mention' in participant['via'], participant['personId'] in mentioned)
+                self.assertLessEqual(mentioned, set(story['personIds']))
+                for item in story['participants'] + [s for s in story['body'] if s['type'] == 'mention']:
+                    if item['personId'] == 'person_0099':
+                        self.assertNotIn('person_0099', order)
+                        continue
+                    self.assertIn(item['personId'], order)
+                    card = cards[item['personId']]
+                    self.assertEqual(item['savedName'], ' '.join(filter(None, [card.get('firstName'), card.get('lastName')])))
 
     def test_texts_are_stored_as_given(self):  # the contract has no sanitising pattern on texts
         story = json.loads(json.dumps(EXAMPLES['valid']['story'][0]))

@@ -272,5 +272,19 @@
   "Konto powiązane z kartą: {value}": "Konto powiązane z kartą: {value}",
   "Tej karty nie można teraz wybrać — mogła zostać usunięta z drzewa. Wybierz inną kartę albo odśwież stronę.": "Tej karty nie można teraz wybrać — mogła zostać usunięta z drzewa. Wybierz inną kartę albo odśwież stronę.",
   "Zbyt wiele prób. Poczekaj chwilę i spróbuj ponownie.": "Zbyt wiele prób. Poczekaj chwilę i spróbuj ponownie.",
-  "Pokazano pierwsze wyniki — doprecyzuj wyszukiwanie.": "Pokazano pierwsze wyniki — doprecyzuj wyszukiwanie."
+  "Pokazano pierwsze wyniki — doprecyzuj wyszukiwanie.": "Pokazano pierwsze wyniki — doprecyzuj wyszukiwanie.",
+  "Historie": "Historie",
+  "+ Dodaj historię": "+ Dodaj historię",
+  "Wszystkie historie ({value}) →": "Wszystkie historie ({value}) →",
+  "Wszystkie historie ({value})": "Wszystkie historie ({value})",
+  "{value}: nie ma jeszcze historii. Opowiedz pierwszą — pojawi się u wszystkich jej uczestników.": "{value}: nie ma jeszcze historii. Opowiedz pierwszą — pojawi się u wszystkich jej uczestników.",
+  "Wczytuję historie…": "Wczytuję historie…",
+  "Nie udało się wczytać historii. Spróbuj ponownie.": "Nie udało się wczytać historii. Spróbuj ponownie.",
+  "Autor": "Autor",
+  "dodano {value}": "dodano {value}",
+  "Uczestnicy ({value})": "Uczestnicy ({value})",
+  "HISTORIA": "HISTORIA",
+  "HISTORIE": "HISTORIE",
+  "Wróć do karty: {value}": "Wróć do karty: {value}",
+  "Wróć do listy historii: {value}": "Wróć do listy historii: {value}"
 }

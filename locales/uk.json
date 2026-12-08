@@ -272,5 +272,19 @@
   "Konto powiązane z kartą: {value}": "Акаунт пов’язано з карткою: {value}",
   "Tej karty nie można teraz wybrać — mogła zostać usunięta z drzewa. Wybierz inną kartę albo odśwież stronę.": "Цю картку зараз не можна вибрати — можливо, її видалили з дерева. Виберіть іншу картку або оновіть сторінку.",
   "Zbyt wiele prób. Poczekaj chwilę i spróbuj ponownie.": "Забагато спроб. Зачекайте трохи й спробуйте ще раз.",
-  "Pokazano pierwsze wyniki — doprecyzuj wyszukiwanie.": "Показано перші результати — уточніть пошук."
+  "Pokazano pierwsze wyniki — doprecyzuj wyszukiwanie.": "Показано перші результати — уточніть пошук.",
+  "Historie": "Історії",
+  "+ Dodaj historię": "+ Додати історію",
+  "Wszystkie historie ({value}) →": "Усі історії ({value}) →",
+  "Wszystkie historie ({value})": "Усі історії ({value})",
+  "{value}: nie ma jeszcze historii. Opowiedz pierwszą — pojawi się u wszystkich jej uczestników.": "{value}: історій поки немає. Розкажіть першу — вона з’явиться в усіх її учасників.",
+  "Wczytuję historie…": "Завантажую історії…",
+  "Nie udało się wczytać historii. Spróbuj ponownie.": "Не вдалося завантажити історії. Спробуйте ще раз.",
+  "Autor": "Автор",
+  "dodano {value}": "додано {value}",
+  "Uczestnicy ({value})": "Учасники ({value})",
+  "HISTORIA": "ІСТОРІЯ",
+  "HISTORIE": "ІСТОРІЇ",
+  "Wróć do karty: {value}": "Назад до картки: {value}",
+  "Wróć do listy historii: {value}": "Назад до списку історій: {value}"
 }

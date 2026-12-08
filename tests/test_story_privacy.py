@@ -26,6 +26,9 @@ MARKERS = ['apps/familyTree/stories', 'storyAudit', 'familyTree/story@1', 'famil
            'family-tree-story', STORY['id'], STORY['title'], 'wujkiem Jasiem', 'savedName', 'authorUid']
 # Account links (STORY-030, TC-STORY-030-08 step 2): the link, its audit and the answer of /me never reach the snapshot.
 MARKERS += ['apps/familyTree/members', 'memberAudit', 'familyTree/me@1', 'familyTree/member-audit@1', 'linkedBy', 'linkSource', 'authorPersonId']
+# Code of the site that reads the stories through the API in the family mode (STORY-032): it ships with the site and the
+# file:// package like the rest of web/, holds no story, and is checked to be exactly the file of the repository.
+CODE = {'web/family-stories.js'}
 
 
 class StoryPrivacyTest(unittest.TestCase):
@@ -81,6 +84,9 @@ class StoryPrivacyTest(unittest.TestCase):
         self.assertFalse([name for name in manifest['files'] if STORY_NAME.search(name)])
         with zipfile.ZipFile(archive) as package:  # the file:// package
             for name in package.namelist():
+                if name in CODE:
+                    self.assertEqual(package.read(name), (ROOT / name).read_bytes(), name)
+                    continue
                 self.assertIsNone(STORY_NAME.search(name), name)
                 if name.startswith('data/') or name in (DATA_FILE, MANIFEST):
                     self.assert_clean('zip:' + name, package.read(name).decode('utf-8'))
@@ -101,7 +107,8 @@ class StoryPrivacyTest(unittest.TestCase):
         tracked = subprocess.run(['git', 'ls-files', '--cached', '--others', '--exclude-standard'], cwd=ROOT, capture_output=True, text=True, check=True).stdout.splitlines()
         story_files = {name for name in tracked if STORY_NAME.search(name) and not name.startswith('sdlc/')}
         allowed = {'Data/Information/family-tree-story.schema.json', 'tests/fixtures/stories/examples.json',
-                   'tests/fixtures/stories/story-cases.json', 'tests/test_story_model.py', 'tests/test_story_privacy.py'}
+                   'tests/fixtures/stories/story-cases.json', 'tests/test_story_model.py', 'tests/test_story_privacy.py',
+                   'tests/fixtures/stories/e2e.json', *CODE}  # synthetic stories of the browser tests (STORY-032) and the code
         self.assertLessEqual(story_files, allowed)  # tracked or committable story files: only these
         self.assertFalse([name for name in tracked if name.startswith('Data/') and not name.endswith('.schema.json')])
         for path in ('Data/Backups/stories/stories-20261207.json', 'Data/Project/stories-export.json', 'Data/stories/x.md'):

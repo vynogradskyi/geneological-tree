@@ -9,6 +9,7 @@
      details(id, lang)         view `details`: Details of one person
      me()                      (family mode only) the account in the tree: familyTree/me@1, STORY-030
      linkSelf(personId)        (family mode only) the self-link of an unlinked account: familyTree/me@1, STORY-031
+     stories(personId)         (family mode only) every story of a person, newest first: familyTree/story@1, STORY-032
      thumbBlob(portrait)       the thumbnail of a portrait, as a Blob
      originalUrl(portrait)     the address of the full-size portrait (or originalBlob(portrait): the portrait as a Blob)
    and throws SourceError (type: network | server | rate | auth | forbidden | notfound | corrupt | conflict) on failure;
@@ -120,6 +121,18 @@ window.GenealogyDataSource = (() => {
       if (session.closed) throw stale();
       session.values.set('me', value);
       session.promises.set('me', Promise.resolve(value));
+      return value;
+    }
+    /* The stories of a person (STORY-032): never cached, every opening of Details asks the server again (a story
+       changed or deleted meanwhile is seen at once); held only by the screen that shows them. The guest snapshot has
+       none (no request). An answer after the session was closed is stale. */
+    async stories(personId) {
+      if (!this.transport.stories) throw new SourceError('notfound', 'No stories in this mode');
+      const session = this.session;
+      let value;
+      try { value = await this.transport.stories(personId); }
+      catch (error) { throw session.closed ? stale() : error; }
+      if (session.closed) throw stale();
       return value;
     }
     /* The portraits {id: {thumb, original, width, height}}: part of the meta file of the guest snapshot; the family
