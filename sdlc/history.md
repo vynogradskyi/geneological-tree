@@ -6,6 +6,7 @@ Source materials for data tasks are kept locally in `Data/Sources/<date>_<ID or 
 
 | Date | Task | What was done |
 |---|---|---|
+| 2026-12-08 | STORY-035 | "@" mentions in story text: suggestions, own mark text, @N participants, Restore; site d3f55b7; flag off |
 | 2026-12-08 | STORY-034 | Family story photos: upload, gallery, thumbnails; site c8e157e; platform-api-00010-bfm; flag off |
 | 2026-12-08 | STORY-033 | Create, edit, delete a family story in Details editor with device draft; site 98d9156; flag off |
 | 2026-12-08 | STORY-032 | Reading stories in Details and full story in "family" mode; site 6583f92; flag off |
