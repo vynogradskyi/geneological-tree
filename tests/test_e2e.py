@@ -3300,8 +3300,8 @@ class FamilyStories(FamilyCase):
         self.assertEqual(ui.page.evaluate('document.querySelectorAll("dialog[open]").length'), 1)
         self.assertEqual(ui.transform(), view)
         self.assertEqual(story.evaluate('e => [...e.children].filter(c => !c.hidden).map(c => c.className)'),
-                         ['story-title', 'story-byline', 'story-people', 'story-text', 'story-reactions'])
-        self.assertEqual(story.evaluate('e => [...e.children].map(c => c.className)')[4], 'story-gallery')  # the place of the photos, before the likes
+                         ['story-title', 'story-write-slot story-manage-slot', 'story-byline', 'story-people', 'story-text', 'story-reactions'])  # the author of the story: «Edytuj»/«Usuń» under the title (STORY-033)
+        self.assertEqual(story.evaluate('e => [...e.children].map(c => c.className)')[5], 'story-gallery')  # the place of the photos, before the likes
         self.assertEqual(ui.page.get_attribute('#person-dialog', 'aria-labelledby'), 'story-title')
         expect(ui.page.locator('.person-heading > span')).to_have_text('HISTORIA')
         expect(story.locator('.story-byline .mini-card')).to_have_attribute('data-person-id', P5)  # the author as a person of the tree

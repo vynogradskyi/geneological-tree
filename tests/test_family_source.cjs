@@ -198,13 +198,13 @@ function sessionOf(fake,{flag=false,fetchStatus=200,body=config}={}){
   same(found.map(story=>story.id),mine.map(story=>story.id));
   same(log.map(item=>item.url),[first,first+'&cursor=c2']);
   for(const item of log){assert.equal(item.init.headers.Authorization,'Bearer tok');assert.equal(item.init.cache,'no-store');assert.equal(item.init.credentials,'omit');assert.equal(item.init.headers['If-None-Match'],undefined);}
-  same(Object.keys(found[0]).sort(),['authorPersonId','body','canEdit','createdAt','id','language','participants','photos','title']);  // no UID of the author
+  same(Object.keys(found[0]).sort(),['authorPersonId','body','canEdit','createdAt','id','language','participants','photos','title','version']);  // no UID of the author; the version is what a change is based on (STORY-033)
   assert.equal(found.find(story=>story.title==='Wakacje z wnuczką').body.find(s=>s.type==='mention').text,'wnuczka Zosia');
   for(const [status,type] of [[401,'auth'],[403,'forbidden'],[404,'notfound'],[429,'rate'],[503,'server']])await rejects(transportOf(()=>reply(status,{})).transport.stories('person_0003'),type);
   await rejects(transportOf(()=>{throw new TypeError('Failed to fetch');}).transport.stories('person_0003'),'network');
   const good=mine[0];
   for(const bad of [{...good,schema:'familyTree/story@2'},{...good,id:'short'},{...good,title:''},{...good,authorPersonId:'u-member'},{...good,body:[]},
-    {...good,body:[{type:'html',text:'<b>x</b>'}]},{...good,body:[{type:'mention',personId:'person_0001',text:null}]},{...good,participants:[]},{...good,createdAt:'yesterday'},{...good,canEdit:'no'}])
+    {...good,body:[{type:'html',text:'<b>x</b>'}]},{...good,body:[{type:'mention',personId:'person_0001',text:null}]},{...good,participants:[]},{...good,createdAt:'yesterday'},{...good,canEdit:'no'},{...good,version:0},{...good,version:'1'}])
    await rejects(transportOf(()=>reply(200,{stories:[bad],nextCursor:null})).transport.stories('person_0003'),'corrupt');
   await rejects(transportOf(()=>reply(200,{stories:{}})).transport.stories('person_0003'),'corrupt');
   await rejects(transportOf(()=>reply(200,'not json')).transport.stories('person_0003'),'corrupt');
@@ -217,6 +217,63 @@ function sessionOf(fake,{flag=false,fetchStatus=200,body=config}={}){
   await rejects(new S.GenealogySource(new S.StaticSource({fetchImpl:async()=>{throw new Error('no request');}})).stories('person_0003'),'notfound');
   let release;const held=new S.GenealogySource({stories:()=>new Promise(resolve=>{release=resolve;})});
   const late=held.stories('person_0003');held.reset();release([]);const error=await rejects(late,'network');assert.equal(error.stale,true);
+ }
+ {  // writing a story (STORY-033): POST / PUT / DELETE / GET one — the request, the answer and every kind of failure
+  const stored=JSON.parse(read('tests/fixtures/stories/e2e.json')).stories[0],{authorUid,updatedBy,...rest}=stored;
+  const view={...rest,authorPersonId:'person_0003',canEdit:true},base=`https://api.example${P}/stories`;
+  const body={id:stored.id,title:stored.title,language:'pl',body:[{type:'text',text:'x'}],participants:[{personId:'person_0003',via:['plus']}]};
+  {  // POST: JSON body and Content-Type, the token, no cache, no credentials; the answer is the story with its version
+   const {transport,log}=transportOf((url,init)=>reply(201,{story:view}));
+   const saved=await transport.createStory(body);
+   assert.equal(saved.id,stored.id);assert.equal(saved.version,1);assert.equal(saved.canEdit,true);
+   const call=log[0];assert.equal(call.url,base);assert.equal(call.init.method,'POST');assert.equal(call.init.headers.Authorization,'Bearer tok');
+   assert.equal(call.init.headers['Content-Type'],'application/json');assert.equal(call.init.cache,'no-store');assert.equal(call.init.credentials,'omit');
+   same(JSON.parse(call.init.body),body);
+  }
+  {  // PUT with baseVersion at the address of the story; DELETE with ?baseVersion=; GET one
+   const {transport,log}=transportOf((url,init)=>init.method==='DELETE'?reply(204,''):reply(200,{story:{...view,version:2}}));
+   assert.equal((await transport.updateStory(stored.id,{...body,id:undefined,baseVersion:1})).version,2);
+   assert.equal(log[0].url,`${base}/${stored.id}`);assert.equal(log[0].init.method,'PUT');
+   assert.equal(await transport.deleteStory(stored.id,2),null);assert.equal(log[1].url,`${base}/${stored.id}?baseVersion=2`);assert.equal(log[1].init.method,'DELETE');assert.equal(log[1].init.body,undefined);
+   assert.equal((await transport.story(stored.id)).id,stored.id);assert.equal(log[2].url,`${base}/${stored.id}`);assert.equal(log[2].init.method,undefined);
+  }
+  {  // every failure is a typed SourceError with the code of the server
+   const failing=(status,answer)=>transportOf(()=>reply(status,answer)).transport.createStory(body);
+   let error=await rejects(failing(400,{error:'validation',code:'title_invalid'}),'validation');assert.equal(error.code,'title_invalid');
+   error=await rejects(failing(403,{error:'not_linked'}),'forbidden');assert.equal(error.code,'not_linked');
+   error=await rejects(failing(403,{error:'forbidden'}),'forbidden');assert.equal(error.code,'forbidden');
+   error=await rejects(failing(409,{error:'story_exists'}),'conflict');assert.equal(error.code,'story_exists');
+   error=await rejects(transportOf(()=>reply(409,{error:'version_conflict'})).transport.updateStory(stored.id,{baseVersion:1}),'conflict');assert.equal(error.code,'version_conflict');
+   error=await rejects(transportOf(()=>reply(404,{error:'story_not_found'})).transport.deleteStory(stored.id,1),'notfound');assert.equal(error.code,'story_not_found');
+   await rejects(failing(413,{error:'request_too_large'}),'toolarge');
+   await rejects(failing(429,{error:'rate_limited'}),'rate');
+   for(const status of [500,503])await rejects(failing(status,{error:'unavailable'}),'server');
+   await rejects(failing(403,'not json'),'forbidden');  // an answer without a code is still a refusal
+   await rejects(transportOf(()=>{throw new TypeError('Failed to fetch');}).transport.createStory(body),'network');
+   await rejects(failing(401,{}),'auth');
+   await rejects(transportOf(()=>reply(201,{story:{...view,version:0}})).transport.createStory(body),'corrupt');  // a write answered with something else than a story
+   await rejects(transportOf(()=>reply(201,'not json')).transport.createStory(body),'corrupt');
+   const none=transportOf(()=>{throw new Error('no request');});
+   await rejects(none.transport.updateStory('../me',{}),'notfound');await rejects(none.transport.deleteStory(stored.id,0),'validation');await rejects(none.transport.story('short'),'notfound');
+   assert.equal(none.log.length,0);
+  }
+  {  // a request that does not answer in time is a failure of the network; limitTo shortens the limit
+   const slow=transportOf(()=>new Promise(()=>{}),{timeout:20});
+   await rejects(slow.transport.createStory(body),'network');
+   const quick=transportOf(()=>new Promise(()=>{}),{timeout:60000});quick.transport.limitTo(20);await rejects(quick.transport.createStory(body),'network');
+  }
+  {  // the adapter: writes are never cached or shared, a guest has none, an answer after the session was closed is stale
+   let asked=0;const family=new S.GenealogySource(transportOf(()=>{asked++;return reply(201,{story:view});}).transport,{decode:async()=>{},createUrl:()=>'blob:x',revokeUrl(){}});
+   await family.createStory(body);await family.createStory(body);assert.equal(asked,2);
+   const guest=new S.GenealogySource(new S.StaticSource({fetchImpl:async()=>{throw new Error('no request');}}));
+   for(const call of [()=>guest.createStory(body),()=>guest.updateStory(stored.id,{}),()=>guest.deleteStory(stored.id,1),()=>guest.story(stored.id),()=>guest.recheckAccount()])await rejects(call(),'notfound');
+   let release;const held=new S.GenealogySource({createStory:()=>new Promise(resolve=>{release=resolve;})});
+   const late=held.createStory(body);held.reset();release(view);const stale=await rejects(late,'network');assert.equal(stale.stale,true);
+   // recheckAccount asks /me again at every call and keeps the answer for me()
+   let meAsked=0;const me={schema:'familyTree/me@1',personId:'person_0003',linkSource:'admin',isAdmin:false,canEditTree:false,stories:true};
+   const checked=new S.GenealogySource(transportOf(apiHandler({[`https://api.example${P}/me`]:()=>{meAsked++;return reply(200,me);}})).transport,{decode:async()=>{},createUrl:()=>'blob:x',revokeUrl(){}});
+   await checked.me();await checked.recheckAccount();await checked.recheckAccount();assert.equal(meAsked,3);await checked.me();assert.equal(meAsked,3);
+  }
  }
  {  // the texts of web/family-stories.js: a mention shows its own text, else the name of the card now, else the saved name
   const box={window:{}};vm.createContext(box);vm.runInContext(read('web/family-stories.js'),box);

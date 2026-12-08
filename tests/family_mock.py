@@ -17,7 +17,16 @@ GET /stories?people=&limit=&cursor= and GET /stories/{id} (STORY-032) read the s
 tests/fixtures/stories/e2e.json) as platform-api does: only with stories_enabled (else 404), newest first by createdAt
 (then id), every listed person in personIds, limit 1..100 (default 50), the cursor of the last story of a page;
 authorPersonId from the current links (None when the author has no card in the tree), no authorUid/updatedBy.
+POST /stories, PUT /stories/{id} (baseVersion), DELETE /stories/{id}?baseVersion= (STORY-033) write them in memory with the
+rules and the answers of platform-api (api/src/familyTree/stories/{model,store,routes}.ts): the write needs the account
+linked to a card (creating: everybody, admin too; changing and deleting: the author, an admin any story without a link),
+a client-made id (a repeat of the same story is 200, another content 409 story_exists), versions (409 version_conflict),
+limits (title 200, text 20 000, participants 50), a person in the tree (400 unknown_person), deleting leaves a tombstone.
+`write_faults` (a FIFO list) makes the next writes fail: 'abort' (no network) or (status, body); `hold('api', '/stories',
+method='POST')` keeps a write until release(). Another FamilyMock can share the server state (share_state), so two
+contexts are two devices of one family.
 """
+import datetime
 import hashlib
 import json
 from pathlib import Path
@@ -47,6 +56,10 @@ ACCESS = {'u-member': 'viewer', 'u-member2': 'viewer', 'u-none': None, 'u-disabl
 # Links of the accounts to cards (STORY-030, GET /me): member is the mother of the synthetic tree, member2 is not linked.
 LINKS = {'u-member': 'person_0003', 'u-admin': 'person_0001', 'u-gone': 'person_0099'}  # u-gone: an author whose card left the tree
 STORIES = json.loads((Path(__file__).resolve().parent / 'fixtures/stories/e2e.json').read_text(encoding='utf-8'))['stories']
+STORY_ID = re.compile(r'[A-Za-z0-9]{20}')
+PERSON_ID = re.compile(r'person_[0-9]{4,}')
+LIMITS = {'title': 200, 'text': 20000, 'mention': 100, 'segments': 2000, 'mentions': 200, 'participants': 50}
+STORY_LANGUAGES = ('pl', 'ru', 'en', 'uk')
 
 SDK_STUB = """
 (function () {
@@ -117,6 +130,9 @@ class FamilyMock:
         self.link_sources = {}       # uid -> 'self' after a self-link (otherwise 'admin')
         self.stories_enabled = False
         self.stories = {story['id']: json.loads(json.dumps(story)) for story in STORIES}  # STORY-032: id -> stored story
+        self.tombstones = {}         # STORY-033: id -> uid of the author of a deleted story
+        self.clock = {'last': ''}    # createdAt never goes back, however many contexts write
+        self.write_faults = []       # the next writes that fail: 'abort' | (status, body)
         self.me_missing = False     # an API without GET /me (an older platform-api): 404
         self.log = []
         self.api_fault = None        # callable(path) -> (status, body) or None
@@ -131,12 +147,23 @@ class FamilyMock:
     def requests(self, kind=None, contains=''):
         return [item for item in self.log if (kind is None or item['kind'] == kind) and contains in item['url']]
 
+    def writes(self):
+        """The writes of stories that reached the API: POST, PUT, DELETE of /stories."""
+        return [item for item in self.log if item['kind'] == 'api' and item['method'] in ('POST', 'PUT', 'DELETE') and PREFIX + '/stories' in item['url']]
+
+    def share_state(self, other):
+        """This mock is another device of the same server: the accounts, the links and the stories are the same."""
+        for name in ('access', 'links', 'link_sources', 'stories', 'tombstones', 'clock', 'views'):
+            setattr(self, name, getattr(other, name))
+        self.stories_enabled = other.stories_enabled
+        return self
+
     def api_paths(self):
         return [item['url'][len(API):] for item in self.log if item['kind'] == 'api' and item['method'] == 'GET']
 
-    def hold(self, kind, contains='', token=None):
-        """Requests of this kind (and url part, and with the token of this uid) wait until release(); returns the hold."""
-        hold = {'kind': kind, 'contains': contains, 'token': token, 'routes': []}
+    def hold(self, kind, contains='', token=None, method=None):
+        """Requests of this kind (and url part, method, and with the token of this uid) wait until release(); returns the hold."""
+        hold = {'kind': kind, 'contains': contains, 'token': token, 'method': method, 'routes': []}
         self.holds.append(hold)
         return hold
 
@@ -178,13 +205,18 @@ class FamilyMock:
         if self.offline:
             return route.abort('internetdisconnected')
         if route.request.method == 'OPTIONS':
-            if urlsplit(url).path == PREFIX + '/me/link':  # STORY-031: the only write of the page, as app.ts of platform-api
+            path = urlsplit(url).path
+            if path == PREFIX + '/me/link':  # STORY-031: a write of the page, as app.ts of platform-api
                 return route.fulfill(status=204, headers={**self.cors(), 'access-control-allow-methods': 'POST, OPTIONS',
                                                           'access-control-allow-headers': 'Authorization, Content-Type'})
+            if path == PREFIX + '/stories' or path.startswith(PREFIX + '/stories/'):  # STORY-033: the writes of the stories
+                return route.fulfill(status=204, headers={**self.cors(), 'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS',
+                                                          'access-control-allow-headers': 'Authorization, If-None-Match, Content-Type'})
             return route.fulfill(status=204, headers={**self.cors(), 'access-control-allow-methods': 'GET, OPTIONS'})
-        self.log.append({'kind': kind, 'method': route.request.method, 'url': url, 'headers': dict(route.request.headers)})
+        self.log.append({'kind': kind, 'method': route.request.method, 'url': url, 'headers': dict(route.request.headers),
+                         'body': route.request.post_data if route.request.method in ('POST', 'PUT', 'DELETE') else None})
         for hold in self.holds:
-            if hold['kind'] == kind and hold['contains'] in url and (
+            if hold['kind'] == kind and hold['contains'] in url and hold.get('method') in (None, route.request.method) and (
                     not hold['token'] or route.request.headers.get('authorization', '').startswith(f"Bearer token-{hold['token']}")):
                 hold['routes'].append(route)
                 return
@@ -284,6 +316,20 @@ class FamilyMock:
         return self.reply(route, 200, self.me_view(uid), no_store)
 
     # -- the stories (STORY-032) -------------------------------------------------------------------------------
+    def now_iso(self):
+        """A moment after every story there is (the clock of the machine, but never before a story that exists)."""
+        newest = max([self.clock['last'], *(story['createdAt'] for story in self.stories.values())])
+        value = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
+        if value <= newest:
+            moment = datetime.datetime.fromisoformat(newest.replace('Z', '+00:00')) + datetime.timedelta(seconds=1)
+            value = moment.strftime('%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
+        self.clock['last'] = value
+        return value
+
+    def card_name(self, person, lang):
+        card = json.loads(self.views[f'people.{lang}.json'])['people'][person]
+        return ' '.join(part for part in (card.get('firstName'), card.get('lastName')) if part and part.strip())[:200] or person
+
     def story_view(self, uid, story):
         view = {key: value for key, value in story.items() if key not in ('authorUid', 'updatedBy')}
         view['authorPersonId'] = self.linked(story['authorUid'])
@@ -294,6 +340,8 @@ class FamilyMock:
         no_store = {'cache-control': 'no-store'}
         if not self.stories_enabled:
             return self.reply(route, 404, {'error': 'not_found'}, no_store)
+        if request.method in ('POST', 'PUT', 'DELETE'):
+            return self.write_story(route, request, uid, relative, query)
         if request.method != 'GET':
             return self.reply(route, 405, {'error': 'method_not_allowed'}, no_store)
         if relative != 'stories':
@@ -314,6 +362,180 @@ class FamilyMock:
         more = start + limit < len(found)
         return self.reply(route, 200, {'stories': [self.story_view(uid, story) for story in page],
                                        'nextCursor': page[-1]['id'] if more else None}, no_store)
+
+    # -- writing the stories (STORY-033) ---------------------------------------------------------------------------
+    def parse_write(self, raw, mode):
+        """platform-api parseStoryWrite: (input, None) or (None, code of a 400)."""
+        if not isinstance(raw, dict):
+            return None, 'request_invalid'
+        raw = {key: value for key, value in raw.items() if key not in ('authorUid', 'updatedBy', 'createdAt', 'updatedAt', 'version', 'personIds', 'schema', 'treeId', 'photos')}
+        if set(raw) - {'title', 'language', 'body', 'participants', 'id' if mode == 'create' else 'baseVersion'}:
+            return None, 'request_invalid'
+        if mode == 'create' and not (isinstance(raw.get('id'), str) and STORY_ID.fullmatch(raw['id'])):
+            return None, 'request_invalid'
+        if mode == 'update' and not (type(raw.get('baseVersion')) is int and raw['baseVersion'] >= 1):
+            return None, 'request_invalid'
+        if raw.get('language') not in STORY_LANGUAGES:
+            return None, 'request_invalid'
+        title, body, participants = raw.get('title'), raw.get('body'), raw.get('participants')
+        if not isinstance(title, str) or len(title) < 1:
+            return None, 'request_invalid'
+        if len(title) > LIMITS['title'] or not title.strip() or '\u0000' in title:
+            return None, 'title_invalid'
+        if not isinstance(body, list) or not 1 <= len(body) <= LIMITS['segments']:
+            return None, 'request_invalid'
+        segments = []
+        for segment in body:
+            if not isinstance(segment, dict):
+                return None, 'request_invalid'
+            if segment.get('type') == 'text':
+                if set(segment) != {'type', 'text'} or not isinstance(segment['text'], str) or segment['text'] == '':
+                    return None, 'request_invalid'
+                if len(segment['text']) > LIMITS['text'] or '\u0000' in segment['text']:
+                    return None, 'text_invalid'
+                segments.append({'type': 'text', 'text': segment['text']})
+            elif segment.get('type') == 'mention':
+                if set(segment) != {'type', 'personId', 'text'} or not (isinstance(segment['personId'], str) and PERSON_ID.fullmatch(segment['personId'])):
+                    return None, 'request_invalid'
+                text = segment['text']
+                if text is not None and (not isinstance(text, str) or not 1 <= len(text) <= LIMITS['mention'] or not text.strip()):
+                    return None, 'request_invalid'
+                segments.append({'type': 'mention', 'personId': segment['personId'], 'text': text})
+            else:
+                return None, 'request_invalid'
+        total = sum(len(segment['text']) for segment in segments if segment['type'] == 'text')
+        mentions = [segment for segment in segments if segment['type'] == 'mention']
+        if total > LIMITS['text'] or len(mentions) > LIMITS['mentions']:
+            return None, 'text_invalid'
+        if not mentions and all(not segment['text'].strip() for segment in segments):
+            return None, 'text_invalid'
+        if not isinstance(participants, list):
+            return None, 'request_invalid'
+        people = []
+        for item in participants:
+            if not isinstance(item, dict) or set(item) != {'personId', 'via'} or not (isinstance(item['personId'], str) and PERSON_ID.fullmatch(item['personId'])):
+                return None, 'request_invalid'
+            via = item['via']
+            if not isinstance(via, list) or not 1 <= len(via) <= 2 or len(set(via)) != len(via) or any(value not in ('mention', 'plus') for value in via):
+                return None, 'request_invalid'
+            people.append({'personId': item['personId'], 'via': sorted(via)})
+        if not 1 <= len(people) <= LIMITS['participants'] or len({item['personId'] for item in people}) != len(people):
+            return None, 'participants_invalid'
+        return {'id': raw.get('id'), 'baseVersion': raw.get('baseVersion'), 'title': title, 'language': raw['language'], 'body': segments, 'participants': people}, None
+
+    def build_story(self, parsed, uid, story_id, previous=None):
+        """platform-api buildStory: the people must be in the tree (or already in the story), the marks must agree with the people."""
+        order = set(json.loads(self.views['tree.json'])['personOrder'])
+        kept = {}
+        for item in (previous or {}).get('participants', []):
+            if item.get('savedName'):
+                kept[item['personId']] = item['savedName']
+        for segment in (previous or {}).get('body', []):
+            if segment['type'] == 'mention' and segment.get('savedName'):
+                kept[segment['personId']] = segment['savedName']
+
+        def name(person):
+            if person in order:
+                return self.card_name(person, parsed['language'])
+            if person in kept:
+                return kept[person]
+            raise ValueError('unknown_person')
+        mentioned = {segment['personId'] for segment in parsed['body'] if segment['type'] == 'mention'}
+        try:
+            for item in parsed['participants']:
+                name(item['personId'])
+            for person in mentioned:
+                name(person)
+        except ValueError:
+            return None, 'unknown_person'
+        ids = {item['personId'] for item in parsed['participants']}
+        if mentioned - ids:
+            return None, 'mention_not_participant'
+        if any(('mention' in item['via']) != (item['personId'] in mentioned) for item in parsed['participants']):
+            return None, 'participant_via_mismatch'
+        now = self.now_iso()
+        return {'schema': 'familyTree/story@1', 'id': story_id, 'treeId': 'main', 'title': parsed['title'], 'language': parsed['language'],
+                'body': [segment if segment['type'] == 'text' else {**segment, 'savedName': name(segment['personId'])} for segment in parsed['body']],
+                'participants': [{'personId': item['personId'], 'via': item['via'], 'savedName': name(item['personId'])} for item in parsed['participants']],
+                'personIds': [item['personId'] for item in parsed['participants']], 'photos': previous['photos'] if previous else [],
+                'authorUid': previous['authorUid'] if previous else uid, 'createdAt': previous['createdAt'] if previous else now,
+                'updatedAt': now, 'updatedBy': uid, 'version': previous['version'] + 1 if previous else 1}, None
+
+    def write_story(self, route, request, uid, relative, query):
+        no_store = {'cache-control': 'no-store'}
+        if self.write_faults:
+            fault = self.write_faults.pop(0)
+            if fault == 'abort':
+                return route.abort('internetdisconnected')
+            return self.reply(route, fault[0], fault[1], {**no_store, **({'retry-after': '1'} if fault[0] == 429 else {})})
+        method, story_id = request.method, relative.split('/', 1)[1] if '/' in relative else None
+        if (method == 'POST') != (story_id is None):
+            return self.reply(route, 405, {'error': 'method_not_allowed'}, no_store)
+        admin = self.access.get(uid) == 'admin'
+        linked = self.linked(uid)
+        if not (method != 'POST' and admin) and not linked:  # writer(): the link, for everybody except an admin who changes or deletes
+            return self.reply(route, 403, {'error': 'not_linked'}, no_store)
+        if method == 'DELETE':
+            return self.delete_story(route, uid, story_id, query, admin)
+        try:
+            raw = json.loads(request.post_data or 'null')
+        except ValueError:
+            return self.reply(route, 400, {'error': 'validation', 'code': 'request_invalid'}, no_store)
+        if method == 'PUT' and not STORY_ID.fullmatch(story_id or ''):
+            return self.reply(route, 404, {'error': 'story_not_found'}, no_store)
+        parsed, code = self.parse_write(raw, 'create' if method == 'POST' else 'update')
+        if code:
+            return self.reply(route, 400, {'error': 'validation', 'code': code}, no_store)
+        if method == 'POST':
+            existing = self.stories.get(parsed['id'])
+            if parsed['id'] in self.tombstones:
+                return self.reply(route, 409, {'error': 'story_exists'}, no_store)
+            if existing:
+                same = (existing['authorUid'] == uid and existing['title'] == parsed['title'] and existing['language'] == parsed['language']
+                        and [(item['personId'], item['via']) for item in existing['participants']] == [(item['personId'], item['via']) for item in parsed['participants']]
+                        and [(segment['type'], segment.get('text'), segment.get('personId')) for segment in existing['body']] == [(segment['type'], segment.get('text'), segment.get('personId')) for segment in parsed['body']])
+                if same:
+                    return self.reply(route, 200, {'story': self.story_view(uid, existing)}, no_store)
+                return self.reply(route, 409, {'error': 'story_exists'}, no_store)
+            story, code = self.build_story(parsed, uid, parsed['id'])
+            if code:
+                return self.reply(route, 400, {'error': 'validation', 'code': code}, no_store)
+            self.stories[story['id']] = story
+            return self.reply(route, 201, {'story': self.story_view(uid, story)}, no_store)
+        previous = self.stories.get(story_id)
+        if previous is None:
+            return self.reply(route, 404, {'error': 'story_not_found'}, no_store)
+        if not admin and previous['authorUid'] != uid:
+            return self.reply(route, 403, {'error': 'forbidden'}, no_store)
+        if previous['version'] != parsed['baseVersion']:
+            return self.reply(route, 409, {'error': 'version_conflict'}, no_store)
+        story, code = self.build_story(parsed, uid, story_id, previous)
+        if code:
+            return self.reply(route, 400, {'error': 'validation', 'code': code}, no_store)
+        self.stories[story_id] = story
+        return self.reply(route, 200, {'story': self.story_view(uid, story)}, no_store)
+
+    def delete_story(self, route, uid, story_id, query, admin):
+        no_store = {'cache-control': 'no-store'}
+        version = (query.get('baseVersion') or [''])[0]
+        if not re.fullmatch(r'[1-9][0-9]{0,8}', version):
+            return self.reply(route, 400, {'error': 'validation', 'code': 'request_invalid'}, no_store)
+        if not STORY_ID.fullmatch(story_id or ''):
+            return self.reply(route, 404, {'error': 'story_not_found'}, no_store)
+        if story_id in self.tombstones:  # a repeated DELETE finishes a cleanup: only for the author or an admin
+            if not admin and self.tombstones[story_id] != uid:
+                return self.reply(route, 404, {'error': 'story_not_found'}, no_store)
+            return self.reply(route, 204, b'', no_store)
+        previous = self.stories.get(story_id)
+        if previous is None:
+            return self.reply(route, 404, {'error': 'story_not_found'}, no_store)
+        if not admin and previous['authorUid'] != uid:
+            return self.reply(route, 403, {'error': 'forbidden'}, no_store)
+        if previous['version'] != int(version):
+            return self.reply(route, 409, {'error': 'version_conflict'}, no_store)
+        del self.stories[story_id]
+        self.tombstones[story_id] = previous['authorUid']
+        return self.reply(route, 204, b'', no_store)
 
     def set_name(self, person, first, last):
         """Gives `person` this first and last name in every language (a long name for the layout tests, STORY-032)."""

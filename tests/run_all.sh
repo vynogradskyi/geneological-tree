@@ -18,5 +18,6 @@ echo "== Инвентаризация портретов и пакет для Cl
 echo "== Локальный редактор"; "$PY" tests/test_editor.py
 echo "== Редактор через API платформы (STORY-024, этап C)"; "$PY" tests/test_editor_platform.py
 echo "== Браузерные тесты (синтетические данные)"; "$PY" tests/test_e2e.py
+echo "== Запись семейной истории: создание, черновик, правка, удаление (STORY-033)"; "$PY" tests/test_story_editor_e2e.py
 git diff --check
 echo "Все проверки пройдены."

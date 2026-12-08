@@ -10,10 +10,14 @@
      me()                      (family mode only) the account in the tree: familyTree/me@1, STORY-030
      linkSelf(personId)        (family mode only) the self-link of an unlinked account: familyTree/me@1, STORY-031
      stories(personId)         (family mode only) every story of a person, newest first: familyTree/story@1, STORY-032
+     story(id), createStory(body), updateStory(id, body), deleteStory(id, baseVersion)
+                               (family mode only) one story and its writing, STORY-033
      thumbBlob(portrait)       the thumbnail of a portrait, as a Blob
      originalUrl(portrait)     the address of the full-size portrait (or originalBlob(portrait): the portrait as a Blob)
-   and throws SourceError (type: network | server | rate | auth | forbidden | notfound | corrupt | conflict) on failure;
-   conflict (STORY-031) carries `code`: card_taken | already_linked.
+   and throws SourceError (type: network | server | rate | auth | forbidden | notfound | corrupt | conflict | validation |
+   toolarge) on failure; conflict (STORY-031) carries `code`: card_taken | already_linked; the writes of a story
+   (STORY-033) carry `code`: validation — the code of the server; forbidden — forbidden | not_linked; conflict —
+   version_conflict | story_exists.
 
    GenealogySource wraps one transport: a session cache with deduplication (one request per view, however many
    callers), retry after a failure (a failed request is not cached), the epoch of the session (reset() drops the
@@ -21,7 +25,7 @@
    thumbnail as an object URL after a decode check. It never replaces a failing transport by another one: the caller
    gets the error (the family mode shows it, it does not fall back to the guest snapshot). */
 window.GenealogyDataSource = (() => {
-  const TYPES = ['network', 'server', 'rate', 'auth', 'forbidden', 'notfound', 'corrupt', 'conflict'];
+  const TYPES = ['network', 'server', 'rate', 'auth', 'forbidden', 'notfound', 'corrupt', 'conflict', 'validation', 'toolarge'];
   class SourceError extends Error {
     constructor(type, message, extra = {}) {
       super(message || type);
@@ -133,6 +137,28 @@ window.GenealogyDataSource = (() => {
       try { value = await this.transport.stories(personId); }
       catch (error) { throw session.closed ? stale() : error; }
       if (session.closed) throw stale();
+      return value;
+    }
+    /* One story and its writing (STORY-033): never cached or shared; a write's answer is the story as the server holds
+       it now. recheckAccount() asks /me again, uncached (after a 403 of a write: is the right still there?); its answer
+       replaces the kept account. An answer after the session was closed is stale. */
+    async guarded(method, ...args) {
+      if (!this.transport[method]) throw new SourceError('notfound', `No ${method} in this mode`);
+      const session = this.session;
+      let value;
+      try { value = await this.transport[method](...args); }
+      catch (error) { throw session.closed ? stale() : error; }
+      if (session.closed) throw stale();
+      return value;
+    }
+    story(id) { return this.guarded('story', id); }
+    createStory(body) { return this.guarded('createStory', body); }
+    updateStory(id, body) { return this.guarded('updateStory', id, body); }
+    deleteStory(id, baseVersion) { return this.guarded('deleteStory', id, baseVersion); }
+    async recheckAccount() {
+      const value = await this.guarded('me');
+      this.session.values.set('me', value);
+      this.session.promises.set('me', Promise.resolve(value));
       return value;
     }
     /* The portraits {id: {thumb, original, width, height}}: part of the meta file of the guest snapshot; the family

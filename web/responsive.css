@@ -429,3 +429,37 @@ body.mobile-view {
     display:none;
   }
 }
+
+/* The editor of a story on a phone (STORY-033): full screen, «Anuluj» and «Zapisz» in the bar at the top (the keyboard
+   covers the bottom), the line of the draft under it; the bar of the panel gives way to it. */
+.mobile-view .person-dialog.story-editing .dialog-bar {
+  display:none;
+}
+.mobile-view .story-editor-body {
+  padding:16px 18px 28px;
+}
+.mobile-view .story-editor-title {
+  font-size:23px;
+}
+.mobile-view .story-editor-actions {
+  order:-1;
+  top:0;
+  bottom:auto;
+  grid-template-columns:auto minmax(0,1fr) auto;
+  grid-template-areas:"cancel . save" "draft draft draft" "confirm confirm confirm";
+  gap:2px 8px;
+  margin-top:0;
+  padding:calc(6px + env(safe-area-inset-top)) 12px 6px;
+  background:#fffefc;
+  border-top:0;
+  border-bottom:1px solid var(--border);
+}
+.mobile-view .story-editor-actions .story-draft {
+  margin:0 -12px;
+  padding:2px 12px;
+  background:#edf3e8;
+  font-size:12px;
+}
+.mobile-view .story-editor-actions .story-draft[hidden] {
+  display:none;
+}

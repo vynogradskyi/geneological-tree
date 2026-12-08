@@ -7,7 +7,11 @@
      GET <api>/v1/family-tree/me — who the account is in the tree (STORY-030), never kept beyond the session;
      POST <api>/v1/family-tree/me/link {personId} — the self-link of an unlinked account (STORY-031), the same answer;
      GET <api>/v1/family-tree/stories?people=<id>&limit=100[&cursor=] — the stories of a person, newest first, every
-     page (STORY-032; no ETag, never kept: the screen holds them while it shows them).
+     page (STORY-032; no ETag, never kept: the screen holds them while it shows them);
+     GET /stories/<id>, POST /stories (id made by the client: a repeat of the same story is answered 200, no duplicate),
+     PUT /stories/<id> (baseVersion), DELETE /stories/<id>?baseVersion= — writing a story (STORY-033). A failed write is
+     a SourceError: validation (400, `code`), forbidden (403, `code` forbidden | not_linked), notfound (404), conflict
+     (409, `code` version_conflict | story_exists), toolarge (413), rate (429), server, network (no answer or timeout).
      The ETag of an answer is kept in the memory of the tab (never in a persistent store) and sent back as
      If-None-Match; a 304 returns the kept answer. fetch uses cache:'no-store': the browser's HTTP cache keeps nothing.
    - 401: one more try with a fresh token; then SourceError 'auth'. 403: 'forbidden' (no right to the family tree).
@@ -42,14 +46,14 @@ window.GenealogyFamilySource = (() => {
     const ok = value && typeof value === 'object' && value.schema === STORY && STORY_ID.test(value.id) && text(value.title, 200)
       && LANGUAGES.includes(value.language) && typeof value.createdAt === 'string' && !Number.isNaN(Date.parse(value.createdAt))
       && (value.authorPersonId === null || PERSON.test(value.authorPersonId)) && typeof value.canEdit === 'boolean'
-      && Array.isArray(value.photos) && Array.isArray(value.body) && value.body.length > 0 && value.body.every(segment => segment && (
+      && Number.isSafeInteger(value.version) && value.version >= 1 && Array.isArray(value.photos) && Array.isArray(value.body) && value.body.length > 0 && value.body.every(segment => segment && (
         segment.type === 'text' ? text(segment.text, 20000)
           : segment.type === 'mention' && PERSON.test(segment.personId) && (segment.text === null || text(segment.text, 100)) && text(segment.savedName, 200)))
       && Array.isArray(value.participants) && value.participants.length > 0
       && value.participants.every(item => item && PERSON.test(item.personId) && (item.savedName === undefined || text(item.savedName, 200)) && Array.isArray(item.via));
     if (!ok) throw new SourceError('corrupt', 'Not a story of the family tree');
     return Object.freeze({id: value.id, title: value.title, language: value.language, createdAt: value.createdAt,
-      authorPersonId: value.authorPersonId, canEdit: value.canEdit, photos: value.photos.length,
+      version: value.version, authorPersonId: value.authorPersonId, canEdit: value.canEdit, photos: value.photos.length,
       body: value.body.map(segment => Object.freeze(segment.type === 'text' ? {type: 'text', text: segment.text}
         : {type: 'mention', personId: segment.personId, text: segment.text, savedName: segment.savedName})),
       participants: value.participants.map(item => Object.freeze({personId: item.personId, savedName: item.savedName ?? null, via: [...item.via]}))});
@@ -59,6 +63,7 @@ window.GenealogyFamilySource = (() => {
   function transport({session, config, base = {}, fetchImpl, timeout = TIMEOUT}) {
     const doFetch = fetchImpl || ((...args) => window.fetch(...args));
     const api = config.api.baseUrl.replace(/\/$/, ''), project = config.firebase.projectId, bucket = config.firebase.storageBucket;
+    let limit = timeout;  // the time limit of a request; the page lets the browser tests shorten it (limitTo)
     const etags = new Map();  // url → {etag, text}: the memory of this tab only
     const stats = {api: 0, notModified: 0, photoDocuments: 0, objects: 0, bytes: 0};
 
@@ -71,7 +76,7 @@ window.GenealogyFamilySource = (() => {
         try { token = await session.token(attempt > 0); }
         catch (error) { throw new SourceError(/network|timeout/i.test(`${error?.code} ${error?.message}`) ? 'network' : 'auth', 'No token', {cause: error}); }
         if (!token) throw new SourceError('auth', 'No signed-in account', {status: 401});
-        const controller = new AbortController(), timer = setTimeout(() => controller.abort(), timeout);
+        const controller = new AbortController(), timer = setTimeout(() => controller.abort(), limit);
         try {
           let response;
           try {
@@ -166,6 +171,40 @@ window.GenealogyFamilySource = (() => {
       return found;
     }
 
+    /* Writing a story (STORY-033). One request, no automatic repeat except the fresh token of a 401 (send): the screen
+       decides what a failure means. The answer of a write is one story (familyTree/story@1) or, for DELETE, nothing. */
+    async function writeError(response, path) {
+      let body = null;
+      try { body = await response.json(); } catch {}
+      const status = response.status, code = typeof (status === 400 ? body?.code : body?.error) === 'string' ? (status === 400 ? body.code : body.error) : null;
+      const type = status === 400 ? 'validation' : status === 413 ? 'toolarge' : status === 409 ? 'conflict' : typeOf(status);
+      return new SourceError(type, `HTTP ${status}: ${path}`, {status, code});
+    }
+    async function storyCall(path, init, wanted) {
+      const headers = {Accept: 'application/json', ...(init.body ? {'Content-Type': 'application/json'} : {})};
+      stats.api++;
+      const text = await send(api + PREFIX + path, headers, 'api', init, async response => {
+        if (!response.ok) throw await writeError(response, path.split('?')[0].replace(/\/[A-Za-z0-9]{20}$/, '/{id}'));
+        if (wanted === 'none') return null;
+        try { return await response.text(); } catch (error) { throw cut('The answer', error); }
+      });
+      if (wanted === 'none') return null;
+      let value;
+      try { value = JSON.parse(text); } catch (error) { throw new SourceError('corrupt', 'Not JSON: /stories', {cause: error}); }
+      return story(value?.story);
+    }
+    const storyPath = id => {
+      if (typeof id !== 'string' || !STORY_ID.test(id)) throw new SourceError('notfound', 'Not a story of the family tree');
+      return `/stories/${id}`;
+    };
+    const createStory = async body => storyCall('/stories', {method: 'POST', body: JSON.stringify(body)}, 'story');
+    const updateStory = async (id, body) => storyCall(storyPath(id), {method: 'PUT', body: JSON.stringify(body)}, 'story');
+    const deleteStory = async (id, baseVersion) => {
+      if (!Number.isSafeInteger(baseVersion) || baseVersion < 1) throw new SourceError('validation', 'No version', {code: 'request_invalid'});
+      return storyCall(`${storyPath(id)}?baseVersion=${baseVersion}`, {method: 'DELETE'}, 'none');
+    };
+    const oneStory = async id => storyCall(storyPath(id), {}, 'story');
+
     async function photoLinks() {
       const portraits = {};
       let page = '';
@@ -197,6 +236,7 @@ window.GenealogyFamilySource = (() => {
 
     return {
       stats,
+      limitTo(milliseconds) { if (Number.isFinite(milliseconds) && milliseconds > 0) limit = milliseconds; },
       /* The public part of the meta (presentation, credits) needs no request. */
       async meta() {
         return {schema: 'familyTree/family-meta@1', treeVersion: null, updatedOn: null, isExample: false, family: {signIn: true},
@@ -211,6 +251,10 @@ window.GenealogyFamilySource = (() => {
       me,
       linkSelf,
       stories,
+      story: oneStory,
+      createStory,
+      updateStory,
+      deleteStory,
       thumbBlob: portrait => object(portrait.thumb, 'low'),
       originalBlob: portrait => object(portrait.original)
     };

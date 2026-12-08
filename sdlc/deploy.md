@@ -342,8 +342,15 @@ EOF
 ## Чтение историй на сайте (STORY-032)
 
 - Только сайт дерева (push в `main`); platform, Rules, индексы и переменные Cloud Run не меняются: используется существующий `GET /v1/family-tree/stories?people=<id>&limit=100[&cursor=]` (STORY-029). Сайт запрашивает истории только у вошедшего члена семьи, у которого `/me` ответил `stories:true`; при `FAMILY_TREE_STORIES_ENABLED=false` (production на 08.12.2026) секции «Истории» нет и запросов к `/stories` нет — видимых изменений историй нет. В режиме «семья» порядок секций Details стал «Семья → Истории → Жизнь» (гость без изменений).
-- **Флаг историй в production включается не раньше выпуска STORY-033** (решение владельца 08.12.2026): до STORY-033 кнопка «+ Добавить историю» видна, но действия у неё нет.
+- **The stories flag in production is switched on only by the owner's decision** (08.12.2026). With STORY-033 the button "+ Dodaj historię" opens the editor (see below).
 - Проверка после выпуска (флаг выключен): гость — без запросов к API; член семьи — Details открываются, секции «Истории» нет, в журнале сети нет `/stories`. Откат — `git revert` коммита сайта и push.
+
+## Writing stories on the site (STORY-033)
+
+- Site only (push to `main`); platform, Rules, indexes and Cloud Run variables are not changed: the site uses the existing `POST /v1/family-tree/stories`, `PUT/DELETE /stories/{id}` and `GET /stories/{id}` (STORY-029). With `FAMILY_TREE_STORIES_ENABLED=false` (production on 08.12.2026) `/me` answers `stories:false`, so there is no section, no button and no call to `/stories`: nothing visible changes. New files `web/story-write.js` and `web/story-editor.js` are published with the site (listed in `scripts/readonly_assets.py`).
+- Limits (the mirror of platform-api; the server decides): title 1..200 and text 1..20 000 Unicode code points, 1..50 participants; a title or text of whitespace only is empty. The client request timeout is the transport default.
+- Check after release (flag off): guest - no request to the API and no draft key in `localStorage`; family member - Details open, no "Historie" section, no `/stories` in the network log. Check with the flag on (staging or owner's test only, never in production before the decision): create, retry after offline, edit, delete, sign out with a draft (the key disappears).
+- Rollback: `git revert` of the site commit and push; stories already written stay on the server and are read by STORY-032 code. Drafts left in browsers are harmless (one small key per account) and can be removed by hand (`familyTree.storyDraft.*`).
 
 ## Разделение доставки platform и дерева
 

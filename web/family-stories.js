@@ -15,8 +15,14 @@
    page: {nameOf(personId) → name in the current language | null (not in the tree), miniCard(personId) → element,
           open(personId) (a person in the tree), openStory(id), openAll(), retry(), failureText(error)}
    Headings the page focuses and names the panel by: the full story <h2 id="story-title">, the list <h2 id="stories-list-title">.
+   GenealogyStories.manage(story, page)    «Edytuj» and «Usuń» (STORY-033) with the confirmation of the delete, in the slot
+                                           [data-write-slot="story-manage"]; page.edit(story, button), page.remove(story) →
+                                           promise (rejects with SourceError; the screen then shows the failure and «Spróbuj ponownie»)
    Places of writing (filled by the page, STORY-031/033): [data-write-slot="add-story"] in the heading of the section,
-   [data-write-slot="add-story-empty"] in the empty state, [data-write-slot="story-actions"] under the full story. */
+   [data-write-slot="add-story-empty"] in the empty state, [data-write-slot="story-manage"] under the title of the full
+   story (the author and an admin), [data-write-slot="story-actions"] under it (the notice of the self-link now; the
+   likes and the comments of STORY-037/038).
+   page.notice() → 'saved' | 'changed' | null: the line above the title of the full story («Zapisano. …»). */
 window.GenealogyStories = (() => {
   const SHOWN = 3;
   const i18n = () => window.GenealogyI18n;
@@ -143,9 +149,13 @@ window.GenealogyStories = (() => {
   function full(story, page) {
     const article = make('article', 'story-full');
     article.dataset.storyId = story.id;
+    const noticeKey = page.notice?.();
+    const notice = noticeKey ? make('p', 'story-saved', t(noticeKey === 'saved' ? 'Zapisano. Historia jest widoczna dla całej rodziny.' : 'Historia została w międzyczasie zmieniona — poniżej jest aktualna wersja.')) : null;
+    if (notice) notice.setAttribute('role', 'status');
     const title = authored(make('h2', 'story-title', story.title));
     title.id = 'story-title';
     title.lang = story.language;
+    const manage = slot('story-manage', 'story-manage-slot');
     const author = make('div', 'story-byline');
     author.append(make('span', 'story-label', t('Autor')), page.miniCard(story.authorPersonId),
       make('span', 'story-date', t('dodano {value}', {value: date(story.createdAt)})));
@@ -163,9 +173,79 @@ window.GenealogyStories = (() => {
     gallery.hidden = true;
     const reactions = make('div', 'story-reactions');  // the likes and the comments (STORY-037/038)
     reactions.append(slot('story-actions'));
-    article.append(title, author, people, text, gallery, reactions);
+    article.append(...(notice ? [notice] : []), title, manage, author, people, text, gallery, reactions);
     return authored(article);  // the captions are already in the language of the moment
   }
 
-  return {section, list, full, excerpt, mentionLabel, SHOWN};
+  /* «Edytuj» / «Usuń» of the author and of an admin (the server decides what is allowed; `canEdit` only shows the buttons).
+     «Usuń» asks first (inline, no new dialog): the delete is complete and cannot be undone. */
+  function manage(story, page) {
+    const box = make('div', 'story-manage');
+    const buttons = make('div', 'story-manage-buttons');
+    const edit = make('button', 'story-edit', t('Edytuj'));
+    edit.type = 'button'; edit.dataset.act = 'edit';
+    edit.setAttribute('aria-label', t('Edytuj historię: {value}', {value: story.title}));
+    const remove = make('button', 'story-delete', t('Usuń'));
+    remove.type = 'button'; remove.dataset.act = 'delete';
+    remove.setAttribute('aria-label', t('Usuń historię: {value}', {value: story.title}));
+    buttons.append(edit, remove);
+    const status = make('p', 'story-manage-error');
+    status.setAttribute('role', 'alert'); status.hidden = true;
+    const confirm = make('div', 'story-confirm');
+    confirm.setAttribute('role', 'alertdialog'); confirm.hidden = true;
+    box.append(buttons, status, confirm);
+    let busy = false;
+    const lock = on => { busy = on; edit.disabled = on; remove.disabled = on; for (const button of confirm.querySelectorAll('button')) button.disabled = on; };
+    const failureLine = error => {
+      switch (error?.type) {
+        case 'network': return t('Brak sieci — historia nie została usunięta.');
+        case 'rate': return t('Zbyt wiele zapisów. Spróbuj ponownie za chwilę.');
+        case 'forbidden': return t('Nie masz prawa usunąć tej historii.');
+        case 'conflict': return t('Historia została w międzyczasie zmieniona. Sprawdź jej aktualną wersję i usuń ją ponownie, jeśli chcesz.');
+        default: return t('Serwer nie odpowiada — historia nie została usunięta.');
+      }
+    };
+    function close(back = true) {
+      confirm.hidden = true; confirm.replaceChildren();
+      if (back) remove.focus();
+    }
+    function ask() {
+      status.hidden = true; status.replaceChildren();
+      const id = `story-delete-${story.id}`;
+      const keep = make('button', 'story-confirm-safe', t('Anuluj')), go = make('button', 'story-confirm-danger', t('Usuń historię'));
+      keep.type = 'button'; go.type = 'button';
+      keep.addEventListener('click', () => close());
+      go.addEventListener('click', () => run());
+      confirm.setAttribute('aria-labelledby', id);
+      confirm.replaceChildren(make('p', '', t('Usunąć historię? Nie będzie można jej przywrócić.')), make('div', 'story-confirm-actions', ''));
+      confirm.firstChild.id = id;
+      confirm.lastChild.append(go, keep);
+      confirm.hidden = false;
+      confirm.onkeydown = event => { if (event.key === 'Escape' && !busy) { event.preventDefault(); page.escapeHandled?.(); close(); } };
+      keep.focus();
+    }
+    async function run() {
+      if (busy) return;
+      status.hidden = true;
+      lock(true);
+      try { await page.remove(story); }
+      catch (error) {
+        if (!box.isConnected) return;  // the screen was left (sign-out, another person): nothing to show
+        lock(false);
+        status.replaceChildren(make('span', '', failureLine(error)));
+        if (error?.type !== 'conflict') {
+          const again = make('button', 'story-manage-retry', t('Spróbuj ponownie'));
+          again.type = 'button'; again.addEventListener('click', () => run());
+          status.append(' ', again);
+        }
+        status.hidden = false;
+        (status.querySelector('button') || remove).focus();
+      }
+    }
+    edit.addEventListener('click', () => { if (!busy) page.edit(story, edit); });
+    remove.addEventListener('click', () => { if (!busy) ask(); });
+    return authored(box);
+  }
+
+  return {section, list, full, manage, excerpt, mentionLabel, SHOWN};
 })();
