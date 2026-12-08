@@ -218,6 +218,25 @@ function sessionOf(fake,{flag=false,fetchStatus=200,body=config}={}){
   let release;const held=new S.GenealogySource({stories:()=>new Promise(resolve=>{release=resolve;})});
   const late=held.stories('person_0003');held.reset();release([]);const error=await rejects(late,'network');assert.equal(error.stale,true);
  }
+ {  // GET /stories without `people` (STORY-036, the tab «Rodzinne historie»): every story of the family, every page, never cached
+  const stored=JSON.parse(read('tests/fixtures/stories/e2e.json')).stories;
+  const view=story=>{const {authorUid,updatedBy,...rest}=story;return {...rest,authorPersonId:null,canEdit:false};};
+  const every=stored.slice().reverse().map(view),first=`https://api.example${P}/stories?limit=100`;
+  const pages={[first]:reply(200,{stories:every.slice(0,5),nextCursor:'c2'}),[first+'&cursor=c2']:reply(200,{stories:[every[4],...every.slice(5)],nextCursor:null})};  // a repeated story is kept once
+  const {transport,log}=transportOf(apiHandler(pages));
+  const found=await transport.allStories();
+  same(found.map(story=>story.id),every.map(story=>story.id));
+  same(log.map(item=>item.url),[first,first+'&cursor=c2']);
+  assert.equal(log[0].url.includes('people='),false);
+  await rejects(transportOf(()=>reply(404,{})).transport.allStories(),'notfound');
+  await rejects(transportOf(()=>reply(401,{})).transport.allStories(),'auth');
+  await rejects(transportOf(()=>reply(200,{stories:{}})).transport.allStories(),'corrupt');
+  let asked=0;const family=new S.GenealogySource(transportOf(apiHandler({[first]:()=>{asked++;return reply(200,{stories:every,nextCursor:null});}})).transport,{decode:async()=>{},createUrl:()=>'blob:x',revokeUrl(){}});
+  await family.allStories();await family.allStories();assert.equal(asked,2);
+  await rejects(new S.GenealogySource(new S.StaticSource({fetchImpl:async()=>{throw new Error('no request');}})).allStories(),'notfound');  // a guest has none
+  let release;const held=new S.GenealogySource({allStories:()=>new Promise(resolve=>{release=resolve;})});
+  const late=held.allStories();held.reset();release([]);const error=await rejects(late,'network');assert.equal(error.stale,true);
+ }
  {  // writing a story (STORY-033): POST / PUT / DELETE / GET one — the request, the answer and every kind of failure
   const stored=JSON.parse(read('tests/fixtures/stories/e2e.json')).stories[0],{authorUid,updatedBy,...rest}=stored;
   const view={...rest,authorPersonId:'person_0003',canEdit:true},base=`https://api.example${P}/stories`;

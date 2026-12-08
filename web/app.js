@@ -62,6 +62,7 @@
   const pathData = points => `M ${points[0].join(' ')} C ${points.slice(1).map(p => p.join(' ')).join(' ')}`;
   const viewport = $('viewport'), world = $('world'), personDialog = $('person-dialog'), photoDialog = $('photo-dialog');
   const state = {scale:1,x:0,y:0,selected:null};let sheetReturn=null;
+  let view='tree',tab=null,viewReady=false;  // the view of the page (STORY-036): 'tree' | 'stories'; the tab of the stories, built on the first opening; the hash of the address was read
   /* Portraits: the snapshot loads a thumbnail per person after the tree is shown (see `portraits` below); the offline
      snapshot and the editor have them all in G.thumbnails. loading → skeleton, ready → image, failed → initials. */
   const portraitState=new Map();
@@ -77,6 +78,7 @@
   function updateGenerations(){generations.update(state);}
   personDialog.addEventListener('close',()=>{
     if(storyPanel?.editor){const editor=storyPanel.editor;storyPanel.editor=null;editor.flush();editor.dispose();storyPanel.level=storyPanel.editFrom||'details';}  // the panel closed with the editor open: the draft is on the device, the form is gone
+    if(storyPanel&&storyPanel.personId===null){const back=storyPanel.back;storyPanel=null;if(back==='add')tab?.focusAdd();else tab?.focusCard(back);return;}  // a story opened from the tab (STORY-036): the focus goes back to its card, the tree is not touched
     if(sheetReturn){Object.assign(state,sheetReturn);sheetReturn=null;transform();}personButtons.get(state.selected)?.focus({preventScroll:true});});
   const svg = $('connections'), personButtons = new Map();
   let colors=GenealogyColors.create(G.data,G.edges,G.presentation);
@@ -103,7 +105,7 @@
   }
   $('clear-lineage').onclick=()=>{const old=state.selected;selectPerson(null);$('announcer').textContent=t('Podświetlenie wyczyszczone.');personButtons.get(old)?.focus({preventScroll:true});};
   document.addEventListener('keydown',event=>{
-    if(event.key==='Escape'&&!event.defaultPrevented&&!document.querySelector('dialog[open]')){
+    if(event.key==='Escape'&&!event.defaultPrevented&&view==='tree'&&!document.querySelector('dialog[open]')){
       if(state.selected){$('clear-lineage').click();event.preventDefault();}
     }
   });
@@ -219,8 +221,10 @@
   function relativeRow(label, ids){return `<div class="relative-row"><span>${esc(label)}</span><div class="relative-list">${ids.length?ids.map(relationButton).join(''):'<span class="unknown">brak danych</span>'}</div></div>`;}
   let onPersonView = () => {},clearSources=()=>{};
   let detailsToken=0,enlargeToken=0,shown=null;  // shown: {id, detail} of the open Details panel; detailsToken drops answers of an earlier request
-  /* The panel of the stories (STORY-032): which level of the panel of `personId` is shown — 'details', 'all' (the list of
-     every story) or 'story' (storyFrom: the level it was opened from) — and the scroll of the levels left behind.
+  /* The panel of the stories (STORY-032): which level of the panel of `personId` is shown — 'details' or 'story' (storyFrom:
+     the level it was opened from) — and the scroll of the levels left behind. A panel opened from the tab «Rodzinne historie»
+     (STORY-036) has no person (personId null): only the levels 'story' and 'edit', the way back closes the panel
+     (storyFrom/editFrom 'tab'), back is what gets the focus then ('add' or the id of a story).
      storyState: the stories of that person, {personId, token, status: pending|off|loading|ready|error, list, error};
      only here, in the memory of this page (not in G, the DOM between screens, or any storage of the browser). */
   let storyPanel=null,storyState=null,storiesToken=0;
@@ -300,7 +304,7 @@
     return p;
   }
   /* A person named elsewhere (a relative, the mini card of an author): the tree moves to the card, Details opens. */
-  function goToPerson(id){if(!people.has(id))return;focusPerson(id,state.scale<.65?.9:state.scale);if(responsive.mobile)sheetReturn={x:state.x,y:state.y,scale:state.scale};openPerson(id);}
+  function goToPerson(id){if(!people.has(id))return;if(storyPanel?.personId===null){showPersonInTree(id);return;}focusPerson(id,state.scale<.65?.9:state.scale);if(responsive.mobile)sheetReturn={x:state.x,y:state.y,scale:state.scale};openPerson(id);}
   function openPerson(id,{preserveView=false}={}){
     const previousScroll=personDialog.scrollTop,previousView={...state};
     if(!(preserveView&&storyPanel?.personId===id)){storyPanel={personId:id,level:'details',storyId:null,storyFrom:null,scroll:{}};startStories(id);}  // another person: Details first, the stories asked again
@@ -373,7 +377,7 @@
       }
       I.setLanguage(wanted);
       drawTree();editor?.refresh();
-      if(personDialog.open&&state.selected)openPerson(state.selected,{preserveView:true});
+      refreshPanel();tab?.paint();paintViewSwitch();
       closeSearch();I.dom();GenealogySelfLink.refresh();
     };
   }
@@ -386,7 +390,7 @@
   search.addEventListener('keydown',e=>{if(e.key==='Escape')closeSearch();if(e.key==='ArrowDown'){e.preventDefault();results.querySelector('button')?.focus();}if(e.key==='Enter')results.querySelector('button')?.click();});
   document.addEventListener('click',e=>{if(!responsive.mobile&&!e.target.closest('.search-box'))closeSearch();});
   let previousViewport={centerX:viewArea().centerX,height:viewport.clientHeight};
-  function resizeView(){const next={centerX:viewArea().centerX,height:viewport.clientHeight};const dx=next.centerX-previousViewport.centerX,dy=(next.height-previousViewport.height)*.72;state.x+=dx;state.y+=dy;if(sheetReturn){sheetReturn.x+=dx;sheetReturn.y+=dy;}previousViewport=next;transform();}
+  function resizeView(){if(!viewport.clientWidth)return;/* the tree is hidden by the tab (STORY-036): the next real size is compared with the last one seen */const next={centerX:viewArea().centerX,height:viewport.clientHeight};const dx=next.centerX-previousViewport.centerX,dy=(next.height-previousViewport.height)*.72;state.x+=dx;state.y+=dy;if(sheetReturn){sheetReturn.x+=dx;sheetReturn.y+=dy;}previousViewport=next;transform();}
   window.addEventListener('resize',resizeView);
   if(window.ResizeObserver)new ResizeObserver(resizeView).observe(viewport);
   /* Portraits of the guest snapshot: visible cards first, then the rest, six requests at a time. */
@@ -450,7 +454,7 @@
       // A language chosen meanwhile has its own request; cards of another language or an older answer are dropped.
       if(first!==languageToken||G.cardsLanguage!==null||cards.language!==I.language)return;
       GenealogyFamilyModel.applyPeople(G,cards);hideLoadError();drawTree();
-      if(personDialog.open&&state.selected)openPerson(state.selected,{preserveView:true});
+      refreshPanel();
     };
     showCards();
   }
@@ -501,7 +505,7 @@
   /* An answer is taken only for the source (session) that asked: a late answer after a sign-out or of another account
      changes nothing (the closed source rejects it as stale, the check of `source` covers the rest). */
   function loadAccount(current){
-    return askMe(current).then(value=>{if(current===source&&familyMode&&value){familyAccount=Object.freeze({...value});paintWriteSlots();accountArrived();}return current===source?familyAccount:null;},error=>{
+    return askMe(current).then(value=>{if(current===source&&familyMode&&value){familyAccount=Object.freeze({...value});paintWriteSlots();accountArrived();initView();}return current===source?familyAccount:null;},error=>{
       if(error?.stale||current!==source||!familyMode)return null;
       if(error.type==='auth'||error.type==='forbidden'){familyFailure(error);return null;}  // the right is gone: as for the other answers
       familyAccount=null;return null;  // not known (network, server): no writing actions until accountReady() asks again
@@ -522,13 +526,14 @@
      asked again (accountReady keeps a pause after a failure). */
   function writeFor(kind){
     if(kind==='story-manage')return storiesOn()&&shownStory()?.canEdit?'manage':null;
-    if(kind==='add-story-empty')return canAddStory()?'add':null;
+    if(kind==='add-story-empty'||kind==='tab-add')return canAddStory()?'add':null;
+    if(kind==='tab-note')return canLinkSelf()?'notice':null;
     if(canLinkSelf())return 'notice';
     return kind==='add-story'&&canAddStory()?'add':null;
   }
   function addStoryButton(){
     const button=document.createElement('button');button.type='button';button.className='story-add';button.textContent=t('+ Dodaj historię');
-    button.addEventListener('click',()=>openEditor({mode:'new',opener:{kind:'add',slot:button.closest('[data-write-slot]')?.dataset.writeSlot}}));
+    button.addEventListener('click',()=>openEditor({mode:'new',opener:{kind:'add',slot:button.closest('[data-write-slot]')?.dataset.writeSlot,tab:!!button.closest('#stories-tab')}}));
     return button;
   }
   function paintWriteSlots(){
@@ -569,7 +574,7 @@
       // the line in words too (not only the colour of the band): people of one name are told apart by a screen reader as well
       find:query=>findPeople(query).map(p=>({view:miniCardView(p.id),detail:[display(p).maidenName?t('z domu {value}',{value:display(p).maidenName}):'',LINE_NAMES[G.branches?.[p.id]]?t(LINE_NAMES[G.branches[p.id]]):''].filter(Boolean).join(' · ')})).filter(item=>item.view),
       view:miniCardView,link:linkSelf,
-      focusAfter:()=>{const heading=$('person-name')||$('story-title')||$('stories-list-title');if(heading&&personDialog.open){heading.tabIndex=-1;heading.focus();}}
+      focusAfter:()=>{const heading=$('person-name')||$('story-title');if(heading&&personDialog.open){heading.tabIndex=-1;heading.focus();}}
     };
   }
   /* ---- The stories in Details (STORY-032) ----
@@ -649,7 +654,7 @@
   function paintHeading(){
     const heading=personDialog.querySelector('.person-heading'),label=heading.querySelector(':scope>span');
     let back=$('story-back');
-    personDialog.classList.toggle('story-editing',storyPanel?.level==='edit');  // on a phone the editor has its own bar: «Anuluj», «Zapisz»
+    personDialog.classList.toggle('story-editing',storyPanel?.level==='edit');personDialog.classList.toggle('from-tab',storyPanel?.personId===null);  // on a phone the editor has its own bar: «Anuluj», «Zapisz»
     if(!storyPanel||storyPanel.level==='details'){
       back?.remove();
       if(label.dataset.level!=='details'){label.dataset.level='details';label.textContent='KARTA OSOBY';I.dom(label);}
@@ -657,13 +662,14 @@
       return;
     }
     if(!back){back=document.createElement('button');back.type='button';back.id='story-back';back.className='story-back';back.setAttribute('data-i18n-ignore','');back.onclick=goBack;heading.prepend(back);}
-    const name=fullName(people.get(storyPanel.personId)),editing=storyPanel.level==='edit',from=editing?storyPanel.editFrom:storyPanel.level==='story'?storyPanel.storyFrom:null;
-    const toList=from==='all',toStory=editing&&from==='story';
+    const fromTab=storyPanel.personId===null;
+    const name=fromTab?t('Rodzinne historie'):fullName(people.get(storyPanel.personId)),editing=storyPanel.level==='edit',from=editing?storyPanel.editFrom:storyPanel.level==='story'?storyPanel.storyFrom:null;
+    const toStory=editing&&from==='story';
     const text=document.createElement('span');text.className='story-back-name';text.textContent=name;
     back.replaceChildren(Object.assign(document.createElement('span'),{textContent:'‹',className:'story-back-arrow'}),text);
-    back.setAttribute('aria-label',toStory?t('Wróć do historii: {value}',{value:storyPanel.story?.title||shownStory()?.title||name}):t(toList?'Wróć do listy historii: {value}':'Wróć do karty: {value}',{value:name}));
-    label.dataset.level=storyPanel.level;label.textContent=editing?(storyPanel.editor?.mode==='edit'?'EDYCJA HISTORII':'NOWA HISTORIA'):storyPanel.level==='all'?'HISTORIE':'HISTORIA';I.dom(label);
-    personDialog.setAttribute('aria-labelledby',editing&&storyPanel.editor?storyPanel.editor.headingId:storyPanel.level==='all'?'stories-list-title':'story-title');
+    back.setAttribute('aria-label',toStory?t('Wróć do historii: {value}',{value:storyPanel.story?.title||shownStory()?.title||name}):t(fromTab?'Wróć do: {value}':'Wróć do karty: {value}',{value:name}));
+    label.dataset.level=storyPanel.level;label.textContent=editing?(storyPanel.editor?.mode==='edit'?'EDYCJA HISTORII':'NOWA HISTORIA'):'HISTORIA';I.dom(label);
+    personDialog.setAttribute('aria-labelledby',editing&&storyPanel.editor?storyPanel.editor.headingId:'story-title');
   }
   function paintStoryLevel(){
     const content=$('person-details'),list=storyState?.personId===storyPanel.personId?storyState.list||[]:[];
@@ -672,9 +678,9 @@
       content.replaceChildren(storyPanel.editor.element);storyPanel.editor.paint();
     }else if(storyPanel.level==='story'){
       const story=list.find(item=>item.id===storyPanel.storyId)||(storyPanel.story?.id===storyPanel.storyId?storyPanel.story:null);
-      if(!story){storyPanel.level='details';fillDetails(shown.id,shown.detail);return;}
+      if(!story){if(storyPanel.personId===null){personDialog.close();return;}storyPanel.level='details';fillDetails(shown.id,shown.detail);return;}
       content.replaceChildren(GenealogyStories.full(story,storiesPage()));
-    }else content.replaceChildren(GenealogyStories.list(list,storiesPage()));
+    }
     paintHeading();paintWriteSlots();
   }
   const focusHeading=id=>{const heading=$(id);if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}};
@@ -684,22 +690,24 @@
     if(responsive.mobile){personDialog.classList.add('sheet-expanded');$('toggle-person-size').setAttribute('aria-expanded','true');$('toggle-person-size').textContent=t('Zwiń');}  // the tree under the sheet stays where it is
     paintStoryLevel();personDialog.scrollTop=0;focusHeading('story-title');
   }
+  /* «Wszystkie historie (N) →»: the tab «Rodzinne historie» with the filter of this person (STORY-036). */
   function openAll(){
-    if(!storyPanel)return;
-    storyPanel.scroll.details=personDialog.scrollTop;storyPanel.level='all';storyPanel.notice=null;
-    paintStoryLevel();personDialog.scrollTop=0;focusHeading('stories-list-title');
+    if(!storyPanel||storyPanel.personId===null)return;
+    const id=storyPanel.personId;
+    personDialog.close();
+    setView('stories',{filter:[id],push:true});
   }
-  /* One level back: a story opened from the list goes back to the list, everything else to Details; the scroll of the
-     level and the focus on the row of the story (or on «Wszystkie historie») come back. */
+  /* One level back: a story goes back to Details (or, opened from the tab, closes the panel); the scroll of the level and the
+     focus on the row of the story come back. */
   function goBack(){
     if(!storyPanel||storyPanel.level==='details')return;
     if(storyPanel.level==='edit'){storyPanel.editor?.requestClose();return;}  // «Anuluj»: the editor asks «Odrzucić zmiany?» when it has to
+    if(storyPanel.personId===null){personDialog.close();return;}
     storyPanel.notice=null;
     const storyId=storyPanel.level==='story'?storyPanel.storyId:null;
-    if(storyPanel.level==='story'&&storyPanel.storyFrom==='all'){storyPanel.level='all';paintStoryLevel();personDialog.scrollTop=storyPanel.scroll.all||0;}
-    else{storyPanel.level='details';fillDetails(shown.id,shown.detail);personDialog.scrollTop=storyPanel.scroll.details||0;}
+    storyPanel.level='details';fillDetails(shown.id,shown.detail);personDialog.scrollTop=storyPanel.scroll.details||0;
     const target=storyId?$('person-details').querySelector(`.story-row[data-story-id="${CSS.escape(storyId)}"]`):$('person-details').querySelector('.stories-all');
-    (target||$('person-name')||$('stories-list-title'))?.focus({preventScroll:true});
+    (target||$('person-name'))?.focus({preventScroll:true});
   }
   // a browser may still send «cancel» after the handled Escape: it must not go back a second time (and close the panel)
   let escHandled=false;
@@ -738,33 +746,41 @@
      somebody already in the story. */
   const findForStory=(query,selected)=>findPeople(query).map(p=>({view:miniCardView(p.id),
     detail:[display(p).maidenName?t('z domu {value}',{value:display(p).maidenName}):'',relationHint(p.id,selected),LINE_NAMES[G.branches?.[p.id]]?t(LINE_NAMES[G.branches[p.id]]):''].filter(Boolean).join(' · ')})).filter(item=>item.view);
-  const listOf=()=>storyState?.status==='ready'?storyState.list:[];
   const byNewest=(a,b)=>a.createdAt<b.createdAt?1:a.createdAt>b.createdAt?-1:a.id<b.id?1:-1;
   /* The list of the person follows what the server answered: a story in it (changed or new), or not (the person is no
      longer a participant, or it is deleted). The place of a story never changes: the date of adding does not. */
   function upsertStory(story){
+    if(storyPanel?.personId===null)tab?.upsert(story);  // a story of the panel opened from the tab: its list follows
     if(storyState?.status!=='ready')return;
     const list=storyState.list.filter(item=>item.id!==story.id);
     if(story.participants.some(item=>item.personId===storyState.personId))list.push(story);
     list.sort(byNewest);
     storyState={...storyState,list};
   }
-  const dropStory=id=>{if(storyState?.status==='ready')storyState={...storyState,list:storyState.list.filter(item=>item.id!==id)};};
+  const dropStory=id=>{if(storyPanel?.personId===null)tab?.drop(id);if(storyState?.status==='ready')storyState={...storyState,list:storyState.list.filter(item=>item.id!==id)};};
   function focusOpener(opener){
+    if(storyPanel?.personId===null)return;  // from the tab the panel closes and the focus goes back there (the 'close' of the dialog)
     const root=$('person-details');
     const target=opener?.kind==='edit'?root.querySelector('.story-edit'):opener?.kind==='add'?(root.querySelector(`[data-write-slot="${opener.slot}"] .story-add`)||root.querySelector('.story-add')):null;
     if(target&&!target.closest('[hidden]')){target.focus({preventScroll:true});return;}
-    const heading=root.querySelector('#story-title,#stories-list-title,#person-name');
+    const heading=root.querySelector('#story-title,#person-name');
     if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}
   }
   function openEditor({mode,story=null,opener=null}){
+    // «+ Dodaj historię» of the tab (STORY-036): a panel without a person; the people of the filter are the first participants
+    const fromTab=opener?.kind==='add'&&opener.tab===true;
+    if(fromTab){
+      if(!familyMode||!source||!canAddStory()||personDialog.open)return;
+      storyPanel={personId:null,level:'tab',storyId:null,storyFrom:null,story:null,scroll:{},back:'add'};
+    }
     if(!storyPanel||!familyMode||!source||storyPanel.level==='edit')return;
     if(mode==='new'?!canAddStory():!(storiesOn()&&story?.canEdit))return;
     const level=storyPanel.level;
     storyPanel.scroll[level]=personDialog.scrollTop;storyPanel.editFrom=level;storyPanel.opener=opener;
     if(mode==='edit')storyPanel.story=story;
-    storyPanel.editor=GenealogyStoryEditor.open({page:editorPage(),mode,personId:storyPanel.personId,story});
+    storyPanel.editor=GenealogyStoryEditor.open({page:editorPage(),mode,personId:storyPanel.personId,story,participants:fromTab?(tab?.filter()||[]):[]});
     storyPanel.level='edit';
+    if(!personDialog.open){personDialog.classList.remove('sheet-expanded');$('toggle-person-size').setAttribute('aria-expanded','false');personDialog.showModal();}
     if(responsive.mobile){personDialog.classList.add('sheet-expanded');$('toggle-person-size').setAttribute('aria-expanded','true');$('toggle-person-size').textContent=t('Zwiń');}  // the tree under the sheet stays where it is
     paintStoryLevel();personDialog.scrollTop=0;storyPanel.editor.focusHeading();
   }
@@ -775,7 +791,8 @@
     const opener=panel.opener,gone=reason==='gone'?panel.story:null;
     let level=panel.editFrom||'details';
     panel.editor=null;panel.opener=null;
-    if(gone){dropStory(gone.id);panel.story=null;panel.storyId=null;level=panel.storyFrom==='all'&&listOf().length?'all':'details';}
+    if(gone){dropStory(gone.id);panel.story=null;panel.storyId=null;level=panel.personId===null?'tab':'details';}
+    if(level==='tab'){panel.level='tab';personDialog.close();return;}  // opened from the tab: the way back is the tab
     panel.level=level;
     if(level==='details'){fillDetails(shown.id,shown.detail);personDialog.scrollTop=panel.scroll.details||0;}
     else{paintStoryLevel();personDialog.scrollTop=panel.scroll[level]||0;}
@@ -787,7 +804,8 @@
     panel.editor=null;panel.opener=null;
     upsertStory(story);
     panel.story=story;panel.storyId=story.id;panel.notice='saved';
-    if(mode==='new')panel.storyFrom='details';  // «‹» leads back to Details, where the new story now is
+    if(mode==='new')panel.storyFrom=panel.personId===null?'tab':'details';  // «‹» leads back to Details, where the new story now is (from the tab: to the tab)
+    if(panel.personId===null)panel.back=story.id;
     panel.level='story';
     paintStoryLevel();personDialog.scrollTop=0;focusHeading('story-title');
     $('announcer').textContent=t('Zapisano. Historia jest widoczna dla całej rodziny.');
@@ -864,13 +882,154 @@
     if(!panel)return;
     dropStory(id);
     panel.notice=null;panel.story=null;panel.storyId=null;
-    panel.level=panel.level==='story'&&panel.storyFrom==='all'&&listOf().length?'all':'details';
-    if(panel.level==='details'){fillDetails(shown.id,shown.detail);personDialog.scrollTop=panel.scroll.details||0;}
-    else{paintStoryLevel();personDialog.scrollTop=panel.scroll.all||0;}
-    focusHeading(panel.level==='all'?'stories-list-title':'person-name');
+    if(panel.personId===null){panel.back='add';personDialog.close();message('Historia została usunięta.');return;}  // opened from the tab: the panel closes, the list has dropped the story
+    panel.level='details';
+    fillDetails(shown.id,shown.detail);personDialog.scrollTop=panel.scroll.details||0;
+    focusHeading('person-name');
     message('Historia została usunięta.');
   }
   const managePage=()=>({escapeHandled:markEscape,edit:story=>openEditor({mode:'edit',story,opener:{kind:'edit'}}),remove:removeStory});
+  /* ---- The tab «Rodzinne historie» (STORY-036) ----
+     A second view of the page next to the tree, only for an account of the family mode whose /me says the stories are on (a
+     guest, a site without the family mode and an API with the stories off get no switch, no tab, no request and no change of
+     the address). The view and its filter are in the memory of the page and in the address: `#stories` and
+     `#stories?people=ID1,ID2` (the people of the tree, unique, at most 10; anything else is dropped from the address without
+     an error). Every change the user makes pushes an address, Back/Forward read it again without pushing. The tree is hidden
+     (display:none), never redrawn: its position, scale and selected person are as they were when it comes back. The tab
+     reads the stories once per opening and is destroyed when it is left, at a sign-out and when the right is gone. */
+  const sanitizeFilter=ids=>GenealogyStoriesTab.sanitize(ids,id=>people.has(id));
+  const hashPath=()=>location.pathname+location.search;
+  function writeHash(mode){
+    if(!storiesOn())return;
+    const hash=view==='stories'?GenealogyStoriesTab.formatHash(tab?.filter()||[]):'';
+    if(hashPath()+hash===hashPath()+location.hash)return;
+    try{history[mode==='push'?'pushState':'replaceState'](null,'',hashPath()+hash);}catch{}
+  }
+  function tabPage(){
+    const base=storiesPage();
+    const page={...base,
+      openStory:openTabStory,showPerson:showPersonInTree,find:(query,selected)=>findForStory(query,selected),language:()=>I.language,
+      load:()=>{const current=source;if(!familyMode||!current)return Promise.reject(new GenealogyDataSource.SourceError('auth','Not in the family mode',{stale:true}));return current.allStories();},
+      fatal:error=>{
+        if(error.type==='auth'||error.type==='forbidden'){familyFailure(error);return true;}
+        if(error.type==='notfound'){  // the stories were turned off meanwhile
+          if(familyAccount)familyAccount=Object.freeze({...familyAccount,stories:false});
+          if(view==='stories')showTree();removeSwitch();if(GenealogyStoriesTab.parseHash(location.hash)){try{history.replaceState(null,'',hashPath());}catch{}}return true;
+        }
+        return false;
+      },
+      card:(story,matched)=>GenealogyStories.card(story,page,{matched}),slots:paintWriteSlots,
+      filterChanged:()=>writeHash('push')};
+    return page;
+  }
+  function ensureTab(){
+    if(tab)return tab;
+    tab=GenealogyStoriesTab.create({page:tabPage()});
+    document.querySelector('main').append(tab.element);
+    return tab;
+  }
+  function showStories(ids,{push=false,focus=true}={}){
+    if(!storiesOn())return;
+    if(personDialog.open)personDialog.close();
+    const entering=view!=='stories';
+    ensureTab();
+    view='stories';document.body.classList.add('view-stories');
+    paintViewSwitch();
+    if(entering)tab.open(ids);else tab.setFilter(ids);
+    if(push)writeHash('push');
+    if(focus&&entering)tab.focusHeading();
+  }
+  function showTree({push=false}={}){
+    if(view==='tree')return;
+    if(personDialog.open)personDialog.close();
+    view='tree';document.body.classList.remove('view-stories');
+    tab?.destroy();tab=null;  // the stories are dropped with the tab
+    paintViewSwitch();
+    if(push)writeHash('push');
+  }
+  function setView(next,{filter=[],push=false,focus=true}={}){
+    if(next==='stories')showStories(sanitizeFilter(filter),{push,focus});else showTree({push});
+  }
+  /* The address → the view (the first time the account is known, and on Back/Forward): unknown people are ignored and the
+     address is cleaned. Nothing for a guest or while the stories are off: the address is left as it is. */
+  function readHash(){
+    if(!storiesOn()||!viewReady)return;
+    const parsed=GenealogyStoriesTab.parseHash(location.hash);
+    if(!parsed){if(view==='stories')showTree();return;}
+    const ids=sanitizeFilter(parsed.people);
+    const same=view==='stories'&&tab&&JSON.stringify(tab.filter())===JSON.stringify(ids);
+    if(!same)showStories(ids,{focus:false});
+    const clean=GenealogyStoriesTab.formatHash(ids);
+    if(location.hash!==clean){try{history.replaceState(null,'',hashPath()+clean);}catch{}}
+  }
+  function initView(){
+    if(viewReady||!storiesOn())return;
+    viewReady=true;ensureSwitch();readHash();
+  }
+  window.addEventListener('popstate',readHash);
+  window.addEventListener('hashchange',readHash);
+  /* The switch «Drzewo | Rodzinne historie»: in the toolbar (desktop) and first in the menu (phone). */
+  function switchNav(id){
+    const nav=document.createElement('nav');nav.id=id;nav.className='view-switch';nav.setAttribute('data-i18n-ignore','');
+    for(const name of ['tree','stories']){
+      const item=document.createElement('button');item.type='button';item.dataset.view=name;
+      item.addEventListener('click',()=>{
+        if(view===name)return;
+        const fromMenu=!!item.closest('#mobile-menu');
+        if(fromMenu)responsive.closeMenu();
+        setView(name,{push:true,focus:fromMenu});  // from the toolbar the focus stays on the switch
+        if(fromMenu)setTimeout(()=>{if(view==='stories')tab?.focusHeading();else personButtons.get(state.selected)?.focus({preventScroll:true});},0);
+      });
+      nav.append(item);
+    }
+    return nav;
+  }
+  function ensureSwitch(){
+    if(document.querySelector('#view-switch'))return;
+    document.querySelector('.toolbar').prepend(switchNav('view-switch'));
+    $('mobile-menu').querySelector('.mobile-menu-body').prepend(switchNav('menu-view-switch'));
+    paintViewSwitch();
+  }
+  function removeSwitch(){
+    document.querySelectorAll('.view-switch').forEach(nav=>nav.remove());
+    document.body.classList.remove('view-stories');
+    $('mobile-tab-title').hidden=true;$('mobile-tab-title').textContent='';
+  }
+  function paintViewSwitch(){
+    for(const nav of document.querySelectorAll('.view-switch')){
+      nav.setAttribute('aria-label',t('Sekcja'));
+      for(const item of nav.children){
+        item.textContent=t(item.dataset.view==='tree'?'Drzewo':'Rodzinne historie');
+        if(item.dataset.view===view)item.setAttribute('aria-current','page');else item.removeAttribute('aria-current');
+      }
+    }
+    const title=$('mobile-tab-title');
+    if(!document.querySelector('#view-switch')){title.hidden=true;return;}
+    title.textContent=view==='stories'?t('Rodzinne historie'):'';title.hidden=view!=='stories';
+  }
+  /* A person named in a card of the tab (or in a story opened from it): the tab gives way to the tree, which shows and selects them. */
+  function showPersonInTree(id){
+    if(!people.has(id))return;
+    if(personDialog.open)personDialog.close();
+    showTree({push:true});
+    focusPerson(id,state.scale<.65?.9:state.scale);highlightPerson(id);personButtons.get(id)?.focus({preventScroll:true});
+  }
+  /* A story of a card: the full story in the panel of Details, without a person (only the levels «story» and «edit»). */
+  function openTabStory(storyId){
+    const story=tab?.find(storyId);
+    if(!story||!familyMode||personDialog.open)return;
+    storyPanel={personId:null,level:'story',storyId,storyFrom:'tab',story,scroll:{},notice:null,back:storyId};
+    personDialog.classList.remove('sheet-expanded');$('toggle-person-size').setAttribute('aria-expanded','false');$('toggle-person-size').textContent=t('Rozwiń');
+    if(responsive.mobile){personDialog.classList.add('sheet-expanded');$('toggle-person-size').setAttribute('aria-expanded','true');$('toggle-person-size').textContent=t('Zwiń');}
+    paintStoryLevel();personDialog.showModal();personDialog.scrollTop=0;focusHeading('story-title');
+  }
+  /* The language changed: the open panel is drawn again (a story from the tab keeps its level). */
+  function refreshPanel(){
+    if(!personDialog.open)return;
+    if(storyPanel?.personId===null){paintStoryLevel();return;}
+    if(state.selected)openPerson(state.selected,{preserveView:true});
+  }
+
   // Observation for the browser tests only: tests/family_mock.py defines the test hooks object before the page starts;
   // nothing of the site defines it (tests/test_hosted_build.py), so the published page exposes nothing.
   const hooks=window.GENEALOGY_TEST_HOOKS;  // a plain object only: an element with that id (DOM clobbering) is not it
@@ -893,6 +1052,9 @@
     $('person-details').replaceChildren();shown=null;clearSources();
     if(storyPanel?.editor){storyPanel.editor.flush();storyPanel.editor.dispose();}  // the draft of a new story stays on the device unless the account is leaving (drafts.unbind)
     storyPanel=null;storyState=null;storiesToken++;paintHeading();  // the stories, the list and the story of the old session are gone
+    const leftTab=view==='stories';  // the tab, its stories, the switch and its address go with the family page (STORY-036)
+    tab?.destroy();tab=null;view='tree';viewReady=false;removeSwitch();
+    if(leftTab&&GenealogyStoriesTab.parseHash(location.hash)){try{history.replaceState(null,'',hashPath());}catch{}}
     search.value='';closeSearch();results.replaceChildren();
     portraitState.clear();portraits.reset();hideLoadError();
     familyAccount=null;GenealogySelfLink.unbind();GenealogyMiniCard.unbind();document.querySelectorAll('.mini-card,.mini-member').forEach(element=>element.remove());

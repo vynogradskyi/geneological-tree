@@ -9,9 +9,10 @@
    the mark and the person); a person added by the button has «+» and a ×. The captions are written through GenealogyI18n.t in the language of the moment;
    the page calls paint() when the language changes, the typed text and the focus stay.
 
-   GenealogyStoryEditor.open({page, mode, personId, story}) → controller
+   GenealogyStoryEditor.open({page, mode, personId, story, participants}) → controller
      mode 'new': personId — the person Details were opened from (becomes the first participant); an existing draft of
-                 the account is opened instead of a blank form
+                 the account is opened instead of a blank form. From the tab «Rodzinne historie» (STORY-036) there is no person:
+                 `participants` are the people of its filter (with «+», removable), none without a filter; the draft wins
      mode 'edit': story — the story to change (familyTree/story@1 of the API)
    controller: element, paint(), focusHeading(), requestClose(), dirty(), confirming(), dispose()
    page: {nameOf(personId) → name | null (not in the tree), view(personId) → mini card view | null,
@@ -41,10 +42,11 @@ window.GenealogyStoryEditor = (() => {
   const clone = form => ({title: form.title, body: form.body.map(segment => ({...segment})), participants: [...form.participants], plus: [...(form.plus || [])]});
   const signature = form => JSON.stringify(W().normalize(form));  // what is sent (but the language): a retry reuses the id and the language only while it is the same
 
-  function open({page, mode, personId, story}) {
+  function open({page, mode, personId, story, participants: initial = []}) {
     const uid = `story-editor-${++counter}`, ids = {title: `${uid}-title`, text: `${uid}-text`, heading: `${uid}-heading`};
     const isNew = mode === 'new', drafts = page.drafts;
-    const blank = () => ({title: '', body: [], participants: personId ? [personId] : [], plus: personId ? [personId] : []});
+    const start = personId ? [personId] : [...initial];
+    const blank = () => ({title: '', body: [], participants: [...start], plus: [...start]});
     const state = {
       mode, form: blank(), initial: null, names: new Map(), errors: {}, banner: null, busy: false, search: null, confirm: null, removed: [],
       draftAt: null, dropped: 0, draftPhotos: 0, attempt: null, baseVersion: story?.version ?? null, disposed: false, draftFailed: false, timer: 0
@@ -165,7 +167,7 @@ window.GenealogyStoryEditor = (() => {
       const name = page.nameOf(personId);
       ref.eyebrow.hidden = isNew;
       ref.eyebrow.textContent = isNew ? '' : t('Edycja historii');
-      ref.heading.textContent = isNew ? t('Nowa historia · {value}', {value: name ?? ''}) : story.title;
+      ref.heading.textContent = isNew ? (personId ? t('Nowa historia · {value}', {value: name ?? ''}) : t('Nowa historia')) : story.title;
       if (!isNew) { ref.heading.setAttribute('data-i18n-ignore', ''); ref.heading.lang = story.language; } else ref.heading.removeAttribute('data-i18n-ignore');
       ref.help.textContent = t(isNew ? 'Historia stanie się widoczna dla wszystkich zalogowanych członków rodziny zaraz po „Zapisz”. Goście jej nie widzą.' : 'Zmiany staną się widoczne dla wszystkich zalogowanych członków rodziny zaraz po „Zapisz”. Goście tej historii nie widzą.');
       ref.titleLabel.textContent = t('Tytuł historii'); ref.titleHint.textContent = t('Najwyżej {value} znaków.', {value: W().LIMITS.title});

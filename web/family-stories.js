@@ -1,6 +1,6 @@
 /* Reading the family stories (STORY-032, design-rules «Секция «Истории» в Details», «Участники и отметки», «Полная
-   история», «Состояния»): the section «Historie» of Details, the temporary list «Wszystkie historie (N)» (until the tab
-   of STORY-036) and the full story, all inside the panel of Details. Only the family mode draws them; a guest never
+   история», «Состояния»): the section «Historie» of Details and the full story inside the panel of Details, and the card of a story of the tab
+   «Rodzinne historie» (STORY-036; the tab itself is web/stories-tab.js). Only the family mode draws them; a guest never
    gets here (no section, no request).
 
    The text of a story is the author's: it is never translated (data-i18n-ignore on every part that carries it) and never
@@ -8,14 +8,16 @@
    written through GenealogyI18n.t in the language of the moment: the page draws the screen again on a change of language.
 
    GenealogyStories.section(state, page)   <section> «Historie»: state {status: loading|error|ready, list, error, name}
-   GenealogyStories.list(list, page)       the temporary list of every story of the person (same rows)
+   GenealogyStories.card(story, page, {matched}) the card of the tab: title, author and date, 3 lines of the text, the thumbnail of
+                                           the first photo, the chips of the participants (those in `matched` — a Set of personIds
+                                           of the filter — marked); page.showPerson(personId) for a chip, page.openStory(id) for the card
    GenealogyStories.full(story, page)      the full story
    GenealogyStories.excerpt(story, nameOf) the plain text of a story (mentions as plain text), for the rows
    GenealogyStories.mentionLabel(segment, nameOf)  what a mention shows: its own text, or the name as on the card
    page: {nameOf(personId) → name in the current language | null (not in the tree), miniCard(personId) → element,
           open(personId) (a person in the tree), openStory(id), openAll(), retry(), failureText(error),
           photoUrl(story, photo, kind) → Promise<url>, openPhoto(story, index) (STORY-034: the thumbnail of a row, the gallery)}
-   Headings the page focuses and names the panel by: the full story <h2 id="story-title">, the list <h2 id="stories-list-title">.
+   Heading the page focuses and names the panel by: the full story <h2 id="story-title">.
    GenealogyStories.manage(story, page)    «Edytuj» and «Usuń» (STORY-033) with the confirmation of the delete, in the slot
                                            [data-write-slot="story-manage"]; page.edit(story, button), page.remove(story) →
                                            promise (rejects with SourceError; the screen then shows the failure and «Spróbuj ponownie»)
@@ -127,14 +129,32 @@ window.GenealogyStories = (() => {
     return authored(element);
   }
 
-  function list(stories, page) {
-    const element = make('section', 'stories-list');
-    element.append(make('h2', 'stories-list-title', t('Wszystkie historie ({value})', {value: stories.length})));
-    element.querySelector('h2').id = 'stories-list-title';
-    const rows = make('div', 'story-rows');
-    rows.append(...stories.map(story => row(story, page)));
-    element.append(rows);
-    return authored(element);
+  /* The card of the tab (STORY-036): the same row as in Details (title, author and date, the text, the thumbnail) with 3 lines of
+     the text, and under it the chips of the participants: those of the filter are marked (not by colour alone). A person who is
+     no longer in the tree stays as the saved name without a link. */
+  function card(story, page, {matched = new Set()} = {}) {
+    const article = make('article', 'story-card');
+    article.dataset.storyId = story.id;
+    const open = row(story, page);
+    open.classList.add('story-card-open');
+    const chips = make('div', 'story-card-chips');
+    for (const participant of story.participants) {
+      const name = page.nameOf(participant.personId);
+      if (name === null) { chips.append(authored(make('span', 'story-chip-gone', participant.savedName || '—'))); continue; }
+      const chip = make('button', 'story-chip');
+      chip.type = 'button';
+      chip.dataset.personId = participant.personId;
+      chip.append(authored(make('span', 'story-chip-name', name)));
+      if (matched.has(participant.personId)) {
+        chip.classList.add('on');
+        chip.append(make('span', 'sr-only', `, ${t('w filtrze')}`));
+      }
+      chip.setAttribute('aria-label', `${name}${matched.has(participant.personId) ? `, ${t('w filtrze')}` : ''}. ${t('Pokaż w drzewie')}`);
+      chip.addEventListener('click', () => page.showPerson(participant.personId));
+      chips.append(chip);
+    }
+    article.append(open, chips);
+    return authored(article);
   }
 
   /* A mention of the full story: a link to the person in the tree, or (the person was removed or merged) the saved text
@@ -250,5 +270,5 @@ window.GenealogyStories = (() => {
     return authored(box);
   }
 
-  return {section, list, full, manage, excerpt, mentionLabel, SHOWN};
+  return {section, card, full, manage, excerpt, mentionLabel, skeleton, SHOWN};
 })();

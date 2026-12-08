@@ -374,6 +374,13 @@ Two parts that are released one after the other, platform first. The stories fla
 - **Rollback.** Site: `git revert` of the site commit and push (photos already stored stay and are read by nothing). Platform API: `gcloud run services update-traffic platform-api --region europe-west1 --to-revisions <previous revision>=100`. Rules: publish the saved ruleset again. Bucket: remove the one lifecycle rule and the one CORS entry that `family:storage` added.
 - **Backup.** Stories and their photos are exported together: `npm run family:stories -- --export --project vynogradskyi-platform --output <file outside Git> --photos-dir <private folder outside Git>`; restore into an empty target with the same two options (checksums verified). Both stay out of Git.
 
+## Family stories tab (STORY-036)
+
+- Site only (push to `main`); platform, Rules, indexes and Cloud Run variables are not changed: the tab uses the existing `GET /v1/family-tree/stories` without `people` (every story, newest first, `limit` up to 100, `nextCursor`) and the stories flag `FAMILY_TREE_STORIES_ENABLED`, which **stays `false` in production**; with it off `/me` answers `stories:false`, so there is no switch, no tab and no `/stories` request.
+- New file of the site: `web/stories-tab.js` (in `index.html`, `scripts/readonly_assets.py` and the `CODE` set of `tests/test_story_privacy.py`); it ships with the site and the `file://` package like the rest of `web/` and holds no story.
+- Check after release (flag off): guest - no switch, no menu item, `#stories` in the address changes nothing and no request goes to Firebase, the API or Storage; family member - Details open, no section "Historie", no `/stories` in the network log, no switch. Check with the flag on (staging or owner's test only, never in production before the decision): the switch, the tab, the filter, the address `#stories?people=...`, sign-out on the tab.
+- Rollback: `git revert` of the site commit and push; nothing is stored by the tab.
+
 ## Разделение доставки platform и дерева
 
 | Изменение | Где реализовать и выпускать |

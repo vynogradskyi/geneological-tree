@@ -7,7 +7,8 @@
      GET <api>/v1/family-tree/me — who the account is in the tree (STORY-030), never kept beyond the session;
      POST <api>/v1/family-tree/me/link {personId} — the self-link of an unlinked account (STORY-031), the same answer;
      GET <api>/v1/family-tree/stories?people=<id>&limit=100[&cursor=] — the stories of a person, newest first, every
-     page (STORY-032; no ETag, never kept: the screen holds them while it shows them);
+     page (STORY-032; no ETag, never kept: the screen holds them while it shows them); without `people` — every story
+     of the family, up to STORY_PAGES pages (the tab of STORY-036);
      GET /stories/<id>, POST /stories (id made by the client: a repeat of the same story is answered 200, no duplicate),
      PUT /stories/<id> (baseVersion), DELETE /stories/<id>?baseVersion= — writing a story (STORY-033). A failed write is
      a SourceError: validation (400, `code`), forbidden (403, `code` forbidden | not_linked), notfound (404), conflict
@@ -153,14 +154,14 @@ window.GenealogyFamilySource = (() => {
       return account(text, '/me/link');
     }
 
-    /* GET /stories?people=<id> (STORY-032): every story of the person, newest first by the date of adding, page after
-       page (the cursor of the server). 404: the stories API is off (SourceError 'notfound'). Never cached. */
-    async function stories(personId) {
-      if (typeof personId !== 'string' || !PERSON.test(personId)) throw new SourceError('notfound', 'Not a person of the tree');
+    /* GET /stories[?people=<ids>] (STORY-032, STORY-036): every story of the people (all the stories without `people`), newest
+       first by the date of adding, page after page (the cursor of the server). 404: the stories API is off (SourceError
+       'notfound'). Never cached. */
+    async function storyPages(people) {
       const found = [], seen = new Set();
       let cursor = null;
       for (let page = 0; page < STORY_PAGES; page++) {
-        const path = `/stories?people=${encodeURIComponent(personId)}&limit=${STORY_PAGE}${cursor ? '&cursor=' + encodeURIComponent(cursor) : ''}`;
+        const path = `/stories?${people ? `people=${encodeURIComponent(people)}&` : ''}limit=${STORY_PAGE}${cursor ? '&cursor=' + encodeURIComponent(cursor) : ''}`;
         stats.api++;
         const body = await send(api + PREFIX + path, {Accept: 'application/json'}, 'api', {}, async response => {
           if (!response.ok) throw new SourceError(typeOf(response.status), `HTTP ${response.status}: /stories`, {status: response.status});
@@ -175,6 +176,12 @@ window.GenealogyFamilySource = (() => {
       }
       return found;
     }
+    async function stories(personId) {
+      if (typeof personId !== 'string' || !PERSON.test(personId)) throw new SourceError('notfound', 'Not a person of the tree');
+      return storyPages(personId);
+    }
+    /* Every story of the family (the tab «Rodzinne historie», STORY-036): the same list without a filter. */
+    const allStories = () => storyPages(null);
 
     /* Writing a story (STORY-033). One request, no automatic repeat except the fresh token of a 401 (send): the screen
        decides what a failure means. The answer of a write is one story (familyTree/story@1) or, for DELETE, nothing. */
@@ -316,6 +323,7 @@ window.GenealogyFamilySource = (() => {
       me,
       linkSelf,
       stories,
+      allStories,
       story: oneStory,
       createStory,
       updateStory,

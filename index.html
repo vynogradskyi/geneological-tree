@@ -34,6 +34,7 @@
   <script defer src="web/mini-card.js"></script>
   <script defer src="web/self-link.js"></script>
   <script defer src="web/family-stories.js"></script>
+  <script defer src="web/stories-tab.js"></script>
   <script defer src="web/story-write.js"></script>
   <script defer src="web/story-photos.js"></script>
   <script defer src="web/story-mentions.js"></script>
@@ -42,7 +43,7 @@
 </head>
 <body>
   <header class="page-header">
-    <div class="mobile-title"><span>Drzewo rodzinne <span id="family-badge-mobile" class="family-badge" hidden>Dane z bazy</span></span><small id="mobile-root-name" data-i18n-ignore></small></div>
+    <div class="mobile-title"><span>Drzewo rodzinne <span id="family-badge-mobile" class="family-badge" hidden>Dane z bazy</span></span><small id="mobile-root-name" data-i18n-ignore></small><small id="mobile-tab-title" data-i18n-ignore hidden></small></div>
     <div id="desktop-identity"><div id="identity" class="identity"><span class="eyebrow">HISTORIA MOJEJ RODZINY</span><h1>Moje drzewo genealogiczne</h1><p>Autor/Autorka: <span id="author-name"></span> <span class="separator">·</span> <span id="summary"></span></p></div></div>
     <div id="desktop-actions"><div id="header-actions" class="header-actions"><label class="language-control"><span>Język</span><select id="language-select" aria-label="Język"><option value="pl" lang="pl">Polski</option><option value="ru" lang="ru">Русский</option><option value="en" lang="en">English</option><option value="uk" lang="uk">Українська</option></select></label><div id="family-account" class="family-account" hidden><button id="family-sign-in" type="button" class="family-sign-in">Zaloguj się</button><span id="family-user" class="family-user" hidden><span id="family-badge" class="family-badge">Dane z bazy</span><span id="family-email" class="family-email" data-i18n-ignore></span><button id="family-sign-out" type="button">Wyloguj się</button></span></div><button class="primary" id="download-pdf" type="button" aria-label="Pobierz PDF"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><span>Pobierz PDF</span></button></div></div>
     <button id="open-mobile-menu" class="menu-toggle" type="button" aria-haspopup="dialog" aria-controls="mobile-menu">Menu</button>

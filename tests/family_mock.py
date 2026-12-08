@@ -57,6 +57,7 @@ ACCESS = {'u-member': 'viewer', 'u-member2': 'viewer', 'u-none': None, 'u-disabl
 # Links of the accounts to cards (STORY-030, GET /me): member is the mother of the synthetic tree, member2 is not linked.
 LINKS = {'u-member': 'person_0003', 'u-admin': 'person_0001', 'u-gone': 'person_0099'}  # u-gone: an author whose card left the tree
 STORIES = json.loads((Path(__file__).resolve().parent / 'fixtures/stories/e2e.json').read_text(encoding='utf-8'))['stories']
+TAB_STORIES = json.loads((Path(__file__).resolve().parent / 'fixtures/stories/tab.json').read_text(encoding='utf-8'))['stories']  # STORY-036: 32 stories, P1..P5 = person_0001..0005
 STORY_ID = re.compile(r'[A-Za-z0-9]{20}')
 PERSON_ID = re.compile(r'person_[0-9]{4,}')
 LIMITS = {'title': 200, 'text': 20000, 'mention': 100, 'segments': 2000, 'mentions': 200, 'participants': 50}
@@ -167,6 +168,11 @@ class FamilyMock:
         self.lock = threading.Lock()
 
     # -- helpers for the tests -------------------------------------------------------------------------------
+    def load_stories(self, stories):
+        """The server holds exactly these stories (STORY-036: the sets of the tab, 0, 1 or 32 of them)."""
+        self.stories = {story['id']: json.loads(json.dumps(story)) for story in stories}
+        return self
+
     def requests(self, kind=None, contains=''):
         return [item for item in self.log if (kind is None or item['kind'] == kind) and contains in item['url']]
 

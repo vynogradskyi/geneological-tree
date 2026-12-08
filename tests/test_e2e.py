@@ -3094,7 +3094,7 @@ MENTION_BLUE, ADD_STORY = 'rgb(43, 94, 167)', '+ Dodaj historię'
 LOCALES = {lang: json.loads((ROOT_DIR / f'locales/{lang}.json').read_text(encoding='utf-8')) for lang in ('pl', 'ru', 'en', 'uk')}
 STORY_TITLES = [story['title'] for story in family_mock.STORIES if story['title'] not in LOCALES['pl']]  # not «Rodzina»: a text of the page too
 STORY_KEYS = ['Historie', '+ Dodaj historię', 'Wszystkie historie ({value}) →', 'Autor', 'dodano {value}', 'Uczestnicy ({value})',
-              'Wczytuję historie…', 'Nie udało się wczytać historii. Spróbuj ponownie.', 'HISTORIA', 'HISTORIE', 'Członek rodziny',
+              'Wczytuję historie…', 'Nie udało się wczytać historii. Spróbuj ponownie.', 'HISTORIA', 'Członek rodziny',
               '{value}: nie ma jeszcze historii. Opowiedz pierwszą — pojawi się u wszystkich jej uczestników.']
 
 
@@ -3240,30 +3240,30 @@ class FamilyStories(FamilyCase):
         order = ui.page.eval_on_selector_all('#person-details > section', 'els => els.map(e => e.className)')
         self.assertLess(next(i for i, n in enumerate(order) if 'life-section' in n), next(i for i, n in enumerate(order) if 'family-section' in n))
 
-    # TC-STORY-032-02 (criterion 3), without STORY-036
-    def test_TC_STORY_032_02_all_stories_in_the_same_panel_and_back(self):
+    # TC-STORY-032-02 (criterion 3) with STORY-036 (owner decision 08.12.2026): «Wszystkie historie (N) →» opens the tab with the filter of the person
+    def test_TC_STORY_032_02_all_stories_open_the_tab_with_the_person_filter_and_back(self):
         ui = self.reader()
         section = self.open_person(ui, P5)
         section.locator('.stories-all').click()
-        expect(ui.page.locator('#stories-list-title')).to_have_text('Wszystkie historie (5)')
-        self.assertEqual(ui.page.evaluate('document.querySelectorAll("dialog[open]").length'), 1)
-        self.assertEqual(self.titles(ui), self.newest(P5))
-        self.assertEqual(ui.page.evaluate('document.activeElement.id'), 'stories-list-title')
+        tab = ui.page.locator('#stories-tab')
+        expect(tab).to_be_visible()
+        self.assertFalse(ui.dialog_open())  # the panel is closed, the tab is a view of the page (not a new dialog)
+        expect(ui.page.locator('#stories-tab-title')).to_be_focused()
+        self.assertEqual(ui.page.evaluate('location.hash'), f'#stories?people={P5}')
+        expect(tab.locator('.filter-chip')).to_have_count(1)
+        expect(tab.locator('.filter-chip-name')).to_have_text('Anna Testowa')
+        expect(tab.locator('.story-card')).to_have_count(5)
+        self.assertEqual(tab.locator('.story-card .story-row-title').evaluate_all('els => els.map(e => e.textContent)'), self.newest(P5))
+        # a story of the card: the full story in the panel, the way back is the tab (owner decision 08.12.2026: the list is the tab now)
+        tab.locator('.story-card', has=ui.page.locator('.story-row-title', has_text='Anna: pierwsza historia')).locator('.story-card-open').click()
+        expect(ui.page.locator('#story-title')).to_have_text('Anna: pierwsza historia')
         back = ui.page.locator('#story-back')
-        expect(back).to_have_text('‹Anna Testowa')
-        self.assertEqual(back.get_attribute('aria-label'), 'Wróć do karty: Anna Testowa')
-        # a story of the list goes back to the list (owner decision 08.12.2026)
-        self.open_story(ui, 'Anna: pierwsza historia')
-        self.assertEqual(ui.page.locator('#story-back').get_attribute('aria-label'), 'Wróć do listy historii: Anna Testowa')
-        ui.page.click('#story-back')
-        expect(ui.page.locator('#stories-list-title')).to_be_visible()
-        self.assertEqual(ui.page.evaluate('document.activeElement.querySelector(".story-row-title")?.textContent'), 'Anna: pierwsza historia')
-        ui.page.click('#story-back')
-        expect(self.section(ui)).to_be_visible()
-        expect(ui.page.locator('#person-name')).to_have_text('Anna Testowa')
-        self.assertEqual(ui.page.evaluate('document.activeElement.className'), 'stories-all')
-        self.assertEqual(ui.page.locator('#story-back').count(), 0)
-        self.assertEqual(len(self.stories_requests(ui)), 1)  # the list and the way back need no request
+        expect(back).to_have_text('‹Rodzinne historie')
+        self.assertEqual(back.get_attribute('aria-label'), 'Wróć do: Rodzinne historie')
+        back.click()
+        self.assertFalse(ui.dialog_open())
+        self.assertEqual(ui.page.evaluate('document.activeElement.closest(".story-card")?.dataset.storyId'), STORY['Anna: pierwsza historia']['id'])
+        self.assertEqual(len(self.stories_requests(ui)), 2)  # the list of the person and the stories of the tab; the way back needs none
 
     # TC-STORY-032-03 (criterion 5)
     def test_TC_STORY_032_03_one_story_of_two_people_changes_and_goes_for_both(self):
@@ -3558,11 +3558,9 @@ class FamilyStories(FamilyCase):
         for viewport, mobile in sizes:
             with self.subTest(viewport=f"{viewport['width']}x{viewport['height']}"):
                 ui = self.reader(viewport=viewport, mobile=mobile)
-                for level in ('details', 'all', 'story'):
+                for level in ('details', 'story'):
                     if level == 'details':
                         self.open_person(ui, P5)
-                    elif level == 'all':
-                        self.section(ui).locator('.stories-all').click()
                     else:
                         self.open_story(ui, MENTIONS)
                     ui.page.wait_for_timeout(150)
@@ -3592,32 +3590,24 @@ class FamilyStories(FamilyCase):
         self.assertTrue(ui.dialog_open())
         self.assertEqual(ui.page.evaluate('document.activeElement.dataset.storyId'), self.newest_ids(P5)[1])
         section.locator('.stories-all').focus()
-        ui.page.keyboard.press('Enter')
-        expect(ui.page.locator('#stories-list-title')).to_be_focused()
-        ui.page.locator('#person-details .story-row').nth(4).focus()
-        ui.page.keyboard.press('Enter')
-        ui.page.keyboard.press('Escape')  # the story → the list
-        expect(ui.page.locator('#stories-list-title')).to_be_visible()
-        self.assertEqual(ui.page.evaluate('document.activeElement.dataset.storyId'), self.newest_ids(P5)[4])
-        ui.page.keyboard.press('Escape')  # the list → Details
-        self.assertTrue(ui.dialog_open())
-        expect(ui.page.locator('#person-name')).to_be_visible()
-        self.assertEqual(ui.page.evaluate('document.activeElement.className'), 'stories-all')
-        ui.page.keyboard.press('Escape')  # Details close as before
+        ui.page.keyboard.press('Enter')  # the tab of the stories with the filter of the person (STORY-036), the panel closes
         self.assertFalse(ui.dialog_open())
+        expect(ui.page.locator('#stories-tab-title')).to_be_focused()
+        ui.page.keyboard.press('Escape')  # nothing is open: the tab stays
+        expect(ui.page.locator('#stories-tab')).to_be_visible()
 
     def test_TC_STORY_032_09_escape_goes_back_once_even_if_the_browser_also_sends_cancel(self):
         """Review of 08.12.2026: a handled Escape followed by «cancel» (Safari/Firefox) must not close the panel as well."""
         ui = self.reader()
         section = self.open_person(ui, P5)
-        section.locator('.stories-all').click()
-        expect(ui.page.locator('#stories-list-title')).to_be_visible()
+        section.locator('.story-row').first.click()
+        expect(ui.page.locator('#story-title')).to_be_visible()
         ui.page.evaluate("""() => { const d = document.getElementById('person-dialog');
             d.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
             window.__cancelPrevented = !d.dispatchEvent(new Event('cancel', {cancelable: true})); }""")  # not prevented would mean: the browser closes the panel
         self.assertTrue(ui.page.evaluate('window.__cancelPrevented'))
         self.assertTrue(ui.dialog_open())
-        expect(ui.page.locator('#person-name')).to_be_visible()  # one level back (the list → Details), not two
+        expect(ui.page.locator('#person-name')).to_be_visible()  # one level back (the story → Details), not two
         self.assertTrue(ui.page.evaluate("!document.getElementById('person-dialog').dispatchEvent(new Event('cancel', {cancelable: true}))"))
         self.assertTrue(ui.dialog_open())  # a «cancel» right after the handled Escape is swallowed
         ui.page.wait_for_timeout(200)
@@ -3672,7 +3662,8 @@ class FamilyStories(FamilyCase):
         expect(section.locator('.story-row')).to_have_count(3)
         self.assertEqual(section.locator('.stories-error').count(), 0)
         section.locator('.stories-all').click()
-        expect(ui.page.locator('#stories-list-title')).to_have_text('Wszystkie historie (5)')
+        expect(ui.page.locator('#stories-tab .story-card')).to_have_count(5)
+        self.assertEqual(ui.page.locator('#stories-tab .stories-error').count(), 0)
 
     def test_TC_STORY_032_07_a_faulty_cursor_does_not_repeat_a_story(self):
         ui = self.reader()
@@ -3682,9 +3673,8 @@ class FamilyStories(FamilyCase):
         ui.mock.api_fault = lambda path: (200, page) if path.startswith(PREFIX + '/stories?') else None  # every page is the same
         section = self.open_person(ui, P5)
         section.locator('.stories-all').click()
-        expect(ui.page.locator('#stories-list-title')).to_have_text('Wszystkie historie (4)')
-        self.assertEqual(len(self.titles(ui)), 4)
-        self.assertEqual(len(set(ui.page.eval_on_selector_all('#person-details .story-row', 'els => els.map(e => e.dataset.storyId)'))), 4)
+        expect(ui.page.locator('#stories-tab .story-card')).to_have_count(4)
+        self.assertEqual(len(set(ui.page.eval_on_selector_all('#stories-tab .story-card', 'els => els.map(e => e.dataset.storyId)'))), 4)
 
     def test_TC_STORY_032_08_a_late_answer_of_the_previous_person_or_after_sign_out_is_not_shown(self):
         ui = self.reader()
@@ -3745,9 +3735,7 @@ class FamilyStories(FamilyCase):
                 ui.wait_family()
                 ui.page.wait_for_function('window.GENEALOGY_TEST_HOOKS.account?.()?.known === true')
                 section = self.open_person(ui, P5)
-                section.locator('.stories-all').click()
-                expect(ui.page.locator('#story-back')).to_be_visible()
-                for level in ('all', 'story'):
+                for level in ('story',):
                     if level == 'story':
                         ui.page.locator('#person-details .story-row').first.click()
                         expect(ui.page.locator('#story-title')).to_be_visible()
@@ -3767,8 +3755,6 @@ class FamilyStories(FamilyCase):
                     self.assertEqual(metrics['padding'], '4px 6px', level)
                     if size['width'] <= 390:
                         self.assertGreater(metrics['lines'], 1, level)  # the long name wraps
-                    if level == 'all':
-                        ui.page.locator('#person-details .story-row').first.scroll_into_view_if_needed()
                 ui.close()
                 self.ui = None
 

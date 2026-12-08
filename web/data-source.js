@@ -10,6 +10,7 @@
      me()                      (family mode only) the account in the tree: familyTree/me@1, STORY-030
      linkSelf(personId)        (family mode only) the self-link of an unlinked account: familyTree/me@1, STORY-031
      stories(personId)         (family mode only) every story of a person, newest first: familyTree/story@1, STORY-032
+     allStories()              (family mode only) every story of the family, newest first (STORY-036)
      story(id), createStory(body), updateStory(id, body), deleteStory(id, baseVersion)
                                (family mode only) one story and its writing, STORY-033
      uploadStoryPhoto(fileId, file, type, {onProgress, signal}), discardStoryPhoto(fileId), storyPhotoBlob(storyId, photo, kind)
@@ -137,6 +138,16 @@ window.GenealogyDataSource = (() => {
       const session = this.session;
       let value;
       try { value = await this.transport.stories(personId); }
+      catch (error) { throw session.closed ? stale() : error; }
+      if (session.closed) throw stale();
+      return value;
+    }
+    /* Every story of the family (STORY-036, the tab «Rodzinne historie»): the same rules as stories(). */
+    async allStories() {
+      if (!this.transport.allStories) throw new SourceError('notfound', 'No stories in this mode');
+      const session = this.session;
+      let value;
+      try { value = await this.transport.allStories(); }
       catch (error) { throw session.closed ? stale() : error; }
       if (session.closed) throw stale();
       return value;
