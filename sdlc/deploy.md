@@ -326,7 +326,9 @@ EOF
 - Назначение связи — после `npm run access -- grant` (без `--apply` — только проверка и план):
   `npm run family:member -- link --project vynogradskyi-platform --uid USER_UID --person person_0001 [--by ADMIN_UID] --apply`;
   смена — тот же `link` с другим `--person`; снятие — `unlink --uid USER_UID --apply`; просмотр — `show --uid USER_UID`. Связать можно только аккаунт с действующим правом `familyTree` (или admin) и только с человеком из `personOrder`; снять — всегда. Каждое изменение пишется в закрытый `apps/familyTree/memberAudit`; `access/{uid}` команда не меняет. Вывод — только `personId`.
-- Откат: прежняя ревизия `platform-api` (`/me` → 404, сайт работает как до STORY-030); назначенные связи остаются и используются API историй.
+- Выпущено 08.12.2026 (решение владельца «Да, пуш и выпуск», devops): platform `fa9bd40`; Firestore ruleset `a8050270-622a-49f7-bb54-42cc05e4920f` (прежний `1343c56d-c745-4659-b095-fb8edb3175f3`); ревизия `platform-api-00008-cwb` (прежняя `platform-api-00007-vbj`), переменные прежние, `FAMILY_TREE_STORIES_ENABLED=false`; копии для отката — `../platform/backups/story-030-20261208/` (вне Git). Затем сайт — push `main`.
+- Откат: `gcloud run services update-traffic platform-api --region europe-west1 --project vynogradskyi-platform --to-revisions platform-api-00007-vbj=100` (`/me` → 404, сайт работает как до STORY-030); назначенные связи остаются и используются API историй. Rules откатывать незачем (добавлен только явный запрет).
+- Firebase Rules REST API с пользовательскими ADC требует заголовок `x-goog-user-project: vynogradskyi-platform`, иначе 403 `SERVICE_DISABLED`.
 
 ## Разделение доставки platform и дерева
 
