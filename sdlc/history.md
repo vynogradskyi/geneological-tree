@@ -6,6 +6,7 @@
 
 | Дата | Задача | Что сделано |
 |---|---|---|
+| 2026-12-08 | STORY-032 | Чтение историй в Details и полная история в режиме «семья»; сайт 6583f92; флаг off |
 | 2026-12-08 | STORY-031 | Самопривязка: POST /me/link, memberLocks; Rules da003ad9, platform-api-00009-fx2; флаг off |
 | 2026-12-08 | STORY-030 | Связь аккаунт → карточка: `family:member`, `/me`, мини-карточка; platform-api-00008-cwb |
 | 2026-12-08 | STORY-029 | Rules, индекс stories, platform-api-00007-vbj в production; флаг историй выключен |
