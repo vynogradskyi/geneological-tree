@@ -6,6 +6,7 @@
 
 | Дата | Задача | Что сделано |
 |---|---|---|
+| 2026-12-08 | STORY-031 | Самопривязка: POST /me/link, memberLocks; Rules da003ad9, platform-api-00009-fx2; флаг off |
 | 2026-12-08 | STORY-030 | Связь аккаунт → карточка: `family:member`, `/me`, мини-карточка; platform-api-00008-cwb |
 | 2026-12-08 | STORY-029 | Rules, индекс stories, platform-api-00007-vbj в production; флаг историй выключен |
 | 2026-12-07 | EPIC-001 | Истории: решения, правила, макет; стори STORY-028…038, 79 тест-кейсов |
