@@ -6,6 +6,7 @@ Source materials for data tasks are kept locally in `Data/Sources/<date>_<ID or 
 
 | Date | Task | What was done |
 |---|---|---|
+| 2026-12-08 | STORY-034 | Family story photos: upload, gallery, thumbnails; site c8e157e; platform-api-00010-bfm; flag off |
 | 2026-12-08 | STORY-033 | Create, edit, delete a family story in Details editor with device draft; site 98d9156; flag off |
 | 2026-12-08 | STORY-032 | Reading stories in Details and full story in "family" mode; site 6583f92; flag off |
 | 2026-12-08 | STORY-031 | Self-link: POST /me/link, memberLocks; Rules da003ad9, platform-api-00009-fx2; flag off |
