@@ -391,6 +391,7 @@ Two parts, released one after the other, **platform first**. The stories flag `F
 - **Rollback.** Site: `git revert` of the site commit and push (the comments stay stored in platform and are read by nothing). Platform API: `gcloud run services update-traffic platform-api --region europe-west1 --to-revisions <previous revision>=100` (the stories keep working without comments; an older API has no `commentCount`, the site reads it as 0).
 - **Backup.** Comments are exported with the stories: `npm run family:stories -- --export --project vynogradskyi-platform --output <file outside Git> [--photos-dir <private folder outside Git>]`; restore into an empty target with the same options as for the stories (the export is validated strictly: ids, authors, dates, the text unchanged, at most 200 per story). The export stays out of Git; no audit or log keeps the text of a comment.
 - **Not performed.** M-STORY-037-01 (the keyboard of a real iPhone Safari and Android Chrome does not cover the field and "Wyślij"): the owner has no phone check.
+- **Released 2026-12-09.** Platform: `platform-api-00011-dds` (built from `release/story-037`; previous `platform-api-00010-bfm` is the rollback target), flag off. Site: `e0a93ff`.
 
 ## Разделение доставки platform и дерева
 
