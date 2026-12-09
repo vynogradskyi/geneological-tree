@@ -6,6 +6,7 @@ Source materials for data tasks are kept locally in `Data/Sources/<date>_<ID or 
 
 | Date | Task | What was done |
 |---|---|---|
+| 2026-12-09 | STORY-038 | Likes on family stories: heart toggle, likers list, counters; site eb78dfe; platform-api-00014-vf6; flag off |
 | 2026-12-09 | STORY-037 | Comments on family stories: list, form, delete, counters; site e0a93ff; platform-api-00011-dds; flag off |
 | 2026-12-09 | STORY-036 | Family stories tab with people filter, #stories address, add from tab; site 57f6e55; flag off |
 | 2026-12-08 | STORY-035 | "@" mentions in story text: suggestions, own mark text, @N participants, Restore; site d3f55b7; flag off |
