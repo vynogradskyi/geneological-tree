@@ -77,7 +77,7 @@
   const viewArea=()=>{const left=$('generation-scale').offsetWidth;return {left,width:Math.max(1,viewport.clientWidth-left),centerX:(viewport.clientWidth+left)/2};};
   function updateGenerations(){generations.update(state);}
   personDialog.addEventListener('close',()=>{
-    GenealogyStoryComments.reset();  // the comments of a story live while it is open (STORY-037)
+    GenealogyStoryComments.reset();GenealogyStoryLikes.reset();  // the comments and the likes of a story live while it is open (STORY-037/038)
     if(storyPanel?.editor){const editor=storyPanel.editor;storyPanel.editor=null;editor.flush();editor.dispose();storyPanel.level=storyPanel.editFrom||'details';}  // the panel closed with the editor open: the draft is on the device, the form is gone
     if(storyPanel&&storyPanel.personId===null){const back=storyPanel.back;storyPanel=null;if(back==='add')tab?.focusAdd();else tab?.focusCard(back);return;}  // a story opened from the tab (STORY-036): the focus goes back to its card, the tree is not touched
     if(sheetReturn){Object.assign(state,sheetReturn);sheetReturn=null;transform();}personButtons.get(state.selected)?.focus({preventScroll:true});});
@@ -529,8 +529,8 @@
     if(kind==='story-manage')return storiesOn()&&shownStory()?.canEdit?'manage':null;
     if(kind==='add-story-empty'||kind==='tab-add')return canAddStory()?'add':null;
     if(kind==='tab-note')return canLinkSelf()?'notice':null;
-    if(kind==='comment-form')return canAddStory()?'comment':canLinkSelf()?'notice':null;  // the form of a linked account, the notice of an unlinked one (STORY-037); a guest has no comments at all
-    if(kind==='story-actions')return null;  // the likes of STORY-038 will have their own place; the notice of an unlinked account is in the place of the comment form
+    if(kind==='comment-form')return canAddStory()?'comment':null;  // the form of a linked account (STORY-037); a guest has no comments at all
+    if(kind==='story-actions')return canAddStory()?'like':canLinkSelf()?'notice':null;  // the heart of a linked account (STORY-038), the one notice of the self-link of an unlinked one (it covers the comments too)
     if(canLinkSelf())return 'notice';
     return kind==='add-story'&&canAddStory()?'add':null;
   }
@@ -546,6 +546,7 @@
       if(want==='notice'&&!slot.querySelector('.self-link-notice'))slot.replaceChildren(GenealogySelfLink.notice());
       else if(want==='add'&&!slot.querySelector('.story-add'))slot.replaceChildren(addStoryButton());
       else if(want==='comment'&&!slot.querySelector('.comment-form'))slot.replaceChildren(GenealogyStoryComments.form());
+      else if(want==='like'&&!slot.querySelector('.story-like'))slot.replaceChildren(GenealogyStoryLikes.button());
       else if(want==='manage'&&!slot.querySelector('.story-manage'))slot.replaceChildren(GenealogyStories.manage(shownStory(),managePage()));
       else if(!want)slot.replaceChildren();
       slot.hidden=!want;
@@ -632,7 +633,7 @@
     return {
       nameOf:id=>people.has(id)?fullName(people.get(id)):null,
       miniCard:id=>GenealogyMiniCard.forPerson(id),
-      language:()=>I.language,escapeHandled:markEscape,comments:commentsApi,storyGone:commentsStoryGone,commentCount:patchCommentCount,
+      language:()=>I.language,escapeHandled:markEscape,comments:commentsApi,storyGone:commentsStoryGone,commentCount:patchCommentCount,likes:likesApi,likeState:patchLikeState,myPersonId:()=>familyAccount?.personId||null,
       open:goToPerson,openStory,openAll,failureText:storiesFailure,photoUrl:storyPhotoUrl,openPhoto:openStoryPhoto,notice:()=>storyPanel?.level==='story'?storyPanel.notice||null:null,
       retry:()=>{if(!storyPanel)return;startStories(storyPanel.personId);paintStories();const section=$('person-details').querySelector('[data-stories-section]');if(section){section.tabIndex=-1;section.focus({preventScroll:true});}}
     };
@@ -693,7 +694,7 @@
     if(!storyPanel)return;
     storyPanel.scroll[storyPanel.level]=personDialog.scrollTop;storyPanel.storyFrom=storyPanel.level;storyPanel.level='story';storyPanel.storyId=storyId;storyPanel.story=null;storyPanel.notice=null;
     if(responsive.mobile){personDialog.classList.add('sheet-expanded');$('toggle-person-size').setAttribute('aria-expanded','true');$('toggle-person-size').textContent=t('Zwiń');}  // the tree under the sheet stays where it is
-    GenealogyStoryComments.reset();  // a new opening reads the comments again
+    GenealogyStoryComments.reset();GenealogyStoryLikes.reset();  // a new opening reads the comments and the likes again
     paintStoryLevel();personDialog.scrollTop=0;focusHeading('story-title');
   }
   /* «Wszystkie historie (N) →»: the tab «Rodzinne historie» with the filter of this person (STORY-036). */
@@ -711,7 +712,7 @@
     if(storyPanel.personId===null){personDialog.close();return;}
     storyPanel.notice=null;
     const storyId=storyPanel.level==='story'?storyPanel.storyId:null;
-    GenealogyStoryComments.reset();
+    GenealogyStoryComments.reset();GenealogyStoryLikes.reset();
     storyPanel.level='details';fillDetails(shown.id,shown.detail);personDialog.scrollTop=storyPanel.scroll.details||0;
     const target=storyId?$('person-details').querySelector(`.story-row[data-story-id="${CSS.escape(storyId)}"]`):$('person-details').querySelector('.stories-all');
     (target||$('person-name'))?.focus({preventScroll:true});
@@ -887,7 +888,7 @@
   function storyDeleted(id){
     const panel=storyPanel;
     if(!panel)return;
-    dropStory(id);GenealogyStoryComments.reset();
+    dropStory(id);GenealogyStoryComments.reset();GenealogyStoryLikes.reset();
     panel.notice=null;panel.story=null;panel.storyId=null;
     if(panel.personId===null){panel.back='add';personDialog.close();message('Historia została usunięta.');return;}  // opened from the tab: the panel closes, the list has dropped the story
     panel.level='details';
@@ -926,6 +927,38 @@
     if(storyState?.status==='ready')storyState={...storyState,list:storyState.list.map(patch)};
     if(storyPanel?.story)storyPanel.story=patch(storyPanel.story);
     const found=tab?.find(id);if(found&&found.commentCount!==count)tab.upsert(patch(found));
+  }
+  /* The likes of the open story (STORY-038): the list (a 401 or 403 of a read means the right is gone), the two writes (the same check of
+     the right as a story's write) and the number and the heart in the lists the page keeps: the rows of Details and the cards of the tab
+     show what the server last said. Nothing of a like is kept here. */
+  const likesApi={
+    async list(id){
+      const current=source;
+      if(!familyMode||!current)throw new GenealogyDataSource.SourceError('auth','Not in the family mode');
+      try{return await current.likes(id);}
+      catch(error){
+        if(!error?.stale&&current===source&&familyMode&&(error.type==='auth'||error.type==='forbidden'))familyFailure(error);
+        throw error;
+      }
+    },
+    async put(id){
+      const current=source;
+      if(!familyMode||!current)throw new GenealogyDataSource.SourceError('auth','Not in the family mode');
+      try{return await current.putLike(id);}
+      catch(error){throw await afterWriteFailure(current,error);}
+    },
+    async remove(id){
+      const current=source;
+      if(!familyMode||!current)throw new GenealogyDataSource.SourceError('auth','Not in the family mode');
+      try{return await current.deleteLike(id);}
+      catch(error){throw await afterWriteFailure(current,error);}
+    }
+  };
+  function patchLikeState(id,{likeCount,likedByMe}){
+    const patch=story=>story&&story.id===id&&(story.likeCount!==likeCount||story.likedByMe!==likedByMe)?Object.freeze({...story,likeCount,likedByMe}):story;
+    if(storyState?.status==='ready')storyState={...storyState,list:storyState.list.map(patch)};
+    if(storyPanel?.story)storyPanel.story=patch(storyPanel.story);
+    const found=tab?.find(id);if(found&&(found.likeCount!==likeCount||found.likedByMe!==likedByMe))tab.upsert(patch(found));
   }
   /* The server says the story of the comments is gone (404): the story itself is asked, and if it is gone the panel leaves it. */
   function commentsStoryGone(id){
@@ -1095,7 +1128,7 @@
     personDialog.close();photoDialog.close();$('full-photo').removeAttribute('src');$('full-photo').alt='';
     $('person-details').replaceChildren();shown=null;clearSources();
     if(storyPanel?.editor){storyPanel.editor.flush();storyPanel.editor.dispose();}  // the draft of a new story stays on the device unless the account is leaving (drafts.unbind)
-    GenealogyStoryComments.reset();
+    GenealogyStoryComments.reset();GenealogyStoryLikes.reset();
     storyPanel=null;storyState=null;storiesToken++;paintHeading();  // the stories, the list and the story of the old session are gone
     const leftTab=view==='stories';  // the tab, its stories, the switch and its address go with the family page (STORY-036)
     tab?.destroy();tab=null;view='tree';viewReady=false;removeSwitch();

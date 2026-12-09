@@ -1,6 +1,6 @@
 """Apply a reviewed change package (familyTree/changes@1) to Data/Information and the review log (STORY-025).
 
-A data task after the switch to Firestore (sdlc/deploy.md, "Задачи по данным после переключения", step 5): new people in
+A data task after the switch to Firestore (sdlc/deploy.md, "Data tasks after the switch", step 5): new people in
 bulk, links and review questions that the editor does not make. Data/ is written only while a Firestore export is
 checked out (import_firestore_bundle.py --checkout) or while Data/ is the source of truth; --dry-run never writes.
 

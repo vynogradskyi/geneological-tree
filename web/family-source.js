@@ -18,6 +18,8 @@
      screen holds them while it shows them). Their failures are the same SourceErrors: forbidden (`code` forbidden | not_linked),
      notfound (`code` story_not_found | comment_not_found), conflict (`code` comment_exists | comments_limit), validation
      (`code` text_invalid | request_invalid), rate, server, network.
+     GET /stories/<id>/likes, PUT and DELETE /stories/<id>/like (no body; STORY-038) — the likes of a story, one per person; never kept.
+     Their failures are the same SourceErrors (forbidden `code` forbidden | not_linked, notfound, rate, server, network).
      The ETag of an answer is kept in the memory of the tab (never in a persistent store) and sent back as
      If-None-Match; a 304 returns the kept answer. fetch uses cache:'no-store': the browser's HTTP cache keeps nothing.
    - 401: one more try with a fresh token; then SourceError 'auth'. 403: 'forbidden' (no right to the family tree).
@@ -53,14 +55,14 @@ window.GenealogyFamilySource = (() => {
     const ok = value && typeof value === 'object' && value.schema === STORY && STORY_ID.test(value.id) && text(value.title, 200)
       && LANGUAGES.includes(value.language) && typeof value.createdAt === 'string' && !Number.isNaN(Date.parse(value.createdAt))
       && (value.authorPersonId === null || PERSON.test(value.authorPersonId)) && typeof value.canEdit === 'boolean'
-      && Number.isSafeInteger(value.version) && value.version >= 1 && (value.commentCount === undefined || count(value.commentCount)) && Array.isArray(value.photos) && value.photos.length <= 3 && value.photos.every(photoRef) && Array.isArray(value.body) && value.body.length > 0 && value.body.every(segment => segment && (
+      && Number.isSafeInteger(value.version) && value.version >= 1 && (value.commentCount === undefined || count(value.commentCount)) && (value.likeCount === undefined || count(value.likeCount)) && (value.likedByMe === undefined || typeof value.likedByMe === 'boolean') && Array.isArray(value.photos) && value.photos.length <= 3 && value.photos.every(photoRef) && Array.isArray(value.body) && value.body.length > 0 && value.body.every(segment => segment && (
         segment.type === 'text' ? text(segment.text, 20000)
           : segment.type === 'mention' && PERSON.test(segment.personId) && (segment.text === null || text(segment.text, 100)) && text(segment.savedName, 200)))
       && Array.isArray(value.participants) && value.participants.length > 0
       && value.participants.every(item => item && PERSON.test(item.personId) && (item.savedName === undefined || text(item.savedName, 200)) && Array.isArray(item.via));
     if (!ok) throw new SourceError('corrupt', 'Not a story of the family tree');
     return Object.freeze({id: value.id, title: value.title, language: value.language, createdAt: value.createdAt,
-      version: value.version, authorPersonId: value.authorPersonId, canEdit: value.canEdit, commentCount: value.commentCount ?? 0, photos: value.photos.map(item => Object.freeze({fileId: item.fileId, contentType: item.contentType, width: item.width, height: item.height})),
+      version: value.version, authorPersonId: value.authorPersonId, canEdit: value.canEdit, commentCount: value.commentCount ?? 0, likeCount: value.likeCount ?? 0, likedByMe: value.likedByMe === true, photos: value.photos.map(item => Object.freeze({fileId: item.fileId, contentType: item.contentType, width: item.width, height: item.height})),
       body: value.body.map(segment => Object.freeze(segment.type === 'text' ? {type: 'text', text: segment.text}
         : {type: 'mention', personId: segment.personId, text: segment.text, savedName: segment.savedName})),
       participants: value.participants.map(item => Object.freeze({personId: item.personId, savedName: item.savedName ?? null, via: [...item.via]}))});
@@ -257,6 +259,27 @@ window.GenealogyFamilySource = (() => {
       return {commentCount: countOf(await call(`${commentsPath(storyId)}/${commentId}`, {method: 'DELETE'}, 'json'))};
     }
 
+    /* The likes of a story (STORY-038): one like per person of the tree. GET gives the likers (old first; personId null = «Członek rodziny»),
+       PUT and DELETE (no body, repeatable) say the state after the call. Never cached, no ETag. */
+    const LIKE_LIMIT = 500;
+    const likeState = value => {
+      if (!value || typeof value !== 'object' || !count(value.likeCount) || typeof value.likedByMe !== 'boolean') throw new SourceError('corrupt', 'Not a like state');
+      return {likeCount: value.likeCount, likedByMe: value.likedByMe};
+    };
+    const likePath = (id, tail) => `${storyPath(id)}/${tail}`;
+    async function likes(storyId) {
+      const value = await call(likePath(storyId, 'likes'), {}, 'json');
+      const state = likeState(value);
+      if (!Array.isArray(value.likes) || value.likes.length > LIKE_LIMIT) throw new SourceError('corrupt', 'Not a like list');
+      const list = value.likes.map(item => {
+        if (!item || typeof item !== 'object' || !(item.personId === null || PERSON.test(item.personId)) || typeof item.createdAt !== 'string' || Number.isNaN(Date.parse(item.createdAt))) throw new SourceError('corrupt', 'Not a like');
+        return Object.freeze({personId: item.personId, createdAt: item.createdAt});
+      });
+      return {...state, likes: list};
+    }
+    const putLike = async storyId => likeState(await call(likePath(storyId, 'like'), {method: 'PUT'}, 'json'));
+    const deleteLike = async storyId => likeState(await call(likePath(storyId, 'like'), {method: 'DELETE'}, 'json'));
+
     /* The photos of the stories (STORY-034). Upload: one simple request to the incoming prefix of the account (the rules
        allow a create only, no overwrite), with the progress of the bytes; the server checks and processes the file when
        the story is saved. The photos are read like the portraits, only under the token: `Authorization: Firebase <token>`,
@@ -371,6 +394,9 @@ window.GenealogyFamilySource = (() => {
       comments,
       createComment,
       deleteComment,
+      likes,
+      putLike,
+      deleteLike,
       uploadStoryPhoto,
       discardStoryPhoto,
       storyPhotoBlob,

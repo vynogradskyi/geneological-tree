@@ -1,256 +1,256 @@
-# Регрессионные тест-кейсы сайта
+# Site regression test cases
 
-Актуализировано: 27.11.2026, qa-tester. Эталон — поведение рабочей копии на эту дату (решение владельца: свет­лая карточка подсвечивает линию родства, тёмная открывает сведения).
+Updated: 27.11.2026, qa-tester. The reference is the behavior of the working copy on this date (owner decision: a light card highlights the lineage, a dark card opens the details).
 
-Цель набора — чтобы будущая разработка и код-ревью не сломали то, что сейчас работает так, как хочет владелец. Каждый кейс имеет ID; автотесты называются по тем же ID (`test_TC_…`).
+The purpose of the set is that future development and code review do not break what now works the way the owner wants. Every case has an ID; the automated tests are named by the same IDs (`test_TC_…`).
 
-## Как пользоваться
+## How to use
 
-| Когда | Что запустить |
+| When | What to run |
 |---|---|
-| Перед коммитом и на код-ревью любой задачи | `sh tests/run_all.sh` — все автотесты (≈1–2 мин) |
-| Перед выпуском и после деплоя | ручные кейсы раздела «Только вручную» по затронутой области + смоук production (M-PROD) |
-| Автоматически | GitHub Actions перед каждым деплоем: при любом упавшем тесте публикации нет |
+| Before a commit and in the code review of any task | `sh tests/run_all.sh` — all automated tests (≈1–2 min) |
+| Before a release and after a deploy | the manual cases of the manual-checks table at the end for the affected area + the production smoke (M-PROD) |
+| Automatically | GitHub Actions before every deploy: if any test fails, nothing is published |
 
-Подготовка один раз на Mac: `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt playwright`. Браузерные тесты используют установленный Google Chrome; если его нет — `.venv/bin/python -m playwright install chromium`. Окно браузера можно увидеть: `E2E_HEADED=1 .venv/bin/python tests/test_e2e.py`. Синтетический сайт для ручной проверки: `.venv/bin/python tests/e2e_site.py` → <http://127.0.0.1:8765>.
+One-time setup on a Mac: `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt playwright`. The browser tests use the installed Google Chrome; if it is missing — `.venv/bin/python -m playwright install chromium`. The browser window can be shown: `E2E_HEADED=1 .venv/bin/python tests/test_e2e.py`. A synthetic site for manual checking: `.venv/bin/python tests/e2e_site.py` → <http://127.0.0.1:8765>.
 
-Все тесты работают только на синтетических данных (`tests/fixtures/e2e/`, `examples/`). Настоящие семейные данные, фото и аккаунты в тесты не попадают.
+All tests work only on synthetic data (`tests/fixtures/e2e/`, `examples/`). Real family data, photos and accounts do not get into the tests.
 
-### Правила поддержки
-1. Задача, меняющая поведение, в том же изменении обновляет затронутые кейсы здесь и соответствующие тесты. Ревьюер проверяет, что тест изменён осознанно, а не ослаблен ради зелёного прогона.
-2. Удалять или ослаблять тест без поручения владельца нельзя. Упавший тест = регрессия, пока не доказано обратное.
-3. Эталон раскладки `tests/golden/e2e-layout.json` обновляется только при согласованном изменении геометрии: `UPDATE_GOLDEN=1 node tests/test_layout_golden.cjs`, разница показывается в задаче.
-4. Новый дефект → сначала тест, воспроизводящий его, потом исправление.
-5. Ручные проверки фиксируются в задаче и в `sdlc.md` со средой, шириной, языком и режимом; непроверенное указывается явно.
+### Maintenance rules
+1. A task that changes behavior updates the affected cases here and the corresponding tests in the same change. The reviewer checks that a test was changed deliberately and not weakened to get a green run.
+2. Deleting or weakening a test without the owner's instruction is not allowed. A failing test = a regression until proven otherwise.
+3. The layout reference `tests/golden/e2e-layout.json` is updated only on an agreed change of geometry: `UPDATE_GOLDEN=1 node tests/test_layout_golden.cjs`, the difference is shown in the task.
+4. A new defect → first a test that reproduces it, then the fix.
+5. Manual checks are recorded in the task and in `sdlc.md` with the environment, width, language and mode; what was not checked is stated explicitly.
 
-Обозначения: **E2E** — `tests/test_e2e.py` (Chrome), **U** — Node/Python-тест, **M** — вручную. Среды по умолчанию: десктоп 1280×800, гость, польский.
+Legend: **E2E** — `tests/test_e2e.py` (Chrome), **U** — a Node/Python test, **M** — manual. Default environments: desktop 1280×800, guest, Polish.
 
-## 1. Загрузка и дерево
+## 1. Loading and the tree
 
-| ID | Сценарий и шаги | Ожидаемый результат | Авто |
+| ID | Scenario and steps | Expected result | Auto |
 |---|---|---|---|
-| TC-LOAD-01 | Открыть сайт гостем | Заголовок вкладки «Moje drzewo genealogiczne · ‹основная персона›»; строка «N osób · M pokolenia»; автор; статус «Wersja tylko do odczytu»; видны «Jestem z rodziny», «Pobierz PDF», кнопка с именем основной персоны; нет ошибок JS и ответов HTTP ≥ 400 | E2E |
-| TC-TREE-01 | Сравнить карточки с записями | У каждого человека ровно одна карточка; карточки не перекрываются; мать левее отца; ребёнок ниже родителей | E2E, U `test_family_layout` |
-| TC-TREE-02 | Даты на карточках | Полная дата `ДД.ММ.ГГГГ`; живой — `…`; статус неизвестен — `?`; умерший без дат — `? – ?`; примечание к дате в скобках | E2E, U `test_dates` |
-| TC-TREE-03 | Имена, фото, подписи | Нет имени — «Imię nieznane»; без фото — инициалы и «brak zdjęcia»; с фото — изображение; девичья фамилия «z domu …», профессия под именем; класс ветви root/mother/father | E2E |
-| TC-TREE-04 | Шкала поколений | Слева отметки поколений с глобальной нумерацией, без пропусков и наложений при масштабе | E2E, U `test_generation_scale` |
-| TC-TREE-05 | Линии | Линии родительства (градиент цветов ветвей), брака и братства нарисованы | E2E, U `test_line_routing`, `test_branch_colors` |
-| TC-TREE-06 | Эталон автоматической раскладки | Позиции, поколения, ветви, цвета, порядок рядов и линии родства синтетического дерева совпадают с эталоном | U `test_layout_golden` |
-| TC-TREE-07 | Правила раскладки на крайних случаях | Ребёнок по оси родителей; боковые ветви в своей области; независимые семьи не стягиваются к основной персоне; бывшие супруги не объединяются; при неудаче порядка после проекции используется исходный порядок семейных областей с теми же ограничениями; детерминированность | U `test_family_layout`, `test_display_preferences` |
+| TC-LOAD-01 | Open the site as a guest | Tab title "Moje drzewo genealogiczne · ‹main person›"; the line "N osób · M pokolenia"; the author; the status "Wersja tylko do odczytu"; "Jestem z rodziny", "Pobierz PDF" and the button with the main person's name are visible; no JS errors and no HTTP responses ≥ 400 | E2E |
+| TC-TREE-01 | Compare the cards with the records | Each person has exactly one card; cards do not overlap; the mother is to the left of the father; a child is below the parents | E2E, U `test_family_layout` |
+| TC-TREE-02 | Dates on cards | Full date `DD.MM.YYYY`; living — `…`; status unknown — `?`; deceased without dates — `? – ?`; the date note in parentheses | E2E, U `test_dates` |
+| TC-TREE-03 | Names, photos, captions | No name — "Imię nieznane"; without a photo — initials and "brak zdjęcia"; with a photo — the image; maiden name "z domu …", occupation under the name; branch class root/mother/father | E2E |
+| TC-TREE-04 | Generation scale | Generation marks on the left with global numbering, with no gaps and no overlaps when zooming | E2E, U `test_generation_scale` |
+| TC-TREE-05 | Lines | Parenthood lines (a gradient of branch colors), marriage lines and sibling lines are drawn | E2E, U `test_line_routing`, `test_branch_colors` |
+| TC-TREE-06 | Reference of the automatic layout | Positions, generations, branches, colors, the order of rows and the lineage lines of the synthetic tree match the reference | U `test_layout_golden` |
+| TC-TREE-07 | Layout rules in extreme cases | A child on the axis of the parents; side branches in their own area; independent families are not pulled toward the main person; former spouses are not merged; when the order fails after projection, the original order of the family areas is used with the same constraints; determinism | U `test_family_layout`, `test_display_preferences` |
 
-Для STORY-019 исходный отказ на 133 узлах воспроизведён локально до исправления на исключённых из Git данных. Независимый публичный синтетический пример проверяет использование дополнительного порядка, геометрию и детерминизм; прежний алгоритм может находить для него решение после перестановок. Точное воспроизведение исходного отказа остаётся локальной проверкой, реальные семейные сведения в fixtures не переносятся.
+For STORY-019 the original failure on 133 nodes was reproduced locally before the fix, on data excluded from Git. An independent public synthetic example checks the use of the additional order, the geometry and determinism; the former algorithm may find a solution for it after permutations. The exact reproduction of the original failure remains a local check; real family facts are not moved into fixtures.
 
-## 2. Подсветка линии родства
+## 2. Lineage highlight
 
-| ID | Сценарий и шаги | Ожидаемый результат | Авто |
+| ID | Scenario and steps | Expected result | Auto |
 |---|---|---|---|
-| TC-LIN-01 | Клик по светлой карточке | Карточка сведений **не** открывается; выбранная карточка с золотой рамкой (`aria-current`); тёмными становятся все прямые предки и потомки, без боковых родственников; появляются линии подсветки и кнопка «Wyczyść podświetlenie»; объявление для скринридера | E2E, U `test_lineage` |
-| TC-LIN-02 | Клик по тёмной карточке | Открывается карточка сведений этого человека; он становится выбранным | E2E |
-| TC-LIN-03 | Сброс | «Wyczyść podświetlenie» и Escape снимают подсветку, кнопка скрывается | E2E |
-| TC-LIN-04 | Клавиатура | Enter на светлой карточке подсвечивает, повторный Enter открывает сведения | E2E |
+| TC-LIN-01 | Click a light card | The details card does **not** open; the selected card gets a gold frame (`aria-current`); all direct ancestors and descendants turn dark, without side relatives; highlight lines and the button "Wyczyść podświetlenie" appear; an announcement for the screen reader | E2E, U `test_lineage` |
+| TC-LIN-02 | Click a dark card | The details card of that person opens; the person becomes selected | E2E |
+| TC-LIN-03 | Reset | "Wyczyść podświetlenie" and Escape remove the highlight, the button hides | E2E |
+| TC-LIN-04 | Keyboard | Enter on a light card highlights, a second Enter opens the details | E2E |
 
-## 3. Карточка человека
+## 3. Person card
 
-| ID | Сценарий и шаги | Ожидаемый результат | Авто |
+| ID | Scenario and steps | Expected result | Auto |
 |---|---|---|---|
-| TC-DET-01 | Открыть мать (статус неизвестен) | Факты: дата/место рождения, «nieustalony», дата смерти `?`, место «nieznane»; «z domu»; родство: мать, отец, все супруги, дети, братья/сёстры; строка о разводе | E2E |
-| TC-DET-02 | Живой и умерший | У живого нет полей смерти; у умершего «osoba zmarła», дата и место смерти | E2E |
-| TC-DET-03 | Клик по родственнику | Открывается карточка родственника, диалог остаётся открытым | E2E |
-| TC-DET-04 | Атрибуция фото ⓘ | Значок есть только у фото с лицензией; клик открывает атрибуцию; ссылки открываются в новой вкладке с `rel="noopener noreferrer"`; Escape закрывает только источники | E2E |
-| TC-DET-05 | Фото | «Powiększ zdjęcie» открывает фото крупно, × закрывает | E2E |
-| TC-DET-06 | Безопасность текста | HTML в заметках/именах показывается как текст и не выполняется | E2E |
-| TC-DET-07 | Открытый вопрос | Раздел «Do wyjaśnienia» с текстом вопроса; даты `? – ?` | E2E |
-| TC-DET-08 | Закрытие | × и Escape закрывают; фокус возвращается на карточку в дереве | E2E |
-| TC-DET-09 | Гость | Кнопки Edit и «Pobierz zmiany» скрыты | E2E |
+| TC-DET-01 | Open the mother (status unknown) | Facts: date/place of birth, "nieustalony", date of death `?`, place "nieznane"; "z domu"; relations: mother, father, all spouses, children, brothers/sisters; a line about the divorce | E2E |
+| TC-DET-02 | Living and deceased | A living person has no death fields; a deceased one has "osoba zmarła", the date and place of death | E2E |
+| TC-DET-03 | Click a relative | The relative's card opens, the dialog stays open | E2E |
+| TC-DET-04 | Photo attribution ⓘ | The icon is only on photos with a license; a click opens the attribution; links open in a new tab with `rel="noopener noreferrer"`; Escape closes only the sources | E2E |
+| TC-DET-05 | Photo | "Powiększ zdjęcie" opens the photo large, × closes it | E2E |
+| TC-DET-06 | Text safety | HTML in notes/names is shown as text and is not executed | E2E |
+| TC-DET-07 | Open question | The section "Do wyjaśnienia" with the text of the question; dates `? – ?` | E2E |
+| TC-DET-08 | Closing | × and Escape close; the focus returns to the card in the tree | E2E |
+| TC-DET-09 | Guest | The buttons Edit and "Pobierz zmiany" are hidden | E2E |
 
-## 4. Поиск
+## 4. Search
 
-| ID | Сценарий и шаги | Ожидаемый результат | Авто |
+| ID | Scenario and steps | Expected result | Auto |
 |---|---|---|---|
-| TC-SRCH-01 | Ввести «lodzk» | Находятся все Łódzka/Łódzki, включая девичью фамилию, без учёта диакритики; в результате даты и «z domu» | E2E |
-| TC-SRCH-02 | Выбрать результат | Человек подсвечен (сведения не открываются), карточка в центре экрана и в фокусе, поле очищено, список закрыт | E2E |
-| TC-SRCH-03 | Нет совпадений / клавиши | «Nie znaleziono osoby.»; Escape закрывает список; Enter выбирает первый результат | E2E |
-| TC-SRCH-04 | Поиск по году рождения | Находит человека по году | E2E |
+| TC-SRCH-01 | Type "lodzk" | All Łódzka/Łódzki are found, including by maiden name, ignoring diacritics; the result shows dates and "z domu" | E2E |
+| TC-SRCH-02 | Select a result | The person is highlighted (the details do not open), the card is in the center of the screen and in focus, the field is cleared, the list is closed | E2E |
+| TC-SRCH-03 | No matches / keys | "Nie znaleziono osoby."; Escape closes the list; Enter selects the first result | E2E |
+| TC-SRCH-04 | Search by year of birth | Finds the person by the year | E2E |
 
-## 5. Языки PL / RU / EN
+## 5. Languages PL / RU / EN
 
-| ID | Сценарий и шаги | Ожидаемый результат | Авто |
+| ID | Scenario and steps | Expected result | Auto |
 |---|---|---|---|
-| TC-I18N-01 | Переключить язык в шапке | Интерфейс и переведённые имена на выбранном языке; выбор сохраняется после перезагрузки; возврат на PL восстанавливает польский | E2E |
-| TC-I18N-02 | Язык в карточке человека | Сведения и вопросы на выбранном языке; селектор в карточке и в шапке синхронны; карточка не закрывается | E2E |
-| TC-I18N-03 | Без перевода | Непереведённые поля остаются польскими; даты, ID и связи не меняются | E2E, U `test_i18n` |
-| TC-I18N-04 | Полнота словарей | Все тексты страницы и все `t('…')` есть в RU и EN; ключи трёх словарей совпадают; плейсхолдеры `{value}` сохранены; `locale-bundle.js` соответствует JSON | U `test_contracts` |
+| TC-I18N-01 | Switch the language in the header | The interface and the translated names are in the chosen language; the choice is kept after a reload; going back to PL restores Polish | E2E |
+| TC-I18N-02 | Language in the person card | The facts and questions are in the chosen language; the selector in the card and in the header are in sync; the card does not close | E2E |
+| TC-I18N-03 | No translation | Untranslated fields stay Polish; dates, IDs and relations do not change | E2E, U `test_i18n` |
+| TC-I18N-04 | Completeness of dictionaries | All page texts and all `t('…')` exist in RU and EN; the keys of the three dictionaries match; the `{value}` placeholders are kept; `locale-bundle.js` corresponds to the JSON | U `test_contracts` |
 
-## 6. Навигация по дереву
+## 6. Tree navigation
 
-| ID | Сценарий и шаги | Ожидаемый результат | Авто |
+| ID | Scenario and steps | Expected result | Auto |
 |---|---|---|---|
-| TC-VIEW-01 | + / − | Масштаб меняется шагом 25%/20%, подпись процента; максимум 250% | E2E |
-| TC-VIEW-02 | «Całe drzewo» | Все карточки помещаются в область дерева | E2E |
-| TC-VIEW-03 | Кнопка основной персоны | Масштаб 100%, основная персона в области видимости | E2E |
-| TC-VIEW-04 | Перетаскивание фона | Дерево сдвигается; ничего не выбирается и не открывается | E2E |
-| TC-VIEW-05 | Колесо / Ctrl+колесо | Колесо сдвигает, Ctrl/⌘+колесо масштабирует | E2E |
+| TC-VIEW-01 | + / − | The scale changes in steps of 25%/20%, with a percent caption; maximum 250% | E2E |
+| TC-VIEW-02 | "Całe drzewo" | All cards fit into the tree area | E2E |
+| TC-VIEW-03 | Main person button | Scale 100%, the main person is in the visible area | E2E |
+| TC-VIEW-04 | Dragging the background | The tree moves; nothing is selected and nothing opens | E2E |
+| TC-VIEW-05 | Wheel / Ctrl+wheel | The wheel scrolls, Ctrl/⌘+wheel zooms | E2E |
 
-## 7. Карточки не перемещаются
+## 7. Cards do not move
 
-| ID | Сценарий и шаги | Ожидаемый результат | Авто |
+| ID | Scenario and steps | Expected result | Auto |
 |---|---|---|---|
-| TC-LAY-01 | Перетащить карточку мышью | Двигается дерево, карточка остаётся на месте; сведения не открываются. Ручной расстановки карточек нет (удалена 27.11.2026) | E2E |
+| TC-LAY-01 | Drag a card with the mouse | The tree moves, the card stays in place; the details do not open. There is no manual placement of cards (removed 27.11.2026) | E2E |
 
 ## 8. PDF
 
-| ID | Сценарий и шаги | Ожидаемый результат | Авто |
+| ID | Scenario and steps | Expected result | Auto |
 |---|---|---|---|
-| TC-PDF-01 | «Pobierz PDF» | Скачивается `moje-drzewo-genealogiczne.pdf` (валидный PDF); кнопка снова активна | E2E |
-| TC-PDF-02 | Содержимое PDF | Все карточки, фото с верными пропорциями, линии, легенда `?`/`…`; текст на выбранном языке | M, частично U `test_card_view` |
+| TC-PDF-01 | "Pobierz PDF" | `moje-drzewo-genealogiczne.pdf` is downloaded (a valid PDF); the button is active again | E2E |
+| TC-PDF-02 | Content of the PDF | All cards, photos with the right proportions, lines, the legend `?`/`…`; the text in the chosen language | M, partly U `test_card_view` |
 
-## 9. Сайт только для чтения
+## 9. Read-only site
 
-| ID | Сценарий и шаги | Ожидаемый результат | Авто |
+| ID | Scenario and steps | Expected result | Auto |
 |---|---|---|---|
-| TC-RO-01 | Открыть сайт, открыть карточку, меню | Нет входа, кнопки Edit, расстановки карточек и ZIP-экспорта; в меню «Wersja tylko do odczytu» | E2E (TC-LOAD-01, TC-DET-09), U `test_hosted_build` |
-| TC-STORE-01 | Языковые JSON в `Data/Information` | RU/EN-копии полные и совпадают с PL по фактам; ручная правка текста в копии становится переводом; изменённый факт в копии отклоняется; правка PL вручную помечает старые переводы устаревшими | U `test_family_store` |
-| TC-STORE-02 | Сохранение в локальном редакторе | Обновляются все три файла `Data/Information`, журнал `Data/Project`, офлайн-снимок; резервная копия в `Data/Backups/editor`; при ошибке не меняется ничего | U `test_editor` |
+| TC-RO-01 | Open the site, open a card, the menu | No sign-in, no Edit button, no card placement and no ZIP export; the menu has "Wersja tylko do odczytu" | E2E (TC-LOAD-01, TC-DET-09), U `test_hosted_build` |
+| TC-STORE-01 | Language JSONs in `Data/Information` | The RU/EN copies are complete and match PL in facts; a manual edit of a text in a copy becomes a translation; a changed fact in a copy is rejected; a manual edit of PL marks the old translations as outdated | U `test_family_store` |
+| TC-STORE-02 | Saving in the local editor | All three files of `Data/Information`, the journal in `Data/Project` and the offline snapshot are updated; a backup in `Data/Backups/editor`; on an error nothing changes | U `test_editor` |
 
-## 10. Мобильная версия
+## 10. Mobile version
 
-| ID | Сценарий и шаги | Ожидаемый результат | Авто |
+| ID | Scenario and steps | Expected result | Auto |
 |---|---|---|---|
-| TC-MOB-01 | 390×844, сенсор | Нет горизонтальной прокрутки страницы; быстрые кнопки внизу; основная персона видна; «Menu» содержит язык, PDF, поиск | E2E |
-| TC-MOB-02 | Поиск из меню | Отдельное окно поиска; выбор результата закрывает окно и подсвечивает человека | E2E |
-| TC-MOB-03 | Касания карточек | Первое касание подсвечивает, второе открывает нижний лист; «Rozwiń» разворачивает; «Pokaż w drzewie» закрывает | E2E |
-| TC-MOB-04 | 320×640 | Нет горизонтальной прокрутки; основная персона и «Menu» видны | E2E |
-| TC-MOB-05 | Низкое альбомное 844×390 | Мобильный режим, масштаб 75%, основная персона видна | E2E |
-| TC-MOB-06 | Узкое окно с мышью 700×900; обычный десктоп 1280×800 | Узкое окно — мобильная раскладка без горизонтальной прокрутки; десктоп — не мобильная | E2E |
+| TC-MOB-01 | 390×844, touch | No horizontal page scroll; quick buttons at the bottom; the main person is visible; "Menu" contains the language, PDF, search | E2E |
+| TC-MOB-02 | Search from the menu | A separate search window; choosing a result closes the window and highlights the person | E2E |
+| TC-MOB-03 | Touches on cards | The first touch highlights, the second opens the bottom sheet; "Rozwiń" expands; "Pokaż w drzewie" closes | E2E |
+| TC-MOB-04 | 320×640 | No horizontal scroll; the main person and "Menu" are visible | E2E |
+| TC-MOB-05 | Low landscape 844×390 | Mobile mode, scale 75%, the main person is visible | E2E |
+| TC-MOB-06 | Narrow window with a mouse 700×900; ordinary desktop 1280×800 | The narrow window — the mobile layout without horizontal scroll; the desktop — not mobile | E2E |
 
-## 11. Сборка и публикация
+## 11. Build and publishing
 
-| ID | Сценарий | Ожидаемый результат | Авто |
+| ID | Scenario | Expected result | Auto |
 |---|---|---|---|
-| TC-BLD-01 | Каждый подключённый в `index.html` файл | Существует и входит в `ASSETS` публикации; каждый `web/*.js` подключён; id, используемые скриптами, существуют и уникальны | U `test_contracts` |
-| TC-BLD-02 | CI-сборка с данными с Hosting | Данные и фото переносятся без изменений по SHA-256; подмена/лишние файлы/обход пути останавливают деплой; пример не может заменить реальный сайт | U `test_hosted_build` |
-| TC-BLD-03 | Локальный редактор | Атомарное сохранение, конфликты, резервные копии, проверки данных | U `test_editor` |
+| TC-BLD-01 | Every file connected in `index.html` | It exists and is in the publishing `ASSETS`; every `web/*.js` is connected; the ids used by scripts exist and are unique | U `test_contracts` |
+| TC-BLD-02 | CI build with data from Hosting | Data and photos are carried over unchanged by SHA-256; a substitution/extra files/path traversal stops the deploy; the example cannot replace the real site | U `test_hosted_build` |
+| TC-BLD-03 | Local editor | Atomic saving, conflicts, backups, data checks | U `test_editor` |
 
-## 12. Пакеты изменений данных (`scripts/apply_family_changes.py`)
+## 12. Data change packages (`scripts/apply_family_changes.py`)
 
-Синтетика: `tests/fixtures/family-changes/`.
+Synthetic data: `tests/fixtures/family-changes/`.
 
-| ID | Сценарий | Ожидаемый результат | Авто |
+| ID | Scenario | Expected result | Auto |
 |---|---|---|---|
-| TC-STORY-025-02 | Применить пакет дважды; конфликт `before`, цикл, противоречащие поколения, дубль, зарезервированный ID; блокировка источника истины | Старые ID и порядок сохранены, сиблинги и браки как множества, бэкап до записи. Повтор — NO-OP без записи файлов. Включённая позже операция применяется одна. Любой отказ ничего не пишет. Без checkout запись запрещена, `--dry-run` только читает | U `test_apply_family_changes` |
-| TC-STORY-025-03 | Одноимённые сёстры с разными отчествами; точная, вычисленная, приблизительная дата, вариант, предание, погребение | Сёстры — разные записи, отчество не копируется. Приблизительное и вариант — только в `*DateNote`, вычисленная дата — с примечанием. Погребение не становится местом смерти, `isLiving: true` пакет не ставит, поля вне пакета не меняются | U `test_apply_family_changes` |
-| TC-STORY-025-04 | Четыре языка и журнал review | Документы PL/RU/EN/UK проходят схему, факты совпадают. EN хранит польскую латиницу имён; в RU нет украинских букв и наоборот; устаревший перевод изменённого поля снимается. В `updates` есть before/after, источник, ID и бэкап; в `renderStatus.pendingPersonIds` — затронутые ID; у вопросов есть переводы | U `test_apply_family_changes` |
+| TC-STORY-025-02 | Apply a package twice; a `before` conflict, a cycle, contradicting generations, a duplicate, a reserved ID; a source-of-truth lock | Old IDs and order are kept, siblings and marriages as sets, a backup before writing. A repeat is a NO-OP with no file writes. An operation enabled later is applied alone. Any refusal writes nothing. Without checkout writing is forbidden, `--dry-run` only reads | U `test_apply_family_changes` |
+| TC-STORY-025-03 | Same-named sisters with different patronymics; an exact, a computed, an approximate date, a variant, a tradition, a burial | The sisters are different records, the patronymic is not copied. An approximate date and a variant go only to `*DateNote`, a computed date comes with a note. A burial does not become the place of death, the package does not set `isLiving: true`, fields outside the package do not change | U `test_apply_family_changes` |
+| TC-STORY-025-04 | Four languages and the review journal | The PL/RU/EN/UK documents pass the schema, the facts match. EN keeps the Polish Latin spelling of names; RU has no Ukrainian letters and vice versa; an outdated translation of a changed field is removed. `updates` has before/after, the source, the ID and the backup; `renderStatus.pendingPersonIds` has the affected IDs; the questions have translations | U `test_apply_family_changes` |
 
-## 13. Портреты в Cloud Storage (STORY-023)
+## 13. Portraits in Cloud Storage (STORY-023)
 
-Синтетика: `tests/test_photo_inventory.py` (дерево), `tests/fixtures/family-photos/`, `tests/family-photos*.test.ts` и `tests/rules.test.ts` (репозиторий platform, эмуляторы Firestore/Storage). Реальные фото в автотестах не используются.
+Synthetic data: `tests/test_photo_inventory.py` (the tree), `tests/fixtures/family-photos/`, `tests/family-photos*.test.ts` and `tests/rules.test.ts` (the platform repository, Firestore/Storage emulators). Real photos are not used in the automated tests.
 
-| ID | Сценарий | Ожидаемый результат | Авто |
+| ID | Scenario | Expected result | Auto |
 |---|---|---|---|
-| TC-STORY-023-01 | Инвентаризация и перенос синтетических портретов в эмулятор; скачать объекты, сверить SHA-256 | Оригиналы совпадают по SHA-256, миниатюры есть, документы `apps/familyTree/photos/{personId}` ссылаются на объекты | U `test_photo_inventory`; E `family-photos.emulator.test.ts` (platform) |
-| TC-STORY-023-02 | Повторный запуск; обрыв и продолжение; подмена файла или объекта | Без дублей; итог полный; подмена останавливает перенос (код 1) с отчётом, документы не пишутся | E `family-photos.emulator.test.ts`, U `family-photos.test.ts` (platform) |
-| TC-STORY-023-03 | Rules: гость, посторонний, отключённый, член семьи; запись клиентом | Гость и посторонний — отказ; семья читает объекты и документы; запись клиентом, токены и публичные ссылки невозможны | E `tests/rules.test.ts` (platform, `npm run test:rules`) |
-| TC-STORY-023-04 | Снимок сайта и гостевая страница в Chrome | Портреты с Hosting (`photos/…`); в снимке и в сетевых запросах нет `storage.googleapis.com`, `firebasestorage`, `appspot.com` | U `test_hosted_build`; B `test_e2e` |
+| TC-STORY-023-01 | Inventory and transfer of synthetic portraits to the emulator; download the objects, compare SHA-256 | The originals match by SHA-256, thumbnails exist, the documents `apps/familyTree/photos/{personId}` refer to the objects | U `test_photo_inventory`; E `family-photos.emulator.test.ts` (platform) |
+| TC-STORY-023-02 | A repeated run; an interruption and a resume; a substituted file or object | No duplicates; the result is complete; a substitution stops the transfer (code 1) with a report, the documents are not written | E `family-photos.emulator.test.ts`, U `family-photos.test.ts` (platform) |
+| TC-STORY-023-03 | Rules: guest, outsider, disabled, family member; write by a client | A guest and an outsider are refused; the family reads objects and documents; writing by a client, tokens and public links are impossible | E `tests/rules.test.ts` (platform, `npm run test:rules`) |
+| TC-STORY-023-04 | The site snapshot and the guest page in Chrome | Portraits from Hosting (`photos/…`); the snapshot and the network requests contain no `storage.googleapis.com`, `firebasestorage`, `appspot.com` | U `test_hosted_build`; B `test_e2e` |
 
-## 14. Скелетная загрузка и гостевой снимок v3 (STORY-021)
+## 14. Skeleton loading and the guest snapshot v3 (STORY-021)
 
-Синтетика: `tests/test_e2e.py` (классы `SkeletonLoading`, `StagedLoading`, `ReviewFixes`, `OlderSnapshotFormat`), `tests/test_data_source.cjs`, `tests/test_hosted_build.py`, `tests/test_snapshot_source.py`. Замеры на реальных данных и HTTPS — вручную.
+Synthetic data: `tests/test_e2e.py` (classes `SkeletonLoading`, `StagedLoading`, `ReviewFixes`, `OlderSnapshotFormat`), `tests/test_data_source.cjs`, `tests/test_hosted_build.py`, `tests/test_snapshot_source.py`. Measurements on real data and over HTTPS are manual.
 
-| ID | Сценарий | Ожидаемый результат | Авто |
+| ID | Scenario | Expected result | Auto |
 |---|---|---|---|
-| TC-STORY-021-01…02 | Открыть сайт при задержанных портретах; отпустить их | Дерево и скелеты карточек сразу, без картинок; портреты заменяют скелеты, ничего не сдвигается | E2E `SkeletonLoading` |
-| TC-STORY-021-03…04 | Портрет с ошибкой; работа при незагруженных портретах | Инициалы без битой картинки; поиск, язык, Details, масштаб работают | E2E `SkeletonLoading` |
-| TC-STORY-021-05…06 | Порядок догрузки; PDF при незагруженных портретах | Видимые карточки первыми, параллелизм 6; PDF ждёт все портреты, один раз; сбои повторяются один раз и сообщаются | E2E `SkeletonLoading`, `ReviewFixes` |
-| TC-STORY-021-09 | Скелет и `prefers-reduced-motion` | Скелет виден и неподвижен | E2E `SkeletonLoading` |
-| TC-STORY-021-11…14 | Старт, Details, быстрая смена языка, поиск и PDF | Старт — только дерево, карточки языка и миниатюры; Details при открытии, один запрос на человека, ошибка с повтором; последний выбранный язык побеждает; поиск и PDF не грузят Details | E2E `StagedLoading` |
-| TC-STORY-021-15 | Адаптер с источником «семья» (мок) | Тот же формат и три этапа; сбой источника — ошибка вызывающему, без подмены гостевым | U `test_data_source.cjs` |
-| TC-STORY-021-08 | Сборка: обязательные файлы v3, лимит 5000, имя миниатюры, размеры, версии, `config.json` | Нарушение — отказ сборки | U `test_hosted_build` |
-| — | Сайт старого формата без `data/view` | Работает по `data/tree*.json` | E2E `OlderSnapshotFormat` |
-| M-STORY-021-10 | Реальный HTTPS, профиль 9 Мбит/с, ручной просмотр PDF | Время до дерева и объём не хуже замеров этапа A | M |
+| TC-STORY-021-01…02 | Open the site with the portraits delayed; release them | The tree and the card skeletons at once, without images; portraits replace the skeletons, nothing shifts | E2E `SkeletonLoading` |
+| TC-STORY-021-03…04 | A portrait with an error; working while portraits are not loaded | Initials without a broken image; search, language, Details, zoom work | E2E `SkeletonLoading` |
+| TC-STORY-021-05…06 | The order of loading the rest; PDF with portraits not loaded | Visible cards first, parallelism 6; the PDF waits for all portraits, once; failures are retried once and reported | E2E `SkeletonLoading`, `ReviewFixes` |
+| TC-STORY-021-09 | Skeleton and `prefers-reduced-motion` | The skeleton is visible and still | E2E `SkeletonLoading` |
+| TC-STORY-021-11…14 | Start, Details, a quick language change, search and PDF | The start — only the tree, the language cards and thumbnails; Details on opening, one request per person, an error with a retry; the last chosen language wins; search and PDF do not load Details | E2E `StagedLoading` |
+| TC-STORY-021-15 | The adapter with the "family" source (mock) | The same format and three stages; a source failure is an error to the caller, with no substitution by the guest | U `test_data_source.cjs` |
+| TC-STORY-021-08 | Build: required v3 files, the limit of 5000, the thumbnail name, sizes, versions, `config.json` | A violation — the build is refused | U `test_hosted_build` |
+| — | A site of the old format without `data/view` | Works from `data/tree*.json` | E2E `OlderSnapshotFormat` |
+| M-STORY-021-10 | Real HTTPS, a 9 Mbit/s profile, a manual look at the PDF | The time to the tree and the volume are not worse than the stage A measurements | M |
 
-## 15. Вход и режим «семья» (STORY-027)
+## 15. Sign-in and the "family" mode (STORY-027)
 
-Синтетика: `tests/family_mock.py` (мок API, Firestore REST, Storage REST, заглушка SDK), `tests/test_e2e.py` (классы `Family*`), `tests/test_family_source.cjs`, `tests/test_hosted_build.py`. Реальный Google, Rules и bucket — вручную.
+Synthetic data: `tests/family_mock.py` (mock of the API, Firestore REST, Storage REST, an SDK stub), `tests/test_e2e.py` (classes `Family*`), `tests/test_family_source.cjs`, `tests/test_hosted_build.py`. Real Google, Rules and the bucket are manual.
 
-| ID | Сценарий | Ожидаемый результат | Авто |
+| ID | Scenario | Expected result | Auto |
 |---|---|---|---|
-| TC-STORY-027-01 | Гость: открыть, Details, полный просмотр, языки, поиск | Ни одного запроса к Firebase/Google/API/Storage, SDK и `config.json` не запрашиваются, портреты с Hosting; есть кнопка «Zaloguj się»; сайт без конфигурации — без кнопки | E2E `FamilyGuest` |
-| TC-STORY-027-02 | «Войти»; копия SDK; поиск секретов | SDK грузится только после нажатия, первым идёт запрос `tree`; нет `gstatic`; SHA-256 файла согласован с `firebase-README.md` (согласованность, не подлинность); секретов нет | E2E `FamilySignIn` |
-| TC-STORY-027-03…04 | Член семьи: этапы загрузки, имя из API, языки, поиск, линия, Details, PDF | `tree` → `people` → `details` с Bearer; страница не перезагружается; повторное Details из памяти; PDF со всеми портретами | E2E `FamilySignIn`, `FamilyModeBehaviour` |
-| TC-STORY-027-05 | Аккаунты без права (PL/RU/EN/UK) | Сообщение и автовыход, гостевой снимок, нет запросов `people`/фото, флага нет | E2E `FamilyModeBehaviour` |
-| TC-STORY-027-06 | Отказ API (503, сеть, 429) при входе, восстановлении, в сессии, в Details | Только сообщение с «Повторить»/«Wyloguj się», нет дерева, имён и индикатора; повтор открывает режим «семья» | E2E `FamilyModeBehaviour` |
-| TC-STORY-027-07…08 | Портреты из Storage; отказы; токены | Миниатюры и оригинал из Storage с `Authorization: Firebase`, без `token=`; нет документа/404/403/битый файл — инициалы; в сайте нет адресов объектов | E2E `FamilyPortraits` |
-| TC-STORY-027-10…11 | Выход; выход в другой вкладке | DOM, blob, хранилища, кэш очищены, нет запросов, флаг удалён; вторая вкладка возвращается к снимку | E2E `FamilySession` |
-| TC-STORY-027-12…13 | Отзыв доступа, 401, смена аккаунта | Один повтор со свежим токеном, затем возврат к снимку с сообщением; данные прежнего аккаунта не видны | E2E `FamilySession` |
-| TC-STORY-027-14…16 | Хранилища; вернувшийся член семьи; сессии нет; нет права | Только флаг и сессия SDK; ожидание вместо снимка, без окна Google; без сессии — гость, флаг удалён; без права — сообщение и выход | E2E `FamilySession` |
-| TC-STORY-027-17 | Файлы гостя с `config.json` и без | Байт в байт, кроме `meta.json` (`signIn`) | U `test_hosted_build` |
-| TC-STORY-027-18…19 | Языки, клавиатура, ширины 320/390/430/844×390; раскладка | Тексты локализованы, шапка не выше прежней, нет горизонтальной прокрутки; геометрия карточек та же, что у гостя | E2E `FamilyInterface`, `FamilyPortraits` |
-| TC-STORY-027-20 | Число запросов; 429 | По одному `tree`, `people` на язык, `details` на человека; 429 — сообщение, не снимок | E2E `FamilySession` |
-| DEF-QA-1 | Телефон 390×844: «Войти» из меню при 503, отказе, успехе | Меню закрыто, панель сообщения видна сверху | E2E `FamilyPhoneMenu` |
-| — | Гонки и поздние ответы после выхода, отказ токена, язык во время входа, смена аккаунта, сбой `meta.json` | Состояние не меняется; сообщения и повторы корректны | E2E `FamilyReviewFixes`, U `test_family_source.cjs` |
-| — | Настоящая копия SDK, сессии нет | Загружается, флаг удалён, гость | E2E `FamilyRealSdk` |
+| TC-STORY-027-01 | Guest: open, Details, full view, languages, search | Not a single request to Firebase/Google/API/Storage, the SDK and `config.json` are not requested, portraits come from Hosting; the button "Zaloguj się" is there; a site without configuration — no button | E2E `FamilyGuest` |
+| TC-STORY-027-02 | "Sign in"; the SDK copy; a search for secrets | The SDK is loaded only after the press, the first request is `tree`; no `gstatic`; the SHA-256 of the file is consistent with `firebase-README.md` (consistency, not authenticity); no secrets | E2E `FamilySignIn` |
+| TC-STORY-027-03…04 | A family member: loading stages, name from the API, languages, search, line, Details, PDF | `tree` → `people` → `details` with Bearer; the page does not reload; a repeated Details from memory; the PDF with all portraits | E2E `FamilySignIn`, `FamilyModeBehaviour` |
+| TC-STORY-027-05 | Accounts without the right (PL/RU/EN/UK) | A message and an automatic sign-out, the guest snapshot, no `people`/photo requests, no flag | E2E `FamilyModeBehaviour` |
+| TC-STORY-027-06 | An API failure (503, network, 429) at sign-in, at restore, in the session, in Details | Only a message with "Retry"/"Wyloguj się", no tree, no names and no indicator; a retry opens the "family" mode | E2E `FamilyModeBehaviour` |
+| TC-STORY-027-07…08 | Portraits from Storage; failures; tokens | Thumbnails and the original from Storage with `Authorization: Firebase`, without `token=`; no document/404/403/a broken file — initials; the site holds no object addresses | E2E `FamilyPortraits` |
+| TC-STORY-027-10…11 | Sign-out; sign-out in another tab | The DOM, blobs, storages and the cache are cleared, no requests, the flag is removed; the second tab returns to the snapshot | E2E `FamilySession` |
+| TC-STORY-027-12…13 | Revoked access, 401, account switch | One retry with a fresh token, then a return to the snapshot with a message; the data of the previous account is not visible | E2E `FamilySession` |
+| TC-STORY-027-14…16 | Storages; a returning family member; no session; no right | Only the flag and the SDK session; waiting instead of the snapshot, with no Google window; without a session — a guest, the flag removed; without the right — a message and a sign-out | E2E `FamilySession` |
+| TC-STORY-027-17 | Guest files with `config.json` and without | Byte for byte, except `meta.json` (`signIn`) | U `test_hosted_build` |
+| TC-STORY-027-18…19 | Languages, keyboard, widths 320/390/430/844×390; layout | The texts are localized, the header is not taller than before, no horizontal scroll; the geometry of the cards is the same as for a guest | E2E `FamilyInterface`, `FamilyPortraits` |
+| TC-STORY-027-20 | The number of requests; 429 | One `tree`, `people` per language, `details` per person; 429 — a message, not the snapshot | E2E `FamilySession` |
+| DEF-QA-1 | Phone 390×844: "Sign in" from the menu on 503, a refusal, success | The menu is closed, the message panel is visible at the top | E2E `FamilyPhoneMenu` |
+| — | Races and late answers after sign-out, a token refusal, the language during sign-in, an account switch, a `meta.json` failure | The state does not change; messages and retries are correct | E2E `FamilyReviewFixes`, U `test_family_source.cjs` |
+| — | The real SDK copy, no session | It loads, the flag is removed, a guest | E2E `FamilyRealSdk` |
 
-## 16. Модель и хранение семейных историй (STORY-029)
+## 16. Model and storage of family stories (STORY-029)
 
-Синтетика: схема `Data/Information/family-tree-story.schema.json`, `tests/fixtures/stories/` (копии в platform `tests/fixtures/family-stories/`), дерево `tests/fixtures/firestore/expected-bundle.json`. Эмуляторы Auth/Firestore platform (`demo-platform`, нужна Java 21); production не используется. **P** — тест в репозитории platform: `api/tests/stories.emulator.test.ts` (`npm run test:family-stories`), `api/tests/stories.test.ts` (`npm run api:test`), `tests/family-stories{.test,.emulator.test}.ts` (`npm run check` / `test:family-stories`), `tests/rules.test.ts` (`npm run test:rules`).
+Synthetic data: the schema `Data/Information/family-tree-story.schema.json`, `tests/fixtures/stories/` (copies in platform `tests/fixtures/family-stories/`), the tree `tests/fixtures/firestore/expected-bundle.json`. The Auth/Firestore emulators of platform (`demo-platform`, Java 21 is needed); production is not used. **P** — a test in the platform repository: `api/tests/stories.emulator.test.ts` (`npm run test:family-stories`), `api/tests/stories.test.ts` (`npm run api:test`), `tests/family-stories{.test,.emulator.test}.ts` (`npm run check` / `test:family-stories`), `tests/rules.test.ts` (`npm run test:rules`).
 
-| ID | Сценарий | Ожидаемый результат | Авто |
+| ID | Scenario | Expected result | Auto |
 |---|---|---|---|
-| TC-STORY-029-01 | Контракт: валидные и нарушающие примеры; локально — сверка фикстур с `Data/Information` | Валидные проходят, нарушающие отклоняются с указанием поля или отрезка; копии контракта в platform совпадают; совпадений с реальными людьми 0 (выводится только число) | U `tests/test_story_model.py`; P `api/tests/stories.test.ts`, `tests/family-stories.test.ts` |
-| TC-STORY-029-02 | viewer A со связью создаёт историю (подложен `authorUid` B); B читает | То же содержимое, `savedName` отметки, `via` участников; автор = UID токена; даты и версия от сервера; повтор POST без дубля | P `stories.emulator` TC-02 |
-| TC-STORY-029-03 | Создание без токена, без `access`, `enabled:false`, без `familyTree`, без связи, с неизвестным человеком, с отметкой вне участников, длина лимит+1; длина = лимит | 401/403/400, база не изменилась; длина = лимит принимается; все общие write-cases | P `stories.emulator` TC-03, `stories.test.ts` |
-| TC-STORY-029-04 | Список: все, по человеку, «все выбранные» на 2 и 3 людях, страницы; без права | Новые сверху; частичные совпадения не возвращаются; последняя страница без `nextCursor`; без права — отказ без данных | P `stories.emulator` TC-04 |
-| TC-STORY-029-05 | Правка и удаление: чужой viewer, editor, без связи; автор; admin (в т.ч. без связи); две параллельные правки | Отказ без изменений; автор и admin — успех; admin без связи правит и удаляет, но не создаёт; 409 `version_conflict` без перезаписи | P `stories.emulator` TC-05, «admin without a link» |
-| TC-STORY-029-06 | `removePerson` участника; удаление истории с подчинёнными | История не меняется, новая с удалённым человеком — `unknown_person`; удалённая и подчинённые не читаются через API и прямым запросом, не выгружаются; остаётся надгробие `familyTree/story-tombstone@1` — только метаданные без текста (`id`, `treeId`, `authorUid`, `deletedAt`; `authorUid` нужен для права дочистки повторным DELETE автором или admin), ID нельзя создать заново (409); сбой дочистки — 503 и дочистка повтором; восстановления нет | P `stories.emulator` TC-06, тесты дочистки; `family-stories.emulator` (`--cleanup`) |
-| TC-STORY-029-07 | Разметка в заголовке и тексте (`<script>`, `<img onerror>`, `javascript:`, сущности, переносы) | Возвращается побайтно | P `stories.emulator` TC-07; U `test_story_model.py` |
-| TC-STORY-029-08 | Выгрузка → восстановление в пустую базу → выгрузка; аудит создания, правки, удаления | Выгрузка проходит схему, повторная совпадает (кроме времени), разделы комментариев и лайков есть; аудит: кто, когда, операция, ID; при правке — полный срез «до», при удалении — метаданные без текста, тексты прежних правок стёрты (`textRemoved`); клиенты аудит не читают | P `family-stories.emulator` TC-08, `stories.emulator` TC-08, `tests/rules.test.ts` |
-| TC-STORY-029-09 | Гость; снимок, манифест, `file://`-пакет, вход PDF, Git | Гость без запросов к Firebase/API/Storage (TC-STORY-027-01); историй и их путей в снимке, пакете, входе PDF и `git ls-files` нет (кроме схемы и синтетики) | U `tests/test_story_privacy.py`; E2E `FamilyGuest` |
+| TC-STORY-029-01 | The contract: valid and violating examples; locally — a comparison of the fixtures with `Data/Information` | The valid ones pass, the violating ones are rejected with the field or the segment named; the contract copies in platform match; matches with real people 0 (only the number is printed) | U `tests/test_story_model.py`; P `api/tests/stories.test.ts`, `tests/family-stories.test.ts` |
+| TC-STORY-029-02 | viewer A with a link creates a story (`authorUid` of B is planted); B reads | The same content, the `savedName` of the marks, the `via` of the participants; the author = the UID of the token; dates and version from the server; a repeated POST without a duplicate | P `stories.emulator` TC-02 |
+| TC-STORY-029-03 | Creating without a token, without `access`, `enabled:false`, without `familyTree`, without a link, with an unknown person, with a mark outside the participants, length limit+1; length = limit | 401/403/400, the database is unchanged; length = limit is accepted; all common write-cases | P `stories.emulator` TC-03, `stories.test.ts` |
+| TC-STORY-029-04 | The list: all, by person, "all chosen" on 2 and 3 people, pages; without the right | Newest first; partial matches are not returned; the last page without `nextCursor`; without the right — a refusal with no data | P `stories.emulator` TC-04 |
+| TC-STORY-029-05 | Edit and delete: another's viewer, editor, without a link; the author; admin (including without a link); two parallel edits | A refusal with no changes; the author and admin — success; an admin without a link edits and deletes but does not create; 409 `version_conflict` with no overwrite | P `stories.emulator` TC-05, "admin without a link" |
+| TC-STORY-029-06 | `removePerson` of a participant; deleting a story with subordinate documents | The story does not change, a new one with the removed person — `unknown_person`; the deleted one and the subordinates are not readable through the API or by a direct request, and are not exported; a tombstone `familyTree/story-tombstone@1` stays — metadata only, with no text (`id`, `treeId`, `authorUid`, `deletedAt`; `authorUid` is needed for the right to finish the cleanup by a repeated DELETE by the author or an admin), the ID cannot be created again (409); a cleanup failure — 503 and the cleanup by a retry; there is no restoring | P `stories.emulator` TC-06, the cleanup tests; `family-stories.emulator` (`--cleanup`) |
+| TC-STORY-029-07 | Markup in the title and the text (`<script>`, `<img onerror>`, `javascript:`, entities, line breaks) | Returned byte for byte | P `stories.emulator` TC-07; U `test_story_model.py` |
+| TC-STORY-029-08 | Export → restore into an empty database → export; the audit of create, edit, delete | The export passes the schema, the repeated one matches (except time), the comment and like sections exist; the audit: who, when, the operation, the ID; on an edit — the full "before" slice, on a delete — metadata without text, the texts of earlier edits are erased (`textRemoved`); clients do not read the audit | P `family-stories.emulator` TC-08, `stories.emulator` TC-08, `tests/rules.test.ts` |
+| TC-STORY-029-09 | Guest; the snapshot, the manifest, the `file://` package, the PDF input, Git | A guest without requests to Firebase/API/Storage (TC-STORY-027-01); there are no stories or their paths in the snapshot, the package, the PDF input and `git ls-files` (except the schema and synthetic data) | U `tests/test_story_privacy.py`; E2E `FamilyGuest` |
 
-## 17. Связь аккаунта с человеком дерева и мини-карточка (STORY-030)
+## 17. Link of an account to a person of the tree and the mini card (STORY-030)
 
-Синтетика: эмуляторы Auth/Firestore platform (`demo-platform`, Java 21), дерево `tests/fixtures/firestore/expected-bundle.json` (копия в platform `tests/fixtures/family-tree/`), контракт `$defs/member`, `memberAudit`, `meView` схемы `family-tree-story.schema.json`; сайт «семья» на моке `tests/family_mock.py` (`LINKS`, `/me`, аккаунт `admin`). **P** — тест в platform: `tests/family-members{.test,.emulator.test}.ts` и `api/tests/me.emulator.test.ts` (`npm run test:family-members`), `api/tests/me.test.ts` (`npm run api:test`), `tests/rules.test.ts` (`npm run test:rules`). Экраны историй, комментариев и лайков (STORY-031/032/037/038) ещё не сделаны: мини-карточка проверяется как компонент `GenealogyMiniCard`, вставленный тестом в Details; встраивание в экраны и пояснение «не связан» добавляются в кейсы этих задач.
+Synthetic data: the Auth/Firestore emulators of platform (`demo-platform`, Java 21), the tree `tests/fixtures/firestore/expected-bundle.json` (a copy in platform `tests/fixtures/family-tree/`), the contract `$defs/member`, `memberAudit`, `meView` of the schema `family-tree-story.schema.json`; the "family" site on the mock `tests/family_mock.py` (`LINKS`, `/me`, the account `admin`). **P** — a test in platform: `tests/family-members{.test,.emulator.test}.ts` and `api/tests/me.emulator.test.ts` (`npm run test:family-members`), `api/tests/me.test.ts` (`npm run api:test`), `tests/rules.test.ts` (`npm run test:rules`). The screens of stories, comments and likes (STORY-031/032/037/038) are not made yet: the mini card is checked as the component `GenealogyMiniCard` inserted by the test into Details; embedding in the screens and the "not linked" explanation are added to the cases of those tasks.
 
-| ID | Сценарий | Ожидаемый результат | Авто |
+| ID | Scenario | Expected result | Auto |
 |---|---|---|---|
-| TC-STORY-030-01 | Команда `family:member`: связать X и W с P1, X → P2, снять X, несуществующий `personId`; без `--apply`; повтор; аккаунт без права/отключённый/не Google; `--by`; неверный `--tree`; self-link → `confirm` | X и W оба на P1; у X одна связь P2, W не изменён; снятие; ошибка без изменений; `access/{uid}` не меняется; аудит `memberAudit` link/relink/confirm/unlink; без права — отказ, снятие — всегда; вывод без email и имён | P `tests/family-members.emulator.test.ts`, `tests/family-members.test.ts` |
-| TC-STORY-030-02 | viewer со связью и без, editor, без членства, чужой, admin, отключённый, гость: прямой записью создать/сменить/снять свою и чужую связь, читать и писать `memberAudit`; через API — POST/PUT/PATCH/DELETE на `/me`, `/members` | Все попытки отклонены, снимок `members` и `memberAudit` до и после равен; API — 404/405, хранилище связей не вызывается | P `tests/rules.test.ts`, `api/tests/me.test.ts` |
-| TC-STORY-030-03 | Аккаунт с именем и email «как у человека» без назначения: `/me`, создание истории | `personId:null`; история — 403 `not_linked`; связей не появилось | P `api/tests/me.emulator.test.ts` |
-| TC-STORY-030-04 | Вход со связью: `/me`; хранилища; `/me` 404/503 → повтор; `/me` 403 | Один `/me` с Bearer после `tree`; `personId`, `isAdmin` только в памяти (нет в DOM, `window.GENEALOGY`, `localStorage`/`sessionStorage`/IndexedDB/Cache Storage); 404/503 — режим «семья» работает, повтор лениво; 403 — выход на снимок. Ответ API: поля `meView`, `no-store`, `Vary: Authorization`, без ETag, UID, email | E2E `FamilyAccount`; U `tests/test_family_source.cjs`; P `api/tests/me.test.ts` |
-| TC-STORY-030-05 | Мини-карточка: автор с портретом, без портрета, длинное имя; PL/RU/EN/UK; нажатие | Портрет из Storage с `Authorization: Firebase` или инициалы, полоса ветви, имя и годы как на карточке на языке страницы; `aria-label` локализован; email/UID нет; нажатие открывает Details и выделяет человека | E2E `FamilyAccount` |
-| TC-STORY-030-06 | Смена связи X → P2 после создания истории | `authorPersonId` истории — P2 в карточке и списке; в документе истории автор не скопирован | P `api/tests/me.emulator.test.ts` (истории; комментарии и лайки — STORY-037/038) |
-| TC-STORY-030-07 | Снятая связь X; `removePerson` P3; языки | История сохранена, `authorPersonId:null`, `/me` P3 — `null`, запись отклонена; подпись «Członek rodziny / Член семьи / Family member / Член родини» цветом `--muted`, без кнопки, портрета и ссылки, следует за языком | P `api/tests/me.emulator.test.ts`; E2E `FamilyAccount` |
-| TC-STORY-030-08 | Гость; снимок, манифест, `file://`, вход PDF, Git; вход A → выход → вход B (и из восстановленной сессии); поздний `/me` A | Гость без запросов (TC-STORY-027-01); маркеров связи, аудита и `/me` нет в данных снимка, манифесте, `file://`-пакете и входе PDF; `Data/` в Git — только схемы; после выхода нет мини-карточек, ответа A, `GENEALOGY_READY` только `{static, family}`; поздний ответ A не применяется к B; тестовый хук сайтом не создаётся | U `tests/test_story_privacy.py`, `tests/test_hosted_build.py`; E2E `FamilyAccount`, `FamilyGuest` |
-| TC-STORY-030-10 | Мини-карточка на 320/390/430, 844×390, 1280×800 | Нет горизонтальной прокрутки страницы и панели, длинное имя переносится, область нажатия ≥ 44×44 | E2E `FamilyAccount` |
+| TC-STORY-030-01 | The command `family:member`: link X and W to P1, X → P2, unlink X, a non-existent `personId`; without `--apply`; a repeat; an account without the right/disabled/not Google; `--by`; a wrong `--tree`; self-link → `confirm` | X and W are both on P1; X has one link P2, W is unchanged; the unlinking; an error with no changes; `access/{uid}` does not change; the audit `memberAudit` link/relink/confirm/unlink; without the right — a refusal, unlinking — always; the output has no email and no names | P `tests/family-members.emulator.test.ts`, `tests/family-members.test.ts` |
+| TC-STORY-030-02 | viewer with a link and without, editor, no membership, a stranger, admin, disabled, a guest: by direct write create/change/remove their own and another's link, read and write `memberAudit`; through the API — POST/PUT/PATCH/DELETE on `/me`, `/members` | All attempts are rejected, the snapshot of `members` and `memberAudit` before and after is equal; the API — 404/405, the link storage is not called | P `tests/rules.test.ts`, `api/tests/me.test.ts` |
+| TC-STORY-030-03 | An account with a name and an email "like a person" without an assignment: `/me`, creating a story | `personId:null`; the story — 403 `not_linked`; no links appeared | P `api/tests/me.emulator.test.ts` |
+| TC-STORY-030-04 | Sign-in with a link: `/me`; storages; `/me` 404/503 → a retry; `/me` 403 | One `/me` with Bearer after `tree`; `personId`, `isAdmin` only in memory (not in the DOM, `window.GENEALOGY`, `localStorage`/`sessionStorage`/IndexedDB/Cache Storage); 404/503 — the "family" mode works, a lazy retry; 403 — a sign-out to the snapshot. The API answer: the `meView` fields, `no-store`, `Vary: Authorization`, no ETag, UID, email | E2E `FamilyAccount`; U `tests/test_family_source.cjs`; P `api/tests/me.test.ts` |
+| TC-STORY-030-05 | The mini card: an author with a portrait, without a portrait, a long name; PL/RU/EN/UK; a press | A portrait from Storage with `Authorization: Firebase` or initials, the branch band, the name and years as on the card in the page language; the `aria-label` is localized; no email/UID; a press opens Details and selects the person | E2E `FamilyAccount` |
+| TC-STORY-030-06 | Change of the link X → P2 after creating a story | The `authorPersonId` of the story is P2 in the card and in the list; the author is not copied into the story document | P `api/tests/me.emulator.test.ts` (stories; comments and likes — STORY-037/038) |
+| TC-STORY-030-07 | X's link removed; `removePerson` P3; languages | The story is kept, `authorPersonId:null`, `/me` of P3 — `null`, writing is rejected; the signature "Członek rodziny / Член семьи / Family member / Член родини" in `--muted`, without a button, portrait and link, follows the language | P `api/tests/me.emulator.test.ts`; E2E `FamilyAccount` |
+| TC-STORY-030-08 | A guest; the snapshot, the manifest, `file://`, the PDF input, Git; sign-in of A → sign-out → sign-in of B (and from a restored session); a late `/me` of A | A guest without requests (TC-STORY-027-01); no markers of a link, the audit and `/me` in the snapshot data, the manifest, the `file://` package and the PDF input; `Data/` in Git — only schemas; after sign-out there are no mini cards, no answer of A, `GENEALOGY_READY` is only `{static, family}`; the late answer of A is not applied to B; the site does not create the test hook | U `tests/test_story_privacy.py`, `tests/test_hosted_build.py`; E2E `FamilyAccount`, `FamilyGuest` |
+| TC-STORY-030-10 | The mini card at 320/390/430, 844×390, 1280×800 | No horizontal scroll of the page and the panel, a long name wraps, the touch area ≥ 44×44 | E2E `FamilyAccount` |
 
-## 18. Самопривязка аккаунта к карточке (STORY-031)
+## 18. Self-link of an account to a card (STORY-031)
 
-Синтетика: эмуляторы Auth/Firestore platform (`demo-platform`, Java 21), дерево `tests/fixtures/firestore/expected-bundle.json`, контракт `$defs/selfLinkRequest` и `memberAudit.op: self-link` схемы `family-tree-story.schema.json`; сайт «семья» на моке `tests/family_mock.py` (`stories_enabled`, `LINKS`, `link_sources`, `same_name` — два одноимённых человека; аккаунты `member2` без связи, `member` со связью на `person_0003`, `admin`). **P** — тест в platform: `api/tests/selfLink.emulator.test.ts` и `api/tests/selfLink.test.ts` (`npm run api:test`), `tests/family-members.emulator.test.ts` (`npm run test:family-members`, команда `audit`), `tests/rules.test.ts` (`npm run test:rules`). Решения владельца 08.12.2026: самопривязка есть только при флаге историй (`FAMILY_TREE_STORIES_ENABLED`, иначе 404; на сайте блок — только при `stories:true` из `/me`); связь на удалённого из дерева человека = нет связи. Экраны историй, комментариев и лайков (STORY-032/033/037/038) ещё не сделаны: пояснение проверяется в слоте раздела «Истории» в Details (`.stories-write-slot[data-write-slot]`); места лайка, формы комментария, полной истории и вкладки добавляются в кейсы этих задач.
+Synthetic data: the Auth/Firestore emulators of platform (`demo-platform`, Java 21), the tree `tests/fixtures/firestore/expected-bundle.json`, the contract `$defs/selfLinkRequest` and `memberAudit.op: self-link` of the schema `family-tree-story.schema.json`; the "family" site on the mock `tests/family_mock.py` (`stories_enabled`, `LINKS`, `link_sources`, `same_name` — two people with the same name; accounts `member2` without a link, `member` linked to `person_0003`, `admin`). **P** — a test in platform: `api/tests/selfLink.emulator.test.ts` and `api/tests/selfLink.test.ts` (`npm run api:test`), `tests/family-members.emulator.test.ts` (`npm run test:family-members`, the command `audit`), `tests/rules.test.ts` (`npm run test:rules`). Owner decisions 08.12.2026: self-link exists only with the stories flag (`FAMILY_TREE_STORIES_ENABLED`, otherwise 404; on the site the block is only with `stories:true` from `/me`); a link to a person removed from the tree = no link. The screens of stories, comments and likes (STORY-032/033/037/038) are not made yet: the explanation is checked in the slot of the "Stories" section in Details (`.stories-write-slot[data-write-slot]`); the places of the like, the comment form, the full story and the tab are added to the cases of those tasks.
 
-| ID | Сценарий | Ожидаемый результат | Авто |
+| ID | Scenario | Expected result | Auto |
 |---|---|---|---|
-| TC-STORY-031-01 | Аккаунт без связи (`stories:true`) входит, открывает Details; связанный аккаунт, admin, флаг историй выключен | После входа нет диалога, баннера, пояснения; в Details одно пояснение «Twoje konto nie jest jeszcze powiązane…» (`role="note"`) и кнопка «To ja — wybierz kartę»; у связанного, admin и при `stories:false` — ничего, слот скрыт | E2E `SelfLink` TC-01 |
-| TC-STORY-031-02 | «To ja…» → поиск (два одноимённых, год, пусто, > 30 найденных) → выбор → «Anuluj» / × / Esc (из поиска и из подтверждения) / фон → подтверждение; только клавиатура (Tab, Enter, Space, стрелки, Esc) | Результаты — мини-карточки с именем, годами, полосой и линией словами (в тексте и доступном названии «Wybierz: …»); одноимённые различимы; подсказка об усечении; отмена любым способом — 0 POST, фокус на кнопке «To ja…»; подтверждение — ровно один POST с Bearer; во время записи кнопки заблокированы, Esc не закрывает; после — пояснение исчезает без перезагрузки, фокус на заголовке Details, объявление «Konto powiązane z kartą: …» | E2E `SelfLink` TC-02 |
-| TC-STORY-031-03 | Сервер: X с `uid` Y в теле, лишнее поле, несуществующий/неверный `personId`, гость, без членства, `enabled:false`, отзыв права при кэше ACL; Y (связь admin или self) — POST другой карточки, PUT/PATCH/DELETE `/me/link` и `/me`, прямая запись `members`/`memberLocks`, чтение `memberAudit` | Все отклонены (400/401/403/404/405/409 `already_linked`), база не меняется; X к свободной карточке — 200 `familyTree/me@1` с `linkSource:"self"`, `no-store`; повтор той же карточки — 200 без записи; в интерфейсе нет действий смены или снятия своей связи | P `selfLink.emulator`, `selfLink.test`, `rules.test`; E2E `SelfLink` TC-01 |
-| TC-STORY-031-04 | X → P1, затем `POST /stories` без нового входа; `family:member -- audit --op self-link`; Z → P1 и → карточка, назначенная admin; гонка трёх аккаунтов; admin `link` X → P2; связь X на удалённого человека; на сайте: 409 `card_taken`, 409 `already_linked`, 404, 429, 503, обрыв сети | История создаётся (201); аудит: время, `self-link`, `uid`, `personId`, прежняя карточка, без email и имён; Z — `409 card_taken`, база не изменилась; гонка — ровно одна связь; admin — `relink` с `previousSource:self`; связь на удалённого — самопривязка разрешена, прежняя карточка в аудите. Сайт: «Ta karta jest już powiązana z innym kontem — skontaktuj się z właścicielem drzewa» (`role="alert"`) и возврат к поиску; `already_linked` — диалог закрыт, `/me` заново; 404 — текст «Tej karty nie można teraz wybrać…» без повтора; 429/503/сеть — свой текст и «Spróbuj ponownie» | P `selfLink.emulator`, `family-members.emulator` (`audit`); E2E `SelfLink` TC-04 |
-| TC-STORY-031-05 | PL/RU/EN/UK: пояснение, кнопка, диалог, ошибки, доступные названия; 320/390/430, 844×390, 1280×800 | Без польских остатков и ключей, RU совпадает с текстами критериев; нет горизонтальной прокрутки страницы, панели и диалога; области нажатия ≥ 44×44; поле поиска 16 px; на телефоне диалог на весь экран, «Tak, to ja»/«Anuluj» в видимой области | E2E `SelfLink` TC-05; M-STORY-031-01 |
-| TC-STORY-031-06 | Гость (TC-STORY-027-01) при включённом флаге; X открыл выбор, POST ждёт ответа, выход; вход Y | Гость: нет слота, пояснения, диалога, запросов к Firebase/API; после выхода диалога и пояснения нет в DOM, хранилища пусты, поздний ответ X не применяется; у Y нет следов X в DOM и глобальных объектах | E2E `SelfLink` TC-06, `FamilyGuest` |
+| TC-STORY-031-01 | An account without a link (`stories:true`) signs in, opens Details; a linked account, admin, the stories flag off | After sign-in there is no dialog, banner or explanation; in Details one explanation "Twoje konto nie jest jeszcze powiązane…" (`role="note"`) and the button "To ja — wybierz kartę"; for a linked one, admin and with `stories:false` — nothing, the slot is hidden | E2E `SelfLink` TC-01 |
+| TC-STORY-031-02 | "To ja…" → search (two with the same name, a year, empty, > 30 found) → choice → "Anuluj" / × / Esc (from the search and from the confirmation) / background → confirmation; keyboard only (Tab, Enter, Space, arrows, Esc) | The results are mini cards with the name, years, the band and the line in words (in the text and in the accessible name "Wybierz: …"); namesakes are distinguishable; a hint about truncation; cancelling in any way — 0 POST, the focus on the "To ja…" button; the confirmation — exactly one POST with Bearer; while writing the buttons are blocked, Esc does not close; afterwards the explanation disappears with no reload, the focus on the Details heading, the announcement "Konto powiązane z kartą: …" | E2E `SelfLink` TC-02 |
+| TC-STORY-031-03 | Server: X with the `uid` of Y in the body, an extra field, a non-existent/wrong `personId`, a guest, no membership, `enabled:false`, revoking the right with a cached ACL; Y (an admin or self link) — POST of another card, PUT/PATCH/DELETE `/me/link` and `/me`, a direct write to `members`/`memberLocks`, reading `memberAudit` | All are rejected (400/401/403/404/405/409 `already_linked`), the database does not change; X to a free card — 200 `familyTree/me@1` with `linkSource:"self"`, `no-store`; a repeat of the same card — 200 with no write; the interface has no actions to change or remove one's own link | P `selfLink.emulator`, `selfLink.test`, `rules.test`; E2E `SelfLink` TC-01 |
+| TC-STORY-031-04 | X → P1, then `POST /stories` without a new sign-in; `family:member -- audit --op self-link`; Z → P1 and → a card assigned by an admin; a race of three accounts; admin `link` X → P2; X's link to a removed person; on the site: 409 `card_taken`, 409 `already_linked`, 404, 429, 503, a network break | The story is created (201); the audit: time, `self-link`, `uid`, `personId`, the previous card, no email and no names; Z — `409 card_taken`, the database did not change; the race — exactly one link; admin — `relink` with `previousSource:self`; a link to a removed person — self-link is allowed, the previous card is in the audit. The site: "Ta karta jest już powiązana z innym kontem — skontaktuj się z właścicielem drzewa" (`role="alert"`) and a return to the search; `already_linked` — the dialog is closed, `/me` again; 404 — the text "Tej karty nie można teraz wybrać…" with no retry; 429/503/network — their own text and "Spróbuj ponownie" | P `selfLink.emulator`, `family-members.emulator` (`audit`); E2E `SelfLink` TC-04 |
+| TC-STORY-031-05 | PL/RU/EN/UK: the explanation, the button, the dialog, the errors, the accessible names; 320/390/430, 844×390, 1280×800 | No Polish leftovers and no keys, RU matches the texts of the criteria; no horizontal scroll of the page, the panel and the dialog; touch areas ≥ 44×44; the search field 16 px; on a phone the dialog is full screen, "Tak, to ja"/"Anuluj" in the visible area | E2E `SelfLink` TC-05; M-STORY-031-01 |
+| TC-STORY-031-06 | A guest (TC-STORY-027-01) with the flag on; X opened the choice, the POST waits for the answer, sign-out; sign-in of Y | A guest: no slot, explanation, dialog, requests to Firebase/API; after sign-out the dialog and the explanation are not in the DOM, the storages are empty, the late answer of X is not applied; Y has no traces of X in the DOM and in global objects | E2E `SelfLink` TC-06, `FamilyGuest` |
 
-## 19. Чтение историй в Details и полная история (STORY-032)
+## 19. Reading stories in Details and the full story (STORY-032)
 
-Синтетика: мок `tests/family_mock.py` (`stories_enabled`, `stories` из `tests/fixtures/stories/e2e.json`: у `person_0003` 5 историй, у `person_0005` 3, у `person_0007` 1 — общая с `person_0005`, у `person_0011` нет; отметки со своим текстом и без, удалённый `person_0099`, XSS-строки, слово из 80 символов, история на русском; авторы со связью, без связи и с удалённой карточкой). Авто — класс `FamilyStories` в `tests/test_e2e.py`, транспорт и тексты — `tests/test_family_source.cjs`, фикстура — `tests/test_story_model.py`, приватность — `tests/test_story_privacy.py`.
+Synthetic data: the mock `tests/family_mock.py` (`stories_enabled`, `stories` from `tests/fixtures/stories/e2e.json`: `person_0003` has 5 stories, `person_0005` 3, `person_0007` 1 — shared with `person_0005`, `person_0011` has none; marks with their own text and without, a removed `person_0099`, XSS strings, a word of 80 characters, a story in Russian; authors with a link, without a link and with a removed card). Auto — the class `FamilyStories` in `tests/test_e2e.py`, transport and texts — `tests/test_family_source.cjs`, the fixture — `tests/test_story_model.py`, privacy — `tests/test_story_privacy.py`.
 
-| ID | Сценарий | Ожидаемый результат | Авто |
+| ID | Scenario | Expected result | Auto |
 |---|---|---|---|
-| TC-STORY-032-01 | Член семьи открывает Details P0/P1/P3/P5; флаг выключен, `/me` 404 или 503; гость | Порядок «Семья → Истории → Жизнь» (у гостя и без секции — прежний), «+ Добавить историю» в заголовке; у P5 3 новые сверху, строка «название / автор · дата / 2 строки», отметки — текст; «Członek rodziny» серым; у P0 пустое состояние с именем; без флага или `/me` — ни секции, ни запросов `/stories` | Да |
+| TC-STORY-032-01 | A family member opens Details of P0/P1/P3/P5; the flag off, `/me` 404 or 503; a guest | The order "Family → Stories → Life" (for a guest and without the section — as before), "+ Add a story" in the heading; P5 has 3, newest first, a row "title / author · date / 2 lines", marks as text; "Członek rodziny" in grey; P0 has an empty state with the name; without the flag or `/me` — no section and no `/stories` requests | Yes |
 | TC-STORY-032-02 | "Все истории (5) →" in Details of P5, a story of the tab, "‹ Rodzinne historie" (changed 08.12.2026 with STORY-036: the link opens the tab with the person filter, the temporary list in the panel is gone) | The panel closes; the tab "Rodzinne historie" opens with the filter P5 (`#stories?people=person_0003`), 5 cards newest first, the focus on the tab heading; a card opens the full story in the panel, "‹ Rodzinne historie" (and Esc) closes the panel and the focus is on the card; the tab asks `/stories` once; the way back needs no request | Yes (`FamilyStories`, `test_TC_STORY_032_02_all_stories_open_the_tab_with_the_person_filter_and_back`; the whole tab: section 23) |
-| TC-STORY-032-03 | S у P1 и P3; правка заголовка и удаление в моке; повторное открытие | Новый заголовок у обоих; после удаления S нет ни у кого | Да |
-| TC-STORY-032-04 | Полная история с отметками, удалённым человеком; Details прокручен | Порядок блоков, `transform` дерева не меняется, `#2b5ea7` + подчёркивание + pointer, имя по текущей карточке; удалённый — `--muted`, `span`; `scrollTop` и фокус восстановлены; отметка и чип открывают Details человека | Да |
-| TC-STORY-032-05 | XSS-история и длинное слово, 320 и 1280 | Нет `dialog`, `script`/`img`/`b`/`a` из текста, `window.__xss` нет; `pre-wrap`, переносы строк, нет горизонтальной прокрутки | Да |
-| TC-STORY-032-06 | Русская история; PL→RU→EN→UK в Details и в истории; пустое состояние и ошибка | Текст не меняется; подписи, даты, `aria-label` переведены, польских ключей нет; выбор сохраняется | Да |
-| TC-STORY-032-07 | Задержка ответа, 500, «Повторить», `prefers-reduced-motion` | 3 скелетона без анимации (с анимацией без reduce); ошибка в секции, остальной Details работает; повтор загружает; хранилища без историй | Да |
-| TC-STORY-032-08 | Гость с флагом; выход; 401 и 403 на `/stories`; другой аккаунт | Гость — ничего и ни одного запроса; после выхода/отзыва/смены — нет секции, истории, заголовков и текстов в DOM, хранилищах и глобальных объектах; `file://` и данные PDF — `test_story_privacy` | Да |
-| TC-STORY-032-09 | 320/390/430, 844×390, 1280: Details, список, история; клавиатура | Нет горизонтальной прокрутки, области ≥ 44×44 (кроме строчных отметок в тексте), на телефоне история раскрывает лист; Tab/Enter/Esc, видимый фокус, возврат фокуса | Да (+ M-STORY-032-01) |
-| Регрессия STORY-030/031 | 030-04 шаг 2, 030-05, 030-06, 030-07, 031-01 шаг 2, 031-03 шаг 3 на экранах историй | Пояснение «не связан» и «To ja» в секции и в полной истории (одно на экран), после привязки — кнопка добавления; мини-карточка автора (портрет из Storage, языки, переход); автор по текущей связи; «Członek rodziny» на 4 языках; нет действий смены связи | Да |
+| TC-STORY-032-03 | S at P1 and P3; editing the title and deleting in the mock; reopening | The new title at both; after the deletion S is at nobody | Yes |
+| TC-STORY-032-04 | A full story with marks, a removed person; Details scrolled | The order of blocks, the `transform` of the tree does not change, `#2b5ea7` + underline + pointer, the name by the current card; the removed one — `--muted`, `span`; `scrollTop` and the focus are restored; a mark and a chip open the person's Details | Yes |
+| TC-STORY-032-05 | An XSS story and a long word, 320 and 1280 | No `dialog`, no `script`/`img`/`b`/`a` from the text, no `window.__xss`; `pre-wrap`, line breaks, no horizontal scroll | Yes |
+| TC-STORY-032-06 | A Russian story; PL→RU→EN→UK in Details and in the story; an empty state and an error | The text does not change; captions, dates, `aria-label` are translated, no Polish keys; the choice is kept | Yes |
+| TC-STORY-032-07 | A delayed answer, 500, "Retry", `prefers-reduced-motion` | 3 skeletons without animation (with animation without reduce); an error in the section, the rest of Details works; a retry loads; storages have no stories | Yes |
+| TC-STORY-032-08 | A guest with the flag; sign-out; 401 and 403 on `/stories`; another account | A guest — nothing and not a single request; after sign-out/revoke/switch — no section, story, titles and texts in the DOM, storages and global objects; `file://` and the PDF data — `test_story_privacy` | Yes |
+| TC-STORY-032-09 | 320/390/430, 844×390, 1280: Details, the list, the story; keyboard | No horizontal scroll, areas ≥ 44×44 (except inline marks in the text), on a phone the story expands the sheet; Tab/Enter/Esc, a visible focus, the focus returns | Yes (+ M-STORY-032-01) |
+| Regression STORY-030/031 | 030-04 step 2, 030-05, 030-06, 030-07, 031-01 step 2, 031-03 step 3 on the story screens | The "not linked" explanation and "To ja" in the section and in the full story (one per screen), after linking — the add button; the author's mini card (a portrait from Storage, languages, navigation); the author by the current link; "Członek rodziny" in 4 languages; no actions to change the link | Yes |
 
 
 ## 20. Create, edit and delete a family story (STORY-033)
@@ -328,23 +328,37 @@ Synthetic data only: the browser tests of `tests/test_story_comments_e2e.py` use
 | TC-STORY-037-07 | `member2` (no link) opens the story, then links with "To ja"; a guest; the flag off; A types, signs out, B signs in; the admin removes the link of an author | An unlinked account reads the comments, has no form, one notice with "To ja — wybierz kartę" (44 px); after the link the form appears with no reload and the first comment is signed with the new card and "ty"; a refused comment (link removed) shows the notice and keeps the text; a guest or the flag off: no comment, no request; after a sign-out and another account no comment text (also the unsent one) is in the DOM, `localStorage`, `sessionStorage`, IndexedDB, the Cache Storage or the globals of the page; an author whose link was removed or who left the tree stays as "Członek rodziny" (`--muted`, no card, portrait or link), the comment and the number stay | Yes (`test_TC_STORY_037_07_...`, 5 tests; also `tests/test_story_privacy.py`) |
 | TC-STORY-037-08 | PL/RU/EN/UK; 320, 390, 430, 844x390, 1280x800; the states loading, error, empty; the keyboard path; the phone keyboard (the viewport shrinks) | Captions, the date, the messages, the delete question and the accessible names are translated, the counter name has the right plural form (PL "1 komentarz, 2 komentarze, 5 komentarzy", RU "1 комментарий, 2 комментария, 5 комментариев", UK "1 коментар, 2 коментарі, 5 коментарів", EN "1 comment, 2 comments"); skeletons while loading, an error with "Spróbuj ponownie" (the send button is off until the list is known), "Nie ma jeszcze komentarzy."; no horizontal scroll, targets at least 44 px, the field text 16 px; write with the keyboard, Tab to "Wyślij", Enter sends, Control+Enter in the field sends, "Usuń" opens the confirmation on the safe button, Escape returns to "Usuń"; with the viewport shrunk to the part above the keyboard (390x844 and 844x390) the field and "Wyślij" are inside the visible part of the panel (the sticky bar gives way while the field has the focus on a phone on its side) | Yes (`test_TC_STORY_037_08_...`, 6 tests) + manual M-STORY-037-01 (NOT performed) |
 
-Эти проверки не автоматизированы (визуальное качество, реальные устройства и production). Выполнять по затронутой области перед выпуском.
+## 25. Likes on family stories (STORY-038)
 
-| ID | Проверка | Ожидаемый результат |
+Synthetic data only: the browser tests of `tests/test_story_likes_e2e.py` use the page and the mock API of `tests/test_e2e.py` (`FamilyPage`, `family_mock.py`, which answers the like endpoints with the semantics of platform-api: one like per PERSON (the card of the link of the token's account, so two accounts of one card are one liker), `GET /likes` for every family member, `PUT` and `DELETE /like` without a body and repeatable, `not_linked`, 404 for a story that is gone, `likeCount` and `likedByMe` in every story view, a liker without an account on the card is `personId: null`, deleting a story removes its likes) with `tests/fixtures/stories/e2e.json`; each test puts its likes on the mock (`mock.likes`). Default: a family member (`member`, linked with person_0003; A), PL, 1280x800, the stories flag on in the mock; A2 is `member2` linked to the same card, N is `member2` without a link. TC-STORY-038-02 steps 2 and 5 (the rights and the race on the server) and TC-STORY-038-05 (export, restore, cascade) are checked in platform; the mock follows the same contract. The pure rules (plural names of the counter, captions in four languages, no storage and no HTML) are in `tests/test_story_likes.cjs`; the three requests and the validation of every answer are in `tests/test_family_source.cjs` and `tests/test_data_source.cjs`. Real phones: M-STORY-038-01 (NOT performed).
+
+| ID | Scenario | Expected result | Auto |
+|---|---|---|---|
+| TC-STORY-038-01 | A presses the heart and again; each of offline, 500, 403, 429 on a press; a 503 on the release; the link removed meanwhile | Pressed: `aria-pressed="true"`, the heart filled `#b4463a`, the text `#9c3a30` on `#fbefec`, the number +1 at once, one PUT without a body; pressed again: an outline heart, -1, one DELETE; on every failure the state and the number go back to the confirmed ones and the localized line is shown, the next try clears it; a lost link gives the notice in the place of the heart | Yes (`test_TC_STORY_038_01_...`, 3 tests) |
+| TC-STORY-038-02 | Five and four quick presses (one request held); A2 (same card as A) opens a story A liked and presses; A2 likes again and A sends the same request | One request in flight, the end is the state of the last press, one like of the card; A2 sees the heart set with the same number (`aria-pressed="true"`), a press takes off the same like (the number -1, A sees it too), a new like is one like of the card, not two; the rights (another account or person, N, guest, no membership, a story that is gone) and the simultaneous request of A and A2: platform | Yes (interface level: `test_TC_STORY_038_02_...`, 2 tests); server: platform |
+| TC-STORY-038-03 | Stories with 0, 1, 2, 3 and 9 likers and one with two cards nobody has; press the line, Escape, press again, press outside, the cross; a person of the list | 0: no line; 1: "[Name]"; 2: "[Name] i [Name]"; 3: "[Name], [Name] i jeszcze 1"; 9: "... i jeszcze 7"; two nameless cards: "[Name] i jeszcze 1" (counted, never named); the list is mini cards, "Członek rodziny" in `--muted` without a card, portrait or link; Escape and a press outside close the list only (the full story stays), the focus returns to the line; with the list closed Escape goes back; a person of the list opens in the tree | Yes (`test_TC_STORY_038_03_...`, 3 tests) |
+| TC-STORY-038-04 | A sees Details and the tab, then the full story, likes and unlikes there; N (no link) opens the full story and links with "To ja" | Rows and cards show only the heart and the number (filled red at A's own like; 0 too; before the comment counter), no button, no list; the numbers equal the full story after reopening and follow a like or an unlike; N sees the number and the list of likers, one notice with "To ja — wybierz kartę" (44 px) instead of the heart, no second notice and no comment form; after the link the heart appears with no reload and a like is made by the new card | Yes (`test_TC_STORY_038_04_...`, 2 tests) |
+| TC-STORY-038-05 | Export and restore, unlinking a liker, `removePerson`, deleting a story | The likes come back; the number stays, the label follows STORY-030 criterion 8; a deleted story leaves no like | Platform (done there) |
+| TC-STORY-038-06 | A guest and the flag off; A opens a story with likes and the list, signs out, B signs in; leaving the story | No request, no heart, no counter; no like, no liker name, no marker of the screen in the DOM, `localStorage`, `sessionStorage`, IndexedDB, the Cache Storage or the globals of the page; B sees its own state (not pressed) and the server number | Yes (`test_TC_STORY_038_06_...`, 3 tests) |
+| TC-STORY-038-07 | PL/RU/EN/UK; 320, 390, 430, 844x390, 1280x800; Tab, Space, Enter | The accessible name ("Lubię to: 3 polubienia" and the other languages with the plural form), the visible label, the line, the title and the cross of the list, the messages and the row name are translated; no horizontal scroll; the heart, the line, the cross and the mini cards are at least 44x44; the list stays inside the panel; the heart works with Space and Enter and keeps the focus, the focus ring is a 3 px solid outline, Tab goes to the line, Enter opens the list and moves the focus into it | Yes (`test_TC_STORY_038_07_...`, 3 tests) + manual (the look of the focus on real devices: M-STORY-038-01) |
+
+These checks are not automated (visual quality, real devices and production). Run them by the affected area before a release.
+
+| ID | Check | Expected result |
 |---|---|---|
-| M-PROD | Смоук production после деплоя: <https://familytree-9505c.web.app> | Сайт открывается без ошибок; число людей/поколений и фото совпадают с ожидаемым; карточка, поиск, языки, PDF работают |
-| M-VIS-01 | Визуальное соответствие `design-rules.md` | Цветовые области за карточками, градиенты линий, тёмные карточки линии родства читаемы; ничего не обрезано на 320/390/430/десктопе |
-| M-VIS-02 | Реальное дерево | Правила раскладки на настоящих данных: материнская ветвь слева, отцовская справа, боковые ветви не пересекают соседние, дети под своими родителями |
-| M-DEV-01 | iPhone Safari и Android Chrome | Касания, щипок для масштаба, нижний лист, окно поиска, клавиатура не перекрывает поле |
-| M-A11Y-01 | Только клавиатура и VoiceOver | Tab по кнопкам в логичном порядке, видимый фокус, объявления подсветки и открытия карточки |
-| M-PDF-01 | Открыть скачанный PDF | См. TC-PDF-02 |
-| M-EDIT-01 | Локальный редактор (`Uruchom edytor.command`) | Правка на PL/RU/EN, загрузка фото; изменения видны в `Data/Information/family-tree.{pl,ru,en}.json` и `Data/Photos` |
-| M-OFF-01 | Офлайн-снимок `file://` | Открывается без сервера, данные и языки работают |
-| M-STORY-023-05 | Перенос реальных 87 портретов: сначала тестовый проект, затем production, после резервной копии (только по «да» владельца; шаги — `sdlc/deploy.md`) | `plan` и `--verify` без расхождений, bucket закрыт (PAP, UBLA), хеш `Data/Photos` до и после совпадает, отчёт лежит вне Git. Автоматизируемая часть: `photo_inventory.py --check` (счётчики) и хеш каталога |
-| M-STORY-027-09 | Rules и bucket на эмуляторе и production: прямой GET без токена, гостем, чужим аккаунтом, viewer+ | Отказ без права, чтение у viewer+; документы фото — только viewer+ |
-| M-STORY-030-01 | Мини-карточка на синтетическом сайте «семья» (мок), 390×844 и 1280×800, PL/RU/EN/UK | Портрет или инициалы под полосой ветви, имя переносится, годы приглушены, «Член семьи» приглушён и не похож на ссылку; ничего не обрезано. После экранов STORY-032/037/038 — в полной истории, комментариях и списке лайков |
-| M-STORY-031-01 | Самопривязка на синтетическом сайте «семья» (мок, `stories_enabled`), 390×844 и 1280×800, PL/RU/EN/UK; реальный iPhone Safari и Android Chrome (касание, экранная клавиатура, VoiceOver) | Пояснение и кнопка читаемы, диалог выбора не обрезан, клавиатура не перекрывает поле и кнопки подтверждения, фокус видим и возвращается на «To ja…»; iOS Safari — только на реальном устройстве (эмуляция Chromium не заменяет) |
-| M-STORY-032-01 | Истории на синтетическом сайте «семья» (мок, `stories_enabled`), 390×844 и 1280×800, PL/RU/EN/UK; реальный iPhone Safari и Android Chrome (касание, VoiceOver, кнопка «назад» системы) | Секция и полная история читаемы, отметки отличимы не только цветом, фокус виден, лист раскрывается, дерево не двигается |
+| M-PROD | Production smoke after a deploy: <https://familytree-9505c.web.app> | The site opens without errors; the number of people/generations and the photos match the expected; the card, search, languages, PDF work |
+| M-VIS-01 | Visual conformance with `design-rules.md` | The color areas behind the cards, the line gradients, the dark lineage cards are readable; nothing is cut off at 320/390/430/desktop |
+| M-VIS-02 | The real tree | The layout rules on real data: the maternal branch on the left, the paternal on the right, side branches do not cross neighboring ones, children under their own parents |
+| M-DEV-01 | iPhone Safari and Android Chrome | Touches, pinch zoom, the bottom sheet, the search window, the keyboard does not cover the field |
+| M-A11Y-01 | Keyboard only and VoiceOver | Tab through the buttons in a logical order, a visible focus, announcements of the highlight and of opening a card |
+| M-PDF-01 | Open the downloaded PDF | See TC-PDF-02 |
+| M-EDIT-01 | The local editor (`Uruchom edytor.command`) | Editing in PL/RU/EN, photo upload; the changes are visible in `Data/Information/family-tree.{pl,ru,en}.json` and `Data/Photos` |
+| M-OFF-01 | The `file://` offline snapshot | Opens without a server, data and languages work |
+| M-STORY-023-05 | Transfer of the real 87 portraits: first a test project, then production, after a backup (only on the owner's "yes"; steps — `sdlc/deploy.md`) | `plan` and `--verify` with no discrepancies, the bucket is closed (PAP, UBLA), the hash of `Data/Photos` before and after matches, the report lies outside Git. The automatable part: `photo_inventory.py --check` (counters) and the hash of the directory |
+| M-STORY-027-09 | Rules and the bucket on the emulator and production: a direct GET without a token, as a guest, as another account, viewer+ | A refusal without the right, reading for viewer+; the photo documents — only viewer+ |
+| M-STORY-030-01 | The mini card on the synthetic "family" site (mock), 390×844 and 1280×800, PL/RU/EN/UK | A portrait or initials under the branch band, the name wraps, the years are muted, "Член семьи" is muted and does not look like a link; nothing is cut off. After the screens of STORY-032/037/038 — in the full story, the comments and the list of likes |
+| M-STORY-031-01 | Self-link on the synthetic "family" site (mock, `stories_enabled`), 390×844 and 1280×800, PL/RU/EN/UK; a real iPhone Safari and Android Chrome (touch, on-screen keyboard, VoiceOver) | The explanation and the button are readable, the choice dialog is not cut off, the keyboard does not cover the field and the confirmation buttons, the focus is visible and returns to "To ja…"; iOS Safari — only on a real device (Chromium emulation is no substitute) |
+| M-STORY-032-01 | Stories on the synthetic "family" site (mock, `stories_enabled`), 390×844 and 1280×800, PL/RU/EN/UK; a real iPhone Safari and Android Chrome (touch, VoiceOver, the system "back" button) | The section and the full story are readable, marks are distinguishable not only by color, the focus is visible, the sheet expands, the tree does not move |
 | M-STORY-033-01 | Editor on a real iPhone Safari and Android Chrome (on-screen keyboard, VoiceOver/TalkBack, system back button, text of 60 lines, landscape) | The focused field and the Save button stay reachable above the keyboard; nothing zooms; draft survives switching apps |
 | M-STORY-034-01 | Photos of a story on a real iPhone Safari (camera, gallery, HEIC) and Android Chrome (camera, gallery), 390x844 and landscape, with the flag on (staging or owner's test only) | Choosing from the camera and the gallery works, HEIC from the iPhone is converted and shown, progress and retry are readable, nothing zooms; NOT performed on 08.12.2026 (no real-phone check available) |
 | M-STORY-035-01 | Marks "@" on a real iPhone Safari and Android Chrome (on-screen keyboard, autocorrect, suggestions pinned to the keyboard, text scrolling above them, landscape) | Autocorrect and the keyboard never break a mark; suggestions stay above the keyboard and the line being written stays visible; NOT performed (no real-phone check available) |
@@ -352,5 +366,6 @@ Synthetic data only: the browser tests of `tests/test_story_comments_e2e.py` use
 | M-STORY-036-01 | The floating button "+ Dodaj historię" of the tab "Rodzinne historie" on a real iPhone Safari (safe area, the home bar, the last card, landscape) with the flag on (staging or owner's test only) | The button is above the home bar and does not cover the last card | NOT performed (the owner has no phone check) |
 | M-STORY-036-02 | The keyboard path of the tab (the switch, the filter and its suggestions, the cards) on desktop browsers: the focus rings and the order of Tab, visually | The focus is always visible and follows the visual order | NOT performed |
 | M-STORY-037-01 | Comments on a real iPhone Safari and Android Chrome (390x844 and landscape) with the flag on (staging or owner's test only): focus in the field, the on-screen keyboard, "Wyślij", delete with the confirmation | The keyboard never covers the field or "Wyślij", nothing zooms, the text typed stays | NOT performed (the owner has no phone check) |
-| M-STORY-030-02 | После выпуска platform: `family:member link/show/unlink` на production тестовым аккаунтом владельца, `/me` в режиме «семья» | Связь видна в `show`, `/me` отдаёт `personId`; `access/{uid}` не изменён; выполняет владелец |
-| M-STORY-027-21 | Реальный Google на трёх доменах и телефоне: вход, возврат без окна, выход, аккаунт без права, отзыв (≤30 с), вид шапки | Работает на каждом домене (Authorized domains, CORS bucket); выполняет владелец |
+| M-STORY-038-01 | The heart, the line of the likers and their list on a real iPhone Safari and Android Chrome (390x844 and landscape) with the flag on (staging or owner's test only), the focus ring on desktop | The heart and the line are readable, the list stays inside the panel, a press is not missed (44x44), the focus is visible | NOT performed (the owner has no phone check) |
+| M-STORY-030-02 | After the platform release: `family:member link/show/unlink` on production with the owner's test account, `/me` in the "family" mode | The link is visible in `show`, `/me` returns `personId`; `access/{uid}` is unchanged; done by the owner |
+| M-STORY-027-21 | Real Google on three domains and a phone: sign-in, a return without a window, sign-out, an account without the right, revoking (≤30 s), the look of the header | Works on every domain (Authorized domains, CORS of the bucket); done by the owner |

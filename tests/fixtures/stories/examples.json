@@ -242,7 +242,9 @@
         "version": 1,
         "authorPersonId": "person_0004",
         "canEdit": true,
-        "commentCount": 2
+        "commentCount": 2,
+        "likeCount": 2,
+        "likedByMe": true
       }
     ],
     "member": [
@@ -368,7 +370,7 @@
         "summary": {
           "stories": 1,
           "comments": 2,
-          "likes": 0
+          "likes": 2
         },
         "stories": {
           "synthStory0000000001": {
@@ -470,7 +472,30 @@
             }
           }
         },
-        "likes": {}
+        "likes": {
+          "synthStory0000000001": {
+            "person_0005": {
+              "schema": "familyTree/story-like@1",
+              "storyId": "synthStory0000000001",
+              "treeId": "main",
+              "personId": "person_0005",
+              "uid": "viewerB",
+              "createdAt": {
+                "$date": "2026-12-07T11:10:00.000Z"
+              }
+            },
+            "person_0004": {
+              "schema": "familyTree/story-like@1",
+              "storyId": "synthStory0000000001",
+              "treeId": "main",
+              "personId": "person_0004",
+              "uid": "viewerA",
+              "createdAt": {
+                "$date": "2026-12-07T11:20:00.000Z"
+              }
+            }
+          }
+        }
       }
     ],
     "storyTombstone": [
@@ -597,6 +622,69 @@
         "authorPersonId": "person_0005",
         "mine": false,
         "canDelete": false
+      }
+    ],
+    "like": [
+      {
+        "schema": "familyTree/story-like@1",
+        "storyId": "synthStory0000000001",
+        "treeId": "main",
+        "personId": "person_0005",
+        "uid": "viewerB",
+        "createdAt": {
+          "$date": "2026-12-07T11:10:00.000Z"
+        }
+      },
+      {
+        "schema": "familyTree/story-like@1",
+        "storyId": "synthStory0000000001",
+        "treeId": "main",
+        "personId": "person_0004",
+        "uid": "viewerA",
+        "createdAt": {
+          "$date": "2026-12-07T11:20:00.000Z"
+        }
+      }
+    ],
+    "likeView": [
+      {
+        "personId": "person_0005",
+        "createdAt": "2026-12-07T11:10:00.000Z"
+      },
+      {
+        "personId": null,
+        "createdAt": "2026-12-07T11:20:00.000Z"
+      }
+    ],
+    "likeState": [
+      {
+        "likeCount": 2,
+        "likedByMe": true
+      },
+      {
+        "likeCount": 0,
+        "likedByMe": false
+      }
+    ],
+    "likeList": [
+      {
+        "likeCount": 2,
+        "likedByMe": true,
+        "likes": [
+          {
+            "personId": "person_0005",
+            "createdAt": "2026-12-07T11:10:00.000Z"
+          },
+          {
+            "personId": null,
+            "createdAt": "2026-12-07T11:20:00.000Z"
+          }
+        ]
+      },
+      {
+        "likeCount": 0,
+        "likedByMe": false,
+        "likes": []
       }
     ]
   },
@@ -2017,7 +2105,9 @@
         "updatedAt": "2026-12-07T10:00:00.000Z",
         "version": 1,
         "authorPersonId": "person_0004",
-        "canEdit": true
+        "canEdit": true,
+        "likeCount": 0,
+        "likedByMe": false
       },
       "field": "commentCount"
     },
@@ -2261,6 +2351,386 @@
         "likes": {}
       },
       "field": "comments"
+    },
+    {
+      "name": "like-stored-without-uid",
+      "def": "like",
+      "value": {
+        "schema": "familyTree/story-like@1",
+        "storyId": "synthStory0000000001",
+        "treeId": "main",
+        "personId": "person_0005",
+        "createdAt": {
+          "$date": "2026-12-07T11:10:00.000Z"
+        }
+      },
+      "field": "uid"
+    },
+    {
+      "name": "like-stored-plain-date",
+      "def": "like",
+      "value": {
+        "schema": "familyTree/story-like@1",
+        "storyId": "synthStory0000000001",
+        "treeId": "main",
+        "personId": "person_0005",
+        "uid": "viewerB",
+        "createdAt": "2026-12-07T11:10:00.000Z"
+      },
+      "field": "createdAt"
+    },
+    {
+      "name": "like-stored-bad-person",
+      "def": "like",
+      "value": {
+        "schema": "familyTree/story-like@1",
+        "storyId": "synthStory0000000001",
+        "treeId": "main",
+        "personId": "person-5",
+        "uid": "viewerB",
+        "createdAt": {
+          "$date": "2026-12-07T11:10:00.000Z"
+        }
+      },
+      "field": "personId"
+    },
+    {
+      "name": "like-stored-extra-field",
+      "def": "like",
+      "value": {
+        "schema": "familyTree/story-like@1",
+        "storyId": "synthStory0000000001",
+        "treeId": "main",
+        "personId": "person_0005",
+        "uid": "viewerB",
+        "createdAt": {
+          "$date": "2026-12-07T11:10:00.000Z"
+        },
+        "extra": 1
+      },
+      "field": "extra"
+    },
+    {
+      "name": "like-view-with-uid",
+      "def": "likeView",
+      "value": {
+        "personId": "person_0005",
+        "createdAt": "2026-12-07T11:10:00.000Z",
+        "uid": "viewerB"
+      },
+      "field": "uid"
+    },
+    {
+      "name": "like-view-without-personId",
+      "def": "likeView",
+      "value": {
+        "createdAt": "2026-12-07T11:10:00.000Z"
+      },
+      "field": "personId"
+    },
+    {
+      "name": "like-list-without-likedByMe",
+      "def": "likeList",
+      "value": {
+        "likeCount": 0,
+        "likes": []
+      },
+      "field": "likedByMe"
+    },
+    {
+      "name": "like-state-negative-count",
+      "def": "likeState",
+      "value": {
+        "likeCount": -1,
+        "likedByMe": false
+      },
+      "field": "likeCount"
+    },
+    {
+      "name": "export-like-bad-id",
+      "def": "storiesExport",
+      "value": {
+        "schema": "familyTree/stories-export@1",
+        "generatedAt": "2026-12-07T12:00:00.000Z",
+        "source": {
+          "project": "demo-platform",
+          "emulator": true
+        },
+        "treeId": "main",
+        "summary": {
+          "stories": 1,
+          "comments": 2,
+          "likes": 2
+        },
+        "stories": {
+          "synthStory0000000001": {
+            "schema": "familyTree/story@1",
+            "id": "synthStory0000000001",
+            "treeId": "main",
+            "title": "Wakacje nad morzem",
+            "language": "pl",
+            "body": [
+              {
+                "type": "text",
+                "text": "Latem "
+              },
+              {
+                "type": "mention",
+                "personId": "person_0001",
+                "text": null,
+                "savedName": "Zofia Testowa"
+              },
+              {
+                "type": "text",
+                "text": " pojechała z "
+              },
+              {
+                "type": "mention",
+                "personId": "person_0002",
+                "text": "wujkiem Jasiem",
+                "savedName": "Jan Testowy"
+              },
+              {
+                "type": "text",
+                "text": " nad morze.\nBył tam też kuzyn."
+              }
+            ],
+            "participants": [
+              {
+                "personId": "person_0001",
+                "via": [
+                  "mention"
+                ],
+                "savedName": "Zofia Testowa"
+              },
+              {
+                "personId": "person_0002",
+                "via": [
+                  "mention",
+                  "plus"
+                ],
+                "savedName": "Jan Testowy"
+              },
+              {
+                "personId": "person_0003",
+                "via": [
+                  "plus"
+                ],
+                "savedName": "Anna Testowa"
+              }
+            ],
+            "personIds": [
+              "person_0001",
+              "person_0002",
+              "person_0003"
+            ],
+            "photos": [],
+            "authorUid": "viewerA",
+            "createdAt": "2026-12-07T10:00:00.000Z",
+            "updatedAt": "2026-12-07T10:00:00.000Z",
+            "updatedBy": "viewerA",
+            "version": 1
+          }
+        },
+        "comments": {
+          "synthStory0000000001": {
+            "synthComment00000001": {
+              "schema": "familyTree/story-comment@1",
+              "id": "synthComment00000001",
+              "storyId": "synthStory0000000001",
+              "treeId": "main",
+              "authorUid": "viewerB",
+              "language": "pl",
+              "body": "Piękne wspomnienie!\nPamiętam ten wyjazd.",
+              "createdAt": {
+                "$date": "2026-12-07T11:00:00.000Z"
+              },
+              "version": 1
+            },
+            "synthComment00000002": {
+              "schema": "familyTree/story-comment@1",
+              "id": "synthComment00000002",
+              "storyId": "synthStory0000000001",
+              "treeId": "main",
+              "authorUid": "viewerA",
+              "language": "uk",
+              "body": "Дякую! <b>не розмітка</b>",
+              "createdAt": {
+                "$date": "2026-12-07T11:05:00.000Z"
+              },
+              "version": 1
+            }
+          }
+        },
+        "likes": {
+          "synthStory0000000001": {
+            "person_0004": {
+              "schema": "familyTree/story-like@1",
+              "storyId": "synthStory0000000001",
+              "treeId": "main",
+              "personId": "person_0004",
+              "uid": "viewerA",
+              "createdAt": {
+                "$date": "2026-12-07T11:20:00.000Z"
+              }
+            },
+            "person-5": {
+              "schema": "familyTree/story-like@1",
+              "storyId": "synthStory0000000001",
+              "treeId": "main",
+              "personId": "person-5",
+              "uid": "viewerB",
+              "createdAt": {
+                "$date": "2026-12-07T11:10:00.000Z"
+              }
+            }
+          }
+        }
+      },
+      "field": "likes"
+    },
+    {
+      "name": "export-like-bad-uid",
+      "def": "storiesExport",
+      "value": {
+        "schema": "familyTree/stories-export@1",
+        "generatedAt": "2026-12-07T12:00:00.000Z",
+        "source": {
+          "project": "demo-platform",
+          "emulator": true
+        },
+        "treeId": "main",
+        "summary": {
+          "stories": 1,
+          "comments": 2,
+          "likes": 2
+        },
+        "stories": {
+          "synthStory0000000001": {
+            "schema": "familyTree/story@1",
+            "id": "synthStory0000000001",
+            "treeId": "main",
+            "title": "Wakacje nad morzem",
+            "language": "pl",
+            "body": [
+              {
+                "type": "text",
+                "text": "Latem "
+              },
+              {
+                "type": "mention",
+                "personId": "person_0001",
+                "text": null,
+                "savedName": "Zofia Testowa"
+              },
+              {
+                "type": "text",
+                "text": " pojechała z "
+              },
+              {
+                "type": "mention",
+                "personId": "person_0002",
+                "text": "wujkiem Jasiem",
+                "savedName": "Jan Testowy"
+              },
+              {
+                "type": "text",
+                "text": " nad morze.\nBył tam też kuzyn."
+              }
+            ],
+            "participants": [
+              {
+                "personId": "person_0001",
+                "via": [
+                  "mention"
+                ],
+                "savedName": "Zofia Testowa"
+              },
+              {
+                "personId": "person_0002",
+                "via": [
+                  "mention",
+                  "plus"
+                ],
+                "savedName": "Jan Testowy"
+              },
+              {
+                "personId": "person_0003",
+                "via": [
+                  "plus"
+                ],
+                "savedName": "Anna Testowa"
+              }
+            ],
+            "personIds": [
+              "person_0001",
+              "person_0002",
+              "person_0003"
+            ],
+            "photos": [],
+            "authorUid": "viewerA",
+            "createdAt": "2026-12-07T10:00:00.000Z",
+            "updatedAt": "2026-12-07T10:00:00.000Z",
+            "updatedBy": "viewerA",
+            "version": 1
+          }
+        },
+        "comments": {
+          "synthStory0000000001": {
+            "synthComment00000001": {
+              "schema": "familyTree/story-comment@1",
+              "id": "synthComment00000001",
+              "storyId": "synthStory0000000001",
+              "treeId": "main",
+              "authorUid": "viewerB",
+              "language": "pl",
+              "body": "Piękne wspomnienie!\nPamiętam ten wyjazd.",
+              "createdAt": {
+                "$date": "2026-12-07T11:00:00.000Z"
+              },
+              "version": 1
+            },
+            "synthComment00000002": {
+              "schema": "familyTree/story-comment@1",
+              "id": "synthComment00000002",
+              "storyId": "synthStory0000000001",
+              "treeId": "main",
+              "authorUid": "viewerA",
+              "language": "uk",
+              "body": "Дякую! <b>не розмітка</b>",
+              "createdAt": {
+                "$date": "2026-12-07T11:05:00.000Z"
+              },
+              "version": 1
+            }
+          }
+        },
+        "likes": {
+          "synthStory0000000001": {
+            "person_0005": {
+              "schema": "familyTree/story-like@1",
+              "storyId": "synthStory0000000001",
+              "treeId": "main",
+              "personId": "person_0005",
+              "uid": "a/b",
+              "createdAt": {
+                "$date": "2026-12-07T11:10:00.000Z"
+              }
+            },
+            "person_0004": {
+              "schema": "familyTree/story-like@1",
+              "storyId": "synthStory0000000001",
+              "treeId": "main",
+              "personId": "person_0004",
+              "uid": "viewerA",
+              "createdAt": {
+                "$date": "2026-12-07T11:20:00.000Z"
+              }
+            }
+          }
+        }
+      },
+      "field": "likes"
     }
   ]
 }

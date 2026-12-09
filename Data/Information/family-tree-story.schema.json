@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Family stories: the familyTree/story@1 document, the write request, the API view, the account-to-card link and the export (STORY-029, EPIC-001)",
-  "description": "A story is stored in platform Firestore as one document apps/familyTree/stories/{storyId}; its comments (STORY-037, $defs/comment) and likes (STORY-038) are in its subcollections comments/ and likes/; the closed audit is apps/familyTree/storyAudit/{id} (an edit keeps the full 'before' slice; a delete keeps only the metadata familyTree/story-deleted@1: ID, title, authorUid, participants with savedName and via, version, createdAt, language, no text; a delete also erases the text from every earlier edit record of that story (body with the mark texts; textRemoved: true stays) - after a delete the text of the story is nowhere, owner decision of 07.12.2026); the link of an account to a card is apps/familyTree/members/{uid} (assigned by STORY-030/031). Clients read and write only through platform-api (/v1/family-tree/stories); Firestore Rules forbid them direct access. The text is an array of segments: plain text is stored as is (HTML is never interpreted), a mark has a personId and the author's own display text (null - show the name from the card); savedName is the name on the card in the language of the story at the moment of saving, computed by the server to show it after the person is removed from the tree. A participant with via 'mention' must be marked in the text, every mark must have a participant. Lengths are counted in Unicode code points; the limits of the total text length (20000) and of the number of marks (200) are checked by the server. Dates are ISO 8601 UTC. A deleted story leaves only the tombstone familyTree/story-tombstone@1 (ID, tree, authorUid, deletion time, no content): the ID cannot be created again, a repeated DELETE by the author or an admin finishes cleaning the subordinate documents and the audit texts (404 for everybody else); the transactions of comments (STORY-037) and likes (STORY-038) must check that the parent is not a tombstone; tombstones are neither read nor exported. The export familyTree/stories-export@1 (npm run family:stories in platform) is kept outside Git only.",
+  "description": "A story is stored in platform Firestore as one document apps/familyTree/stories/{storyId}; its comments (STORY-037, $defs/comment) and likes (STORY-038, $defs/like) are in its subcollections comments/ and likes/; the closed audit is apps/familyTree/storyAudit/{id} (an edit keeps the full 'before' slice; a delete keeps only the metadata familyTree/story-deleted@1: ID, title, authorUid, participants with savedName and via, version, createdAt, language, no text; a delete also erases the text from every earlier edit record of that story (body with the mark texts; textRemoved: true stays) - after a delete the text of the story is nowhere, owner decision of 07.12.2026); the link of an account to a card is apps/familyTree/members/{uid} (assigned by STORY-030/031). Clients read and write only through platform-api (/v1/family-tree/stories); Firestore Rules forbid them direct access. The text is an array of segments: plain text is stored as is (HTML is never interpreted), a mark has a personId and the author's own display text (null - show the name from the card); savedName is the name on the card in the language of the story at the moment of saving, computed by the server to show it after the person is removed from the tree. A participant with via 'mention' must be marked in the text, every mark must have a participant. Lengths are counted in Unicode code points; the limits of the total text length (20000) and of the number of marks (200) are checked by the server. Dates are ISO 8601 UTC. A deleted story leaves only the tombstone familyTree/story-tombstone@1 (ID, tree, authorUid, deletion time, no content): the ID cannot be created again, a repeated DELETE by the author or an admin finishes cleaning the subordinate documents and the audit texts (404 for everybody else); the transactions of comments (STORY-037) and likes (STORY-038) must check that the parent is not a tombstone; tombstones are neither read nor exported. The export familyTree/stories-export@1 (npm run family:stories in platform) is kept outside Git only.",
   "anyOf": [
     {
       "$ref": "#/$defs/story"
@@ -29,6 +29,18 @@
     },
     {
       "$ref": "#/$defs/commentView"
+    },
+    {
+      "$ref": "#/$defs/like"
+    },
+    {
+      "$ref": "#/$defs/likeView"
+    },
+    {
+      "$ref": "#/$defs/likeState"
+    },
+    {
+      "$ref": "#/$defs/likeList"
     }
   ],
   "$defs": {
@@ -343,7 +355,7 @@
       }
     },
     "storyView": {
-      "description": "A story in an API answer: no account UIDs; authorPersonId is the author's card by the current link (null if there is no link or the person was removed from the tree); canEdit is the right of the current account to edit and delete (a hint for the interface, the protection is on the server). commentCount (STORY-037) is the number of comments of the story now (a new story has 0).",
+      "description": "A story in an API answer: no account UIDs; authorPersonId is the author's card by the current link (null if there is no link or the person was removed from the tree); canEdit is the right of the current account to edit and delete (a hint for the interface, the protection is on the server). commentCount (STORY-037) is the number of comments of the story now (a new story has 0). likeCount (STORY-038) is the number of likes of the story now (a new story has 0); likedByMe - the card of the current link has liked it (false without a link).",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -361,7 +373,9 @@
         "version",
         "authorPersonId",
         "canEdit",
-        "commentCount"
+        "commentCount",
+        "likeCount",
+        "likedByMe"
       ],
       "properties": {
         "schema": {
@@ -440,6 +454,13 @@
         "commentCount": {
           "type": "integer",
           "minimum": 0
+        },
+        "likeCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "likedByMe": {
+          "type": "boolean"
         }
       }
     },
@@ -623,7 +644,7 @@
       }
     },
     "childMap": {
-      "description": "storyId -> (Firestore document ID -> document). The structure of a like is defined by STORY-038 (comments - $defs/commentMap). Any date inside a document is written in the export as {\"$date\": ISO 8601} and becomes a date again on restore; ordinary strings are not converted.",
+      "description": "storyId -> (Firestore document ID -> document). Kept for reference: comments are $defs/commentMap, likes $defs/likeMap. Any date inside a document is written in the export as {\"$date\": ISO 8601} and becomes a date again on restore; ordinary strings are not converted.",
       "type": "object",
       "additionalProperties": {
         "type": "object",
@@ -702,7 +723,7 @@
           "$ref": "#/$defs/commentMap"
         },
         "likes": {
-          "$ref": "#/$defs/childMap"
+          "$ref": "#/$defs/likeMap"
         }
       }
     },
@@ -961,6 +982,132 @@
         },
         "additionalProperties": {
           "$ref": "#/$defs/comment"
+        }
+      }
+    },
+    "like": {
+      "description": "A like in Firestore: apps/familyTree/stories/{storyId}/likes/{personId} (the document ID IS the personId: one like per person even when several accounts are linked to one card). personId is the card of the link of the liking account at that moment; uid is the account that created the like (audit only, the API never gives it out). createdAt is a Timestamp; in the export - {\"$date\": ISO}. A like is never deleted when a link or a person is removed; the count is the number of documents. Liking and unliking are audited in apps/familyTree/storyAudit (familyTree/like-audit@1: op, IDs, uid, time; no text).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "storyId",
+        "treeId",
+        "personId",
+        "uid",
+        "createdAt"
+      ],
+      "properties": {
+        "schema": {
+          "const": "familyTree/story-like@1"
+        },
+        "storyId": {
+          "$ref": "#/$defs/storyId"
+        },
+        "treeId": {
+          "$ref": "#/$defs/treeId"
+        },
+        "personId": {
+          "$ref": "#/$defs/personId"
+        },
+        "uid": {
+          "$ref": "#/$defs/uid"
+        },
+        "createdAt": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "$date"
+          ],
+          "properties": {
+            "$date": {
+              "$ref": "#/$defs/timestamp"
+            }
+          }
+        }
+      }
+    },
+    "likeView": {
+      "description": "One liker in GET /v1/family-tree/stories/{storyId}/likes: personId is the card only while the person is in the tree AND some account is currently linked to that card, otherwise null (shown as 'Family member'); no account UID. Old first (createdAt, then document ID), at most 500.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "personId",
+        "createdAt"
+      ],
+      "properties": {
+        "personId": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/personId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "createdAt": {
+          "$ref": "#/$defs/timestamp"
+        }
+      }
+    },
+    "likeState": {
+      "description": "The answer of PUT and DELETE /v1/family-tree/stories/{storyId}/like (no request body; the liker is always the card linked to the token's account; both are idempotent): the state after the call. likedByMe is true after PUT and false after DELETE. Refusals: 403 forbidden, 403 not_linked, 404 story_not_found, 413, 429, 503.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "likeCount",
+        "likedByMe"
+      ],
+      "properties": {
+        "likeCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "likedByMe": {
+          "type": "boolean"
+        }
+      }
+    },
+    "likeList": {
+      "description": "The answer of GET /v1/family-tree/stories/{storyId}/likes: likeCount is exact (the number of like documents), likedByMe - the card of the current link has liked (false without a link), likes - the likers, old first.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "likeCount",
+        "likedByMe",
+        "likes"
+      ],
+      "properties": {
+        "likeCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "likedByMe": {
+          "type": "boolean"
+        },
+        "likes": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "$ref": "#/$defs/likeView"
+          }
+        }
+      }
+    },
+    "likeMap": {
+      "description": "storyId -> (personId -> like of the export). Parsing an export checks: the document ID equals the personId of the like, storyId equals the parent story, exactly the stored keys, a {\"$date\"} createdAt. The person need not be in the tree (a like outlives the removal of a person).",
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/storyId"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "propertyNames": {
+          "$ref": "#/$defs/personId"
+        },
+        "additionalProperties": {
+          "$ref": "#/$defs/like"
         }
       }
     }

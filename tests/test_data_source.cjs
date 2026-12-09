@@ -81,6 +81,20 @@ const rejects=async(promise,type)=>{try{await promise;}catch(error){assert(error
   const stale=await rejects(late,'network');assert.equal(stale.stale,true);
  }
 
+ // the likes of a story (STORY-038): never cached or shared, none for the guest snapshot (no request), an answer of a closed session is stale
+ {
+  const log=[];
+  const guest=sourceOf(snapshotFetch(log));
+  for(const call of [()=>guest.likes('AbCdEfGhIjKlMnOpQrSt'),()=>guest.putLike('AbCdEfGhIjKlMnOpQrSt'),()=>guest.deleteLike('AbCdEfGhIjKlMnOpQrSt')])await rejects(call(),'notfound');
+  assert.equal(log.length,0,'a guest makes no request for likes');
+  let asked=0,release;const answers={likes:()=>{asked++;return Promise.resolve({likeCount:0,likedByMe:false,likes:[]});},putLike:()=>new Promise(resolve=>{release=resolve;}),deleteLike:async()=>({likeCount:0,likedByMe:false})};
+  const family=new S.GenealogySource(answers,{decode:async()=>{},createUrl:()=>'blob:x',revokeUrl(){}});
+  await family.likes('s');await family.likes('s');assert.equal(asked,2,'every opening asks again');
+  assert.equal((await family.deleteLike('s')).likedByMe,false);
+  const late=family.putLike('s');family.reset();release({likeCount:1,likedByMe:true});
+  const stale=await rejects(late,'network');assert.equal(stale.stale,true);
+ }
+
  // thumbnails: object URL after a decode check, shared by the files, released with the session
  {
   const log=[],revoked=[];

@@ -198,7 +198,7 @@ function sessionOf(fake,{flag=false,fetchStatus=200,body=config}={}){
   same(found.map(story=>story.id),mine.map(story=>story.id));
   same(log.map(item=>item.url),[first,first+'&cursor=c2']);
   for(const item of log){assert.equal(item.init.headers.Authorization,'Bearer tok');assert.equal(item.init.cache,'no-store');assert.equal(item.init.credentials,'omit');assert.equal(item.init.headers['If-None-Match'],undefined);}
-  same(Object.keys(found[0]).sort(),['authorPersonId','body','canEdit','commentCount','createdAt','id','language','participants','photos','title','version']);  // no UID of the author; the version is what a change is based on (STORY-033)
+  same(Object.keys(found[0]).sort(),['authorPersonId','body','canEdit','commentCount','createdAt','id','language','likeCount','likedByMe','participants','photos','title','version']);  // no UID of the author; the version is what a change is based on (STORY-033)
   assert.equal(found.find(story=>story.title==='Wakacje z wnuczką').body.find(s=>s.type==='mention').text,'wnuczka Zosia');
   for(const [status,type] of [[401,'auth'],[403,'forbidden'],[404,'notfound'],[429,'rate'],[503,'server']])await rejects(transportOf(()=>reply(status,{})).transport.stories('person_0003'),type);
   await rejects(transportOf(()=>{throw new TypeError('Failed to fetch');}).transport.stories('person_0003'),'network');
@@ -360,6 +360,58 @@ function sessionOf(fake,{flag=false,fetchStatus=200,body=config}={}){
    for(const call of [()=>guest.comments(id),()=>guest.createComment(id,{}),()=>guest.deleteComment(id,'AbCdEfGhIjKlMnOpQrSt')])await rejects(call(),'notfound');
    let release;const held=new S.GenealogySource({comments:()=>new Promise(resolve=>{release=resolve;})});
    const late=held.comments(id);held.reset();release([]);const stale=await rejects(late,'network');assert.equal(stale.stale,true);
+  }
+ }
+ {  // the likes of a story (STORY-038): GET /likes, PUT and DELETE /like (no body), the answers checked field by field, every failure a typed SourceError
+  const id='e2eStory000000000005',base=`https://api.example${P}/stories/${id}`;
+  const list={likeCount:3,likedByMe:true,likes:[{personId:'person_0003',createdAt:'2026-12-01T10:00:00.000Z'},{personId:null,createdAt:'2026-12-02T10:00:00.000Z'},{personId:'person_0001',createdAt:'2026-12-03T10:00:00.000Z'}]};
+  {  // GET: the state and the likers as the server ordered them, the token, no cache; PUT and DELETE: no body, the state after the call
+   const {transport,log}=transportOf(()=>reply(200,list));
+   const found=await transport.likes(id);
+   assert.equal(found.likeCount,3);assert.equal(found.likedByMe,true);same(found.likes.map(item=>item.personId),['person_0003',null,'person_0001']);
+   assert.equal(log[0].url,`${base}/likes`);assert.ok(log[0].init.headers.Authorization);
+   await transport.likes(id);assert.equal(log[1].init.headers['If-None-Match'],undefined);  // never cached, no ETag
+   const put=transportOf(()=>reply(200,{likeCount:4,likedByMe:true}));
+   same(await put.transport.putLike(id),{likeCount:4,likedByMe:true});assert.equal(put.log[0].url,`${base}/like`);assert.equal(put.log[0].init.method,'PUT');assert.equal(put.log[0].init.body,undefined);assert.equal(put.log[0].init.headers['Content-Type'],undefined);
+   const del=transportOf(()=>reply(200,{likeCount:2,likedByMe:false}));
+   same(await del.transport.deleteLike(id),{likeCount:2,likedByMe:false});assert.equal(del.log[0].init.method,'DELETE');assert.equal(del.log[0].init.body,undefined);
+   const none=transportOf(()=>{throw new Error('no request');});
+   await rejects(none.transport.likes('../me'),'notfound');await rejects(none.transport.putLike('short'),'notfound');assert.equal(none.log.length,0);
+  }
+  {  // the failures
+   let error;
+   for(const call of ['likes','putLike','deleteLike']){
+    error=await rejects(transportOf(()=>reply(403,{error:'not_linked'})).transport[call](id),'forbidden');assert.equal(error.code,'not_linked');
+    error=await rejects(transportOf(()=>reply(403,{error:'forbidden'})).transport[call](id),'forbidden');assert.equal(error.code,'forbidden');
+    error=await rejects(transportOf(()=>reply(404,{error:'story_not_found'})).transport[call](id),'notfound');assert.equal(error.code,'story_not_found');
+    await rejects(transportOf(()=>reply(429,{error:'rate_limited'})).transport[call](id),'rate');
+    await rejects(transportOf(()=>reply(503,{error:'unavailable'})).transport[call](id),'server');
+    await rejects(transportOf(()=>reply(500,{})).transport[call](id),'server');
+    await rejects(transportOf(()=>{throw new TypeError('Failed to fetch');}).transport[call](id),'network');
+   }
+  }
+  {  // a wrong answer is corrupt, never drawn
+   for(const bad of [{},{likeCount:-1,likedByMe:true,likes:[]},{likeCount:1.5,likedByMe:true,likes:[]},{likeCount:1,likedByMe:'yes',likes:[]},{likeCount:1,likedByMe:true},
+     {...list,likes:[{personId:'Anna',createdAt:'2026-12-01T10:00:00.000Z'}]},{...list,likes:[{personId:'person_0001',createdAt:'yesterday'}]},{...list,likes:[null]},{...list,likes:{}},
+     {...list,likes:Array.from({length:501},()=>({personId:null,createdAt:'2026-12-01T10:00:00.000Z'}))}])await rejects(transportOf(()=>reply(200,bad)).transport.likes(id),'corrupt');
+   for(const bad of [{},{likeCount:-1,likedByMe:true},{likeCount:1},{likedByMe:true},{likeCount:'1',likedByMe:true},{likeCount:1,likedByMe:1}])for(const call of ['putLike','deleteLike'])await rejects(transportOf(()=>reply(200,bad)).transport[call](id),'corrupt');
+   await rejects(transportOf(()=>reply(200,'not json')).transport.likes(id),'corrupt');
+  }
+  {  // likeCount and likedByMe of a story view: missing is 0 / false (a platform before this story), a wrong one is corrupt
+   const base2=JSON.parse(read('tests/fixtures/stories/e2e.json')).stories[0];
+   const view={schema:'familyTree/story@1',...Object.fromEntries(Object.entries(base2).filter(([key])=>!['authorUid','updatedBy'].includes(key))),authorPersonId:null,canEdit:false};
+   assert.equal(Family.story(view).likeCount,0);assert.equal(Family.story(view).likedByMe,false);
+   assert.equal(Family.story({...view,likeCount:7,likedByMe:true}).likeCount,7);assert.equal(Family.story({...view,likeCount:7,likedByMe:true}).likedByMe,true);
+   for(const bad of [-1,1.5,'3',null,Infinity,NaN])assert.throws(()=>Family.story({...view,likeCount:bad}),error=>error.type==='corrupt');
+   for(const bad of ['true',1,null])assert.throws(()=>Family.story({...view,likedByMe:bad}),error=>error.type==='corrupt');
+  }
+  {  // the adapter: never cached, a guest has none, an answer after the session was closed is stale
+   let asked=0;const family=new S.GenealogySource(transportOf(()=>{asked++;return reply(200,list);}).transport,{decode:async()=>{},createUrl:()=>'blob:x',revokeUrl(){}});
+   await family.likes(id);await family.likes(id);assert.equal(asked,2);
+   const guest=new S.GenealogySource(new S.StaticSource({fetchImpl:async()=>{throw new Error('no request');}}));
+   for(const call of [()=>guest.likes(id),()=>guest.putLike(id),()=>guest.deleteLike(id)])await rejects(call(),'notfound');
+   let release;const held=new S.GenealogySource({putLike:()=>new Promise(resolve=>{release=resolve;})});
+   const late=held.putLike(id);held.reset();release({likeCount:1,likedByMe:true});const stale=await rejects(late,'network');assert.equal(stale.stale,true);
   }
  }
  {  // the texts of web/family-stories.js: a mention shows its own text, else the name of the card now, else the saved name

@@ -24,7 +24,7 @@
    Places of writing (filled by the page, STORY-031/033): [data-write-slot="add-story"] in the heading of the section,
    [data-write-slot="add-story-empty"] in the empty state, [data-write-slot="story-manage"] under the title of the full
    story (the author and an admin), [data-write-slot="story-actions"] under it (the likes of
-   STORY-038), [data-write-slot="comment-form"] under the list of comments (the form, or the notice of the self-link of an unlinked account).
+   STORY-038: made by web/story-likes.js when the page has page.likes), [data-write-slot="comment-form"] under the list of comments (the form, or the notice of the self-link of an unlinked account).
    STORY-037: the full story also draws the comments (web/story-comments.js) in the reactions, when the page has page.comments (see
    there for the rest of the page's part); a row or a card shows the number of comments (story.commentCount), 0 too.
    page.notice() → 'saved' | 'changed' | null: the line above the title of the full story («Zapisano. …»). */
@@ -78,6 +78,21 @@ window.GenealogyStories = (() => {
     box.append(icon, number, make('span', 'sr-only', window.GenealogyStoryComments ? window.GenealogyStoryComments.countLabel(count) : String(count)));
     return box;
   }
+  /* The number of likes of a story (STORY-038): the heart (filled red when the current person has liked it) and the number, 0 too; no
+     button and no list here. The accessible name says the number and, for a liked story, that the like is the reader's. */
+  function likeCounter(story) {
+    const box = make('span', 'story-count story-count-likes');
+    const count = story.likeCount ?? 0, liked = story.likedByMe === true;
+    const likes = window.GenealogyStoryLikes;
+    const number = make('span', 'story-count-number', String(count));
+    number.setAttribute('aria-hidden', 'true');
+    box.dataset.count = String(count);
+    box.dataset.liked = liked ? 'true' : 'false';
+    const label = likes ? likes.countLabel(count) : String(count);
+    if (likes) box.append(likes.heart(liked));
+    box.append(number, make('span', 'sr-only', liked ? `${label}, ${t('Twoje polubienie')}` : label));
+    return box;
+  }
   function row(story, page) {
     const button = make('button', 'story-row');
     button.type = 'button';
@@ -89,7 +104,7 @@ window.GenealogyStories = (() => {
     const thumb = story.photos?.length && page.photoUrl ? window.GenealogyStoryPhotos.thumb(story, page) : make('span', 'story-row-thumb');
     if (!thumb.dataset.photos) thumb.hidden = true;
     const counts = make('span', 'story-row-counts');  // the counters of the comments (STORY-037) and, before them, of the likes (STORY-038)
-    counts.append(commentCounter(story));
+    counts.append(likeCounter(story), commentCounter(story));
     body.append(counts);
     button.append(thumb, body);
     button.addEventListener('click', () => page.openStory(story.id));
@@ -214,7 +229,8 @@ window.GenealogyStories = (() => {
     const gallery = story.photos?.length && page.photoUrl ? window.GenealogyStoryPhotos.gallery(story, page) : make('div', 'story-gallery');
     if (!story.photos?.length || !page.photoUrl) gallery.hidden = true;
     const reactions = make('div', 'story-reactions');  // the likes (STORY-038) and the comments (STORY-037)
-    reactions.append(slot('story-actions'));
+    if (page.likes && window.GenealogyStoryLikes) reactions.append(window.GenealogyStoryLikes.section(story, page));
+    else reactions.append(slot('story-actions'));
     if (page.comments && window.GenealogyStoryComments) reactions.append(window.GenealogyStoryComments.section(story, page));
     article.append(...(notice ? [notice] : []), title, manage, author, people, text, gallery, reactions);
     return authored(article);  // the captions are already in the language of the moment

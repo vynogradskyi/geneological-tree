@@ -173,6 +173,10 @@ window.GenealogyDataSource = (() => {
     comments(storyId) { return this.guarded('comments', storyId); }
     createComment(storyId, body) { return this.guarded('createComment', storyId, body); }
     deleteComment(storyId, commentId) { return this.guarded('deleteComment', storyId, commentId); }
+    /* The likes of a story (STORY-038): never cached or shared, held only by the screen that shows them. */
+    likes(storyId) { return this.guarded('likes', storyId); }
+    putLike(storyId) { return this.guarded('putLike', storyId); }
+    deleteLike(storyId) { return this.guarded('deleteLike', storyId); }
     /* The photos of a story (STORY-034): the upload and the clean-up of an uploaded file are writes, never cached. The
        object URL of a photo (kind 'thumb' | 'original') belongs to the session and is released with it (reset()), so after
        a sign-out or another account no photo address works and none is left in the page. */

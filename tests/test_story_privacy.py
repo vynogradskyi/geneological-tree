@@ -28,12 +28,14 @@ MARKERS = ['apps/familyTree/stories', 'storyAudit', 'familyTree/story@1', 'famil
 MARKERS += ['apps/familyTree/members', 'memberAudit', 'familyTree/me@1', 'familyTree/member-audit@1', 'linkedBy', 'linkSource', 'authorPersonId']
 # Code of the site that reads and writes the stories through the API in the family mode (STORY-032/033): it ships with the site and the
 # file:// package like the rest of web/, holds no story, and is checked to be exactly the file of the repository.
-CODE = {'web/family-stories.js', 'web/story-comments.js', 'web/stories-tab.js', 'web/story-write.js', 'web/story-editor.js', 'web/story-photos.js', 'web/story-mentions.js'}
+CODE = {'web/family-stories.js', 'web/story-comments.js', 'web/story-likes.js', 'web/stories-tab.js', 'web/story-write.js', 'web/story-editor.js', 'web/story-photos.js', 'web/story-mentions.js'}
 # Photos of stories (STORY-034) live only in Cloud Storage (apps/familyTree/storyIncoming, apps/familyTree/storyPhotos) and in private
 # backups outside Git; their paths and references never reach the snapshot, the manifest, the file:// package or the PDF input.
 # Comments (STORY-037, TC-STORY-037-07): the schema and audit names, the stored subcollection and the distinctive synthetic comments never reach the snapshot, the
 # manifest, the file:// package or the PDF input (a comment lives in platform's Firestore and in the private export only).
 MARKERS += ['familyTree/story-comment@1', 'familyTree/comment-audit@1', 'commentCount', 'comment-audit', 'synthComment00000001', 'Piękne wspomnienie', 'Pamiętam ten wyjazd']
+# Likes (STORY-038): the stored like, its audit and the counters of the view never reach the snapshot, the manifest, the file:// package or the PDF input.
+MARKERS += ['familyTree/story-like@1', 'familyTree/like-audit@1', 'likeCount', 'likedByMe']
 MARKERS += ['apps/familyTree/storyPhotos', 'apps/familyTree/storyIncoming', 'storyPhotos', 'storyIncoming', 'photoRef', 'convertedFrom']
 SYNTHETIC_HEIC = 'tests/fixtures/stories/photos/synthetic-gps.heic'  # the one committed picture of a story: 96x64, synthetic
 IMAGES = re.compile(r'\.(jpe?g|png|webp|heic|heif|gif|avif)$', re.IGNORECASE)
@@ -117,7 +119,7 @@ class StoryPrivacyTest(unittest.TestCase):
         allowed = {'Data/Information/family-tree-story.schema.json', 'tests/fixtures/stories/examples.json',
                    'tests/fixtures/stories/story-cases.json', 'tests/test_story_model.py', 'tests/test_story_privacy.py',
                    'tests/fixtures/stories/e2e.json', 'tests/test_story_write.cjs', 'tests/test_story_editor_e2e.py',
-                   'tests/test_story_photos.cjs', 'tests/test_story_photos_e2e.py', 'tests/test_story_mentions_e2e.py', 'tests/test_stories_tab_e2e.py', 'tests/test_stories_tab.cjs', 'tests/test_story_comments.cjs', 'tests/test_story_comments_e2e.py', 'tests/fixtures/stories/tab.json', SYNTHETIC_HEIC, *CODE}  # synthetic stories of the browser tests (STORY-032) and the code
+                   'tests/test_story_photos.cjs', 'tests/test_story_photos_e2e.py', 'tests/test_story_mentions_e2e.py', 'tests/test_stories_tab_e2e.py', 'tests/test_stories_tab.cjs', 'tests/test_story_comments.cjs', 'tests/test_story_comments_e2e.py', 'tests/test_story_likes.cjs', 'tests/test_story_likes_e2e.py', 'tests/fixtures/stories/tab.json', SYNTHETIC_HEIC, *CODE}  # synthetic stories of the browser tests (STORY-032) and the code
         self.assertLessEqual(story_files, allowed)  # tracked or committable story files: only these
         self.assertFalse([name for name in tracked if name.startswith('Data/') and not name.endswith('.schema.json')])
         for path in ('Data/Backups/stories/stories-20261207.json', 'Data/Project/stories-export.json', 'Data/stories/x.md',

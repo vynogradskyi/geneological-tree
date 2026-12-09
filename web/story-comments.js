@@ -19,8 +19,8 @@
    server, and the count comes from it. A failure keeps the text in the field and says what happened.
 
    GenealogyStoryComments.section(story, page)   the <section> with the heading «Komentarze (N)», the list and the place of the form
-                                          [data-write-slot="comment-form"]: the page fills it (the form of a linked account, the notice
-                                          of the self-link of an unlinked one) and a guest never gets here
+                                          [data-write-slot="comment-form"]: the page fills it with the form of a linked account (an unlinked
+                                          one has the one notice in the place of the heart, STORY-038) and a guest never gets here
    GenealogyStoryComments.form()           the form (an element) for the place; the text typed so far comes back with it
    GenealogyStoryComments.countLabel(n)    «3 komentarze», the accessible name of the counter of a row
    GenealogyStoryComments.reset()          the story was left: nothing is kept

@@ -392,7 +392,7 @@ class Comments(test_e2e.FamilyCase):
         self.assertEqual(self.row_count(ui), (3, '3 komentarze'))
         self.assertEqual(self.row_count(ui, THIRD_ID), (1, '1 komentarz'))
         self.assertEqual(self.row_count(ui, 'e2eStory000000000004'), (0, '0 komentarzy'))  # 0 is shown too
-        self.assertEqual(ui.page.locator('#person-details .story-row[data-story-id="e2eStory000000000004"] .story-count-number').text_content(), '0')
+        self.assertEqual(ui.page.locator('#person-details .story-row[data-story-id="e2eStory000000000004"] .story-count-comments .story-count-number').text_content(), '0')
         ui.page.locator(f'#person-details .story-row[data-story-id="{VACATION_ID}"]').click()
         section = ui.page.locator(SECTION)
         expect(section.locator('.comment')).to_have_count(3)
@@ -447,7 +447,7 @@ class Comments(test_e2e.FamilyCase):
         expect(section.locator('.comments-title')).to_have_text('Komentarze (3)')  # reads without a link
         self.assertEqual(section.locator('.comment').count(), 3)
         self.assertEqual(section.locator('.comment-form, .comment-input, .comment-send').count(), 0)  # no form
-        notice = section.locator('.self-link-notice')
+        notice = ui.page.locator('#person-details .story-likes .self-link-notice')  # STORY-038: the one notice is in the place of the heart, it covers the comments too
         expect(notice).to_have_count(1)
         expect(notice.locator('p')).to_have_text(test_e2e.NOTICE)
         expect(notice.locator('button')).to_have_text(test_e2e.LINK_BUTTON)
@@ -479,7 +479,7 @@ class Comments(test_e2e.FamilyCase):
         self.type(ui, 'Tekst zostaje')
         ui.mock.links.pop('u-member')  # the admin removed the link meanwhile
         self.send(ui)
-        expect(section.locator('.self-link-notice')).to_have_count(1)  # the account is asked again: no form, the notice
+        expect(ui.page.locator('#person-details .story-likes .self-link-notice')).to_have_count(1)  # the account is asked again: no form, the notice
         self.assertEqual(section.locator('.comment-form').count(), 0)
         self.assertEqual(len(ui.mock.comments[VACATION_ID]), 3)
         ui.mock.links['u-member'] = ME  # linked again: the form comes back with the text typed

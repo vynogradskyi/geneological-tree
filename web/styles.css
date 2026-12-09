@@ -346,3 +346,28 @@ body.view-stories #viewport,body.view-stories #desktop-search,body.view-stories 
 .comment-form-slot:has(.self-link-notice){margin:10px 0 0}
 .person-dialog{scroll-padding-top:64px;scroll-padding-bottom:24px}
 @media(max-height:480px){.comment-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.comment-input{height:60px;min-height:60px}.person-dialog{scroll-padding-top:60px;scroll-padding-bottom:8px}.comment-form{margin-bottom:8px}.mobile-view .person-dialog:has(.comment-input:focus){scroll-padding-top:8px}.mobile-view .person-dialog:has(.comment-input:focus) .dialog-bar{position:static}}
+
+/* Likes of a family story (STORY-038, design-rules «Лайки»): the heart with the number, the line of the likers and their list. */
+.story-likes{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:8px 0 0;padding:8px 0;border-top:1px solid var(--border);min-width:0}
+.story-likes-slot[hidden],.likers[hidden],.likers-btn[hidden]{display:none}
+.story-likes-slot:has(.self-link-notice){order:9;flex-basis:100%}
+.story-likes:has(.story-like) .like-static{display:none}
+.like-static{font-size:14px;color:var(--muted);min-height:44px}
+.story-like{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;min-width:44px;padding:6px 14px;font-size:14px;font-weight:600;color:#3d5045;background:#fff;border:1px solid var(--border);border-radius:22px}
+.story-like .story-count-icon{width:20px;height:20px}
+.story-like.on{color:#9c3a30;border-color:#e4bdb5;background:#fbefec}
+.story-like.on:hover{background:#f6e0db}
+.story-like:focus-visible,.likers-btn:focus-visible,.likers-close:focus-visible{outline:3px solid #c08b32;outline-offset:2px}
+.likers-btn{border:0;background:transparent;padding:6px 4px;min-height:44px;min-width:44px;font-size:14px;color:var(--muted);text-decoration:underline;text-underline-offset:3px;text-align:left;overflow-wrap:anywhere;max-width:100%}
+.likers-btn:hover{background:transparent;color:#263a32}
+.likers{position:absolute;left:0;top:100%;z-index:4;width:min(320px,100%);max-height:min(50vh,360px);overflow:auto;background:#fff;border:1px solid var(--border);border-radius:12px;box-shadow:0 8px 28px #172c2430;padding:6px 10px 8px}
+.likers-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;font-weight:700;color:#5a725c}
+.likers-close{min-height:44px;min-width:44px;padding:0;border:0;background:transparent;font-size:22px;line-height:1}
+.likers-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.likers-list .mini-member{display:inline-flex;align-items:center;min-height:44px;padding-left:8px}
+.likes-error{flex-basis:100%;margin:0;padding:10px 12px;border-left:3px solid #b14a33;background:#fff1e9;font-size:14px;line-height:1.5;color:#863c2d}
+.likes-error:empty{position:absolute;width:1px;height:1px;padding:0;border:0;margin:0;overflow:hidden;clip:rect(0 0 0 0)}
+.likes-retry{min-height:44px}
+.story-count-likes .story-count-icon{color:var(--muted)}
+.story-likes+.story-comments{margin-top:0}
+@media(max-height:480px){.likers{max-height:60vh}}

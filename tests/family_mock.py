@@ -20,6 +20,11 @@ family reads, a create needs the link (403 not_linked, admin too), the author is
 comment is 200 and another content under the same id 409 comment_exists, the 201st comment is 409 comments_limit, the story
 must exist (404 story_not_found, also after a delete); a delete is for the author (linked) or an admin, a repeat is 404
 comment_not_found; PUT/PATCH are 404; the story views carry `commentCount`; deleting a story removes its comments.
+GET /stories/{id}/likes and PUT/DELETE /stories/{id}/like (STORY-038) keep the likes of `likes` as platform-api does (contract in the
+platform worktree of STORY-038): ONE like per PERSON of the tree (the card of the link of the token's account: two accounts linked to one card are one
+liker), every account of the family reads (likedByMe is false without a link), PUT and DELETE (no body, repeatable) need the link (403 not_linked, admin
+too) and answer {likeCount, likedByMe}, the story must exist (404 story_not_found, also after a delete); the likers are old first, personId is null
+when the person is not in the tree or no account is linked to the card; the story views carry likeCount and likedByMe; deleting a story removes its likes.
 GET /stories?people=&limit=&cursor= and GET /stories/{id} (STORY-032) read the stories of `stories` (stored form of
 tests/fixtures/stories/e2e.json) as platform-api does: only with stories_enabled (else 404), newest first by createdAt
 (then id), every listed person in personIds, limit 1..100 (default 50), the cursor of the last story of a page;
@@ -163,6 +168,7 @@ class FamilyMock:
         self.stories = {story['id']: json.loads(json.dumps(story)) for story in STORIES}  # STORY-032: id -> stored story
         self.comments = {}           # STORY-037: storyId -> {commentId: stored comment with authorUid}
         self.load_comments(COMMENTS)
+        self.likes = {}              # STORY-038: storyId -> {personId: {personId, createdAt}} (one like per person)
         self.tombstones = {}         # STORY-033: id -> uid of the author of a deleted story
         self.clock = {'last': ''}    # createdAt never goes back, however many contexts write
         self.write_faults = []       # the next writes that fail: 'abort' | (status, body)
@@ -191,6 +197,17 @@ class FamilyMock:
             self.comments.setdefault(item['storyId'], {})[item['id']] = {'schema': 'familyTree/story-comment@1', 'version': 1, **json.loads(json.dumps(item))}
         return self
 
+    def load_likes(self, likes):
+        """The server holds exactly these likes (storyId, personId, createdAt)."""
+        self.likes = {}
+        for item in likes:
+            self.likes.setdefault(item['storyId'], {})[item['personId']] = {'personId': item['personId'], 'createdAt': item['createdAt']}
+        return self
+
+    def like_writes(self):
+        """The writes of likes that reached the API: PUT and DELETE of /stories/{id}/like."""
+        return [item for item in self.log if item['kind'] == 'api' and item['method'] in ('PUT', 'DELETE') and item['url'].split('?')[0].endswith('/like')]
+
     def comment_writes(self):
         """The writes of comments that reached the API: POST and DELETE of /stories/{id}/comments."""
         return [item for item in self.log if item['kind'] == 'api' and item['method'] in ('POST', 'PUT', 'PATCH', 'DELETE') and '/comments' in item['url']]
@@ -200,11 +217,12 @@ class FamilyMock:
 
     def writes(self):
         """The writes of stories that reached the API: POST, PUT, DELETE of /stories."""
-        return [item for item in self.log if item['kind'] == 'api' and item['method'] in ('POST', 'PUT', 'DELETE') and PREFIX + '/stories' in item['url']]
+        return [item for item in self.log if item['kind'] == 'api' and item['method'] in ('POST', 'PUT', 'DELETE') and PREFIX + '/stories' in item['url']
+                and not item['url'].split('?')[0].endswith('/like')]
 
     def share_state(self, other):
         """This mock is another device of the same server: the accounts, the links and the stories are the same."""
-        for name in ('access', 'links', 'link_sources', 'stories', 'comments', 'tombstones', 'clock', 'views', 'incoming', 'objects'):
+        for name in ('access', 'links', 'link_sources', 'stories', 'comments', 'likes', 'tombstones', 'clock', 'views', 'incoming', 'objects'):
             setattr(self, name, getattr(other, name))
         self.stories_enabled = other.stories_enabled
         return self
@@ -390,6 +408,8 @@ class FamilyMock:
         view['authorPersonId'] = self.linked(story['authorUid'])
         view['canEdit'] = self.access.get(uid) == 'admin' or (self.linked(uid) is not None and story['authorUid'] == uid)
         view['commentCount'] = len(self.comments.get(story['id'], {}))
+        view['likeCount'] = len(self.likes.get(story['id'], {}))
+        view['likedByMe'] = self.linked(uid) in self.likes.get(story['id'], {})
         return view
 
     def comment_view(self, uid, comment):
@@ -398,6 +418,39 @@ class FamilyMock:
         view['mine'] = comment['authorUid'] == uid
         view['canDelete'] = self.access.get(uid) == 'admin' or (view['mine'] and self.linked(uid) is not None)
         return view
+
+    def like_view(self, item):
+        person = item['personId']
+        known = person in json.loads(self.views['tree.json'])['personOrder'] and person in self.links.values()
+        return {'personId': person if known else None, 'createdAt': item['createdAt']}
+
+    def answer_likes(self, route, request, uid, story_id, tail):
+        """STORY-038: the likes of a story, as platform-api (api/src/familyTree/stories/likes) answers them."""
+        no_store = {'cache-control': 'no-store'}
+        method = request.method
+        if method in ('PUT', 'DELETE') and self.write_faults:
+            fault = self.write_faults.pop(0)
+            if fault == 'abort':
+                return route.abort('internetdisconnected')
+            return self.reply(route, fault[0], fault[1], {**no_store, **({'retry-after': '1'} if fault[0] == 429 else {})})
+        if not ((tail == 'likes' and method == 'GET') or (tail == 'like' and method in ('PUT', 'DELETE'))):
+            return self.reply(route, 404, {'error': 'not_found'}, no_store)
+        story = self.stories.get(story_id) if STORY_ID.fullmatch(story_id) and story_id not in self.tombstones else None
+        person = self.linked(uid)
+        if method != 'GET' and person is None:
+            return self.reply(route, 403, {'error': 'not_linked'}, no_store)
+        if story is None:
+            return self.reply(route, 404, {'error': 'story_not_found'}, no_store)
+        stored = self.likes.setdefault(story_id, {})
+        if method == 'PUT':
+            stored.setdefault(person, {'personId': person, 'createdAt': self.now_iso()})
+        elif method == 'DELETE':
+            stored.pop(person, None)
+        state = {'likeCount': len(stored), 'likedByMe': person in stored}
+        if method != 'GET':
+            return self.reply(route, 200, state, no_store)
+        found = sorted(stored.values(), key=lambda item: (item['createdAt'], item['personId']))
+        return self.reply(route, 200, {**state, 'likes': [self.like_view(item) for item in found]}, no_store)
 
     def answer_comments(self, route, request, uid, story_id, comment_id):
         """STORY-037: the comments of a story, as platform-api (api/src/familyTree/stories/comments) answers them."""
@@ -466,6 +519,9 @@ class FamilyMock:
         no_store = {'cache-control': 'no-store'}
         if not self.stories_enabled:
             return self.reply(route, 404, {'error': 'not_found'}, no_store)
+        liking = re.fullmatch(r'stories/([^/]+)/(likes|like)', relative)
+        if liking:  # STORY-038
+            return self.answer_likes(route, request, uid, liking.group(1), liking.group(2))
         sub = re.fullmatch(r'stories/([^/]+)/comments(?:/([^/]+))?', relative)
         if sub:  # STORY-037
             return self.answer_comments(route, request, uid, sub.group(1), sub.group(2))
@@ -780,6 +836,7 @@ class FamilyMock:
             return self.reply(route, 409, {'error': 'version_conflict'}, no_store)
         del self.stories[story_id]
         self.comments.pop(story_id, None)  # the comments go with the story (STORY-037)
+        self.likes.pop(story_id, None)  # and the likes (STORY-038)
         self.drop_objects(f'{FINAL}/{story_id}/')  # the objects of the photos go with the story
         self.tombstones[story_id] = previous['authorUid']
         return self.reply(route, 204, b'', no_store)

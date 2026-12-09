@@ -1,224 +1,224 @@
-# Деплой
+# Deploy
 
-Актуализировано: 01.12.2026. Сайт дерева — публичный просмотр только для чтения; общий backend platform существует отдельно.
-Клиентский вход «Jestem z rodziny», браузерный редактор, черновики в IndexedDB, ZIP-экспорт и ручная расстановка карточек удалены 27.11.2026 по решению владельца. Правки делаются только локальным редактором (`Uruchom edytor.command`), который пишет в `Data/`. Новая мобильная версия, раскладка семейных ветвей и PL/RU/EN доступны на обоих адресах сайта.
+Updated: 01.12.2026. The tree site is a public read-only view; the shared platform backend exists separately.
+The client sign-in «Jestem z rodziny», the browser editor, drafts in IndexedDB, ZIP export and manual card placement were removed on 27.11.2026 by the owner's decision. Edits are made only with the local editor (`Uruchom edytor.command`), which writes to `Data/`. The new mobile version, the family branch layout and PL/RU/EN are available on both site addresses.
 
-Краткий статус — в [sdlc.md](sdlc.md), постоянные ограничения — в [rules.md](rules.md).
+A short status is in [sdlc.md](sdlc.md), permanent restrictions are in [rules.md](rules.md).
 
-Актуальная [инструкция интеграции с platform](firebase-backend-plan.md) учитывает общий Google-вход, ACL, уже выпущенные Firestore Rules и первого admin. Это не отчёт об интеграции дерева: его данные, текущий Spark Hosting и CI сохраняют существующий процесс до отдельного переключения.
+The current [platform integration guide](firebase-backend-plan.md) accounts for the shared Google sign-in, the ACL, the already released Firestore Rules and the first admin. This is not a report on the tree integration: its data, the current Spark Hosting and CI keep the existing process until a separate switch.
 
-Перенос сведений дерева в Firestore (STORY-011) и запись через API (STORY-024) входят в EPIC-004; фото вынесены в STORY-023. Код обеих стори закоммичен, но ни перенос, ни выпуск backend ещё не выполнялись. Всё ниже владелец делает вручную по порядку. До шага 5 источник истины — `Data/`, публикация и редактор работают как прежде.
+Moving the tree data to Firestore (STORY-011) and writing through the API (STORY-024) belong to EPIC-004; photos are moved to STORY-023. The code of both stories is committed, but neither the transfer nor the backend release has been performed yet. The owner does everything below manually, in order. Until step 5 the source of truth is `Data/`, and publishing and the editor work as before.
 
-## Выпуск записи и переключение источника истины (EPIC-004, выполняет владелец)
+## Write release and source-of-truth switch (EPIC-004, performed by the owner)
 
-Единый порядок для STORY-022, STORY-011 (этапы C/D) и STORY-024 (этап D). Каждый шаг начинается только после успешной проверки предыдущего. Откат шага возвращает систему в состояние до него. Команды platform выполняются в `../platform` (Node 24; для эмуляторов — Java 21: `PATH=/opt/homebrew/opt/openjdk@21/bin:$PATH`), команды дерева — в корне этого репозитория.
+A single order for STORY-022, STORY-011 (stages C/D) and STORY-024 (stage D). Each step starts only after the previous one has been verified successfully. Rolling back a step returns the system to the state before it. Platform commands run in `../platform` (Node 24; for emulators, Java 21: `PATH=/opt/homebrew/opt/openjdk@21/bin:$PATH`), tree commands run in the root of this repository.
 
-Где лежат материалы:
-- Семейные пакеты, выгрузки и отчёты — только вне Git: `Data/Project/firestore-sync/`, `Data/Backups/`, `output/`, `../platform/backups/`. Значения из них не печатать и не копировать в документы.
-- `<api>` — адрес сервиса `platform-api` (`https://platform-api-….run.app`).
-- `<id-token>` — ID-токен Google-аккаунта с нужной ролью. Нигде не сохраняется.
-- Сборка снимка и публикация (`publish_family.py`) запускаются через `.venv/bin/python`: нужен Pillow для миниатюр. Остальные скрипты дерева работают и с системным `python3`.
-- Область сверки `Data/` (её же проверяет `--switch`) — пять исходных файлов пакета: `Data/Information/family-tree.{pl,ru,en,uk}.json` и журнал вопросов `Data/Project/family-tree-review.json`. Их SHA-256 печатает команда:
+Where the materials are:
+- Family bundles, exports and reports are kept only outside Git: `Data/Project/firestore-sync/`, `Data/Backups/`, `output/`, `../platform/backups/`. Do not print or copy values from them into documents.
+- `<api>` is the address of the `platform-api` service (`https://platform-api-….run.app`).
+- `<id-token>` is the ID token of a Google account with the required role. It is never saved anywhere.
+- Building the snapshot and publishing (`publish_family.py`) run through `.venv/bin/python`: Pillow is needed for thumbnails. The other tree scripts also work with the system `python3`.
+- The reconciliation scope of `Data/` (the same one `--switch` checks) is five source files of the bundle: `Data/Information/family-tree.{pl,ru,en,uk}.json` and the question log `Data/Project/family-tree-review.json`. Their SHA-256 is printed by the command:
   ```sh
   python3 -c "import sys, json; sys.path.insert(0, 'scripts'); import export_firestore_bundle as e; print(json.dumps(e.source_sha256('.'), indent=1))"
   ```
-  Остальное в `Data/Project/` (например, пакеты в `firestore-sync/`) в эту область не входит и при шагах 4–5 меняется.
+  The rest of `Data/Project/` (for example, the bundles in `firestore-sync/`) is not part of this scope and changes during steps 4–5.
 
-### Шаг 0. Подготовка
+### Step 0. Preparation
 
-1. Остановить локальный редактор.
-2. Сделать резервную копию `Data/` целиком (вне Git) и сохранить SHA-256 области сверки (команда выше).
-3. Сохранить экспорт базы `vynogradskyi-platform`: `gcloud firestore export gs://<bucket> --project vynogradskyi-platform`.
-4. Сохранить live-манифест Hosting (как в разделе «Проверка результата и откат»).
-5. До шага 5 файлы области сверки не править: `--switch` принимает только отчёт сверки по текущим файлам.
+1. Stop the local editor.
+2. Make a full backup of `Data/` (outside Git) and save the SHA-256 of the reconciliation scope (the command above).
+3. Save the export of the `vynogradskyi-platform` database: `gcloud firestore export gs://<bucket> --project vynogradskyi-platform`.
+4. Save the live Hosting manifest (as in the section "Verification and rollback").
+5. Do not edit the reconciliation scope files before step 5: `--switch` accepts only a reconciliation report for the current files.
 
-Проверка: копии читаются, суммы записаны.
+Check: the copies are readable, the sums are recorded.
 
-### Шаг 1. Push platform
+### Step 1. Push platform
 
-1. Правка аудита этапа D коммитится на `codex/family-tree-write-api` и переносится fast-forward в `codex/platform-foundation`, как в прошлых этапах. Коммит — `fix: audit changedFields treats absent as null (STORY-024 stage D)`. Свои незакоммиченные файлы владелец коммитит отдельно, по своему решению.
-2. Проверить, что ветка содержит все коммиты EPIC-004 — STORY-022 (`fadc0d8`), STORY-024 этап B (`854d39c`) и этап D:
+1. The stage D audit fix is committed to `codex/family-tree-write-api` and carried by fast-forward into `codex/platform-foundation`, as in the previous stages. The commit is `fix: audit changedFields treats absent as null (STORY-024 stage D)`. The owner commits their own uncommitted files separately, at their own discretion.
+2. Check that the branch contains all EPIC-004 commits: STORY-022 (`fadc0d8`), STORY-024 stage B (`854d39c`) and stage D:
    ```sh
    git checkout codex/platform-foundation
-   git branch --contains <коммит этапа D>          # должна быть codex/platform-foundation
-   git log --oneline origin/codex/platform-foundation..codex/platform-foundation   # что уйдёт в push
+   git branch --contains <stage D commit>          # must be codex/platform-foundation
+   git log --oneline origin/codex/platform-foundation..codex/platform-foundation   # what will go into the push
    ```
-3. Прогнать проверки:
+3. Run the checks:
    ```sh
    npm run check && npm run api:build && npm run api:test
    npm run test:rules && npm run test:family-sync && npm run test:family-tree-api
    ```
-4. Отправить ветку: `git push origin codex/platform-foundation`.
+4. Push the branch: `git push origin codex/platform-foundation`.
 
-Проверка: `git log origin/codex/platform-foundation..codex/platform-foundation` пуст; в GitHub Actions platform workflow проверок зелёный. CI platform ничего не выпускает.
+Check: `git log origin/codex/platform-foundation..codex/platform-foundation` is empty; the platform checks workflow in GitHub Actions is green. Platform CI releases nothing.
 
-Откат: не нужен, это только код. Ошибочный коммит исправляется новым коммитом (`git revert`).
+Rollback: not needed, this is code only. A wrong commit is fixed by a new commit (`git revert`).
 
-### Шаг 2. Firestore Rules platform
+### Step 2. Platform Firestore Rules
 
-1. Сохранить текущий ruleset: Console → Firestore → Rules → история, ID и текст — в `../platform/backups/`.
-2. Выпустить: `npx firebase deploy --only firestore:rules --project vynogradskyi-platform`. Подробности — в `platform/docs/deploy.md`.
+1. Save the current ruleset: Console → Firestore → Rules → history, ID and text go to `../platform/backups/`.
+2. Release: `npx firebase deploy --only firestore:rules --project vynogradskyi-platform`. Details are in `platform/docs/deploy.md`.
 
-Проверка:
-- в Console активен новый ruleset с правилом `apps/familyTree/trees/{treeId}/{document=**}`: чтение для `familyTree` viewer/editor и admin, любая клиентская запись запрещена;
-- для `apps/familyTree/audit` правила нет, то есть доступ закрыт;
-- прежние пути (`access`, `apps/*/documents`) не изменились.
+Check:
+- in the Console the new ruleset is active with the rule `apps/familyTree/trees/{treeId}/{document=**}`: read for `familyTree` viewer/editor and admin, any client write is denied;
+- there is no rule for `apps/familyTree/audit`, that is, access is closed;
+- the previous paths (`access`, `apps/*/documents`) have not changed.
 
-Rules не действуют на Admin SDK, через который работают API и CLI.
+Rules do not apply to the Admin SDK, through which the API and the CLI work.
 
-Откат: снова выпустить сохранённый ruleset.
+Rollback: release the saved ruleset again.
 
-### Шаг 3. Cloud Run `platform-api`: чтение для семьи (STORY-022)
+### Step 3. Cloud Run `platform-api`: read access for the family (STORY-022)
 
-**3a. Замер TC-STORY-022-05/06 на временном сервисе.** Production-сервис при замере не трогается. Порядок — из шапки `../platform/scripts/family-tree-staging.ts`:
-1. `npm run family:staging -- --load --project vynogradskyi-platform` — синтетика в `trees/staging`.
+**3a. Measuring TC-STORY-022-05/06 on a temporary service.** The production service is not touched during the measurement. The order comes from the header of `../platform/scripts/family-tree-staging.ts`:
+1. `npm run family:staging -- --load --project vynogradskyi-platform` — synthetic data into `trees/staging`.
 2. `gcloud run deploy platform-api-staging --source api --region europe-west1 --allow-unauthenticated --service-account <runtime SA platform-api> --set-env-vars FAMILY_TREE_API_ENABLED=true,FAMILY_TREE_ID=staging`.
-3. `FAMILY_TREE_ID_TOKEN=<id-token> npm run family:staging -- --measure --url <адрес staging> --report-dir backups`.
-4. `gcloud run services delete platform-api-staging --region europe-west1` и `npm run family:staging -- --delete --project vynogradskyi-platform`.
+3. `FAMILY_TREE_ID_TOKEN=<id-token> npm run family:staging -- --measure --url <staging address> --report-dir backups`.
+4. `gcloud run services delete platform-api-staging --region europe-west1` and `npm run family:staging -- --delete --project vynogradskyi-platform`.
 
-Проверка замера:
-- в отчёте пороги TC-05/06 выполнены;
-- `gcloud run services list --region europe-west1` не показывает `platform-api-staging`;
-- `trees/staging` удалён;
-- переменные `platform-api` не изменились.
+Check of the measurement:
+- in the report the TC-05/06 thresholds are met;
+- `gcloud run services list --region europe-west1` does not show `platform-api-staging`;
+- `trees/staging` is deleted;
+- the `platform-api` variables have not changed.
 
-**3b. Новая ревизия `platform-api`.** Деплоить только запушенный код. Нужно стоять на `codex/platform-foundation` с пустыми `git status --short api/` и `git log origin/codex/platform-foundation..HEAD`: `--source api` загружает рабочую копию каталога, а не коммит. Деплой из `api/` по `platform/docs/deploy.md` с добавлением `FAMILY_TREE_API_ENABLED=true`, например `gcloud run deploy platform-api --source api --region europe-west1 --update-env-vars FAMILY_TREE_API_ENABLED=true`. Без `FAMILY_TREE_ID` (по умолчанию `main`) и без `FAMILY_TREE_WRITE_ENABLED`.
+**3b. New `platform-api` revision.** Deploy only pushed code. You must be on `codex/platform-foundation` with empty `git status --short api/` and `git log origin/codex/platform-foundation..HEAD`: `--source api` uploads the working copy of the directory, not a commit. Deploy from `api/` per `platform/docs/deploy.md`, adding `FAMILY_TREE_API_ENABLED=true`, for example `gcloud run deploy platform-api --source api --region europe-west1 --update-env-vars FAMILY_TREE_API_ENABLED=true`. Without `FAMILY_TREE_ID` (default `main`) and without `FAMILY_TREE_WRITE_ENABLED`.
 
-Проверка:
-- `GET <api>/health` отдаёт `ok` и новую ревизию;
-- `GET <api>/v1/family-tree/tree` без токена (с `Origin` сайта) отдаёт 401;
-- аккаунт без доступа получает 403;
-- `GET <api>/v1/family-tree/source` с токеном editor отдаёт 404, потому что запись выключена;
-- пока `trees/main` пуст (до шага 5), чтение с токеном семьи не даёт 200. Это ожидаемо, полную проверку чтения повторить после шага 5;
-- прежние эндпоинты (`/health`, POC) работают как раньше.
+Check:
+- `GET <api>/health` returns `ok` and the new revision;
+- `GET <api>/v1/family-tree/tree` without a token (with the site `Origin`) returns 401;
+- an account without access gets 403;
+- `GET <api>/v1/family-tree/source` with an editor token returns 404, because writing is off;
+- while `trees/main` is empty (before step 5), reading with a family token does not return 200. This is expected; repeat the full read check after step 5;
+- the previous endpoints (`/health`, POC) work as before.
 
-Откат: `gcloud run services update-traffic platform-api --region europe-west1 --to-revisions <прежняя ревизия>=100` или `--update-env-vars FAMILY_TREE_API_ENABLED=false`. Тогда API дерева отвечает 404.
+Rollback: `gcloud run services update-traffic platform-api --region europe-west1 --to-revisions <previous revision>=100` or `--update-env-vars FAMILY_TREE_API_ENABLED=false`. Then the tree API answers 404.
 
-### Шаг 4. STORY-011 этап C — тестовый проект
+### Step 4. STORY-011 stage C — test project
 
-Нужен отдельный тестовый проект Spark, его ID выбирает владелец. Только синтетика или копия, которую разрешено туда положить; production не трогается.
+A separate Spark test project is needed; the owner chooses its ID. Only synthetic data or a copy that is allowed to be put there; production is not touched.
 
-1. Собрать пакет в дереве: `python3 scripts/export_firestore_bundle.py`. Пакет попадает в `Data/Project/firestore-sync/`, `Data/Information` не меняется.
-2. В platform: `npm run family:sync -- --input <пакет> --project <test> --allow-project <test>` (план), затем то же с `--apply`, затем с `--verify --report-dir <вне Git>`.
-3. Повторить план — он должен показать 0 изменений (идемпотентность).
-4. Выгрузить базу: `npm run family:export -- --project <test> --allow-project <test> --output <вне Git>`.
-5. Сравнить снимки по данным (см. «Сверка снимков» ниже).
+1. Build the bundle in the tree: `python3 scripts/export_firestore_bundle.py`. The bundle goes to `Data/Project/firestore-sync/`, `Data/Information` does not change.
+2. In platform: `npm run family:sync -- --input <bundle> --project <test> --allow-project <test>` (plan), then the same with `--apply`, then with `--verify --report-dir <outside Git>`.
+3. Repeat the plan — it must show 0 changes (idempotency).
+4. Export the database: `npm run family:export -- --project <test> --allow-project <test> --output <outside Git>`.
+5. Compare the snapshots by data (see "Comparing snapshots by data" below).
 
-Проверка: verify чистый, повторный план пустой, снимки совпадают по данным, SHA-256 области сверки не изменились (пакет в `Data/Project/firestore-sync/` к ней не относится). `--switch` по отчёту тестового проекта отказывает — так и задумано.
+Check: verify is clean, the repeated plan is empty, the snapshots match by data, the SHA-256 of the reconciliation scope has not changed (the bundle in `Data/Project/firestore-sync/` is not part of it). `--switch` with the test project report refuses — this is by design.
 
-Откат: удалить данные `apps/familyTree` в тестовом проекте или весь проект. `Data/` не меняется.
+Rollback: delete the `apps/familyTree` data in the test project or the whole project. `Data/` does not change.
 
-### Шаг 5. STORY-011 этап D — production-перенос и `--switch`
+### Step 5. STORY-011 stage D — production transfer and `--switch`
 
-1. Убедиться, что редактор остановлен и SHA-256 области сверки совпадают с записанными на шаге 0.
-2. Собрать пакет: `python3 scripts/export_firestore_bundle.py`.
-3. В platform выполнить план: `npm run family:sync -- --input <пакет> --project vynogradskyi-platform`. Ожидаются только создания документов `apps/familyTree/trees/main/**`. Удалений быть не должно: `--allow-delete` не использовать без разбора. Удаления допустимы только в задаче по данным с `removePerson` (раздел «Задачи по данным после переключения», шаг 7).
-4. Записать: та же команда с `--apply`. При обрыве повторить ту же команду. Каждая пачка атомарна, весь перенос — нет. Порядок записи: карточки и Details → дерево → удаления.
-5. Повторить план без флагов: он должен показать 0 изменений.
-6. Сверить: та же команда с `--verify --report-dir <вне Git>`. Отчёт должен быть чистым.
-7. Сверить снимки по данным: `npm run family:export -- --project vynogradskyi-platform --output <вне Git>`, затем «Сверка снимков» ниже. SHA-256 не сравнивать: в текущих `Data/` у многих людей ключи стоят в неканоническом порядке, поэтому `sourceSha256` снимка из `Data/` и из выгрузки до первого импорта различаются при одинаковых данных.
-8. Переключить: `python3 scripts/source_of_truth.py --switch --project vynogradskyi-platform --report <отчёт verify>`.
-9. Проверить флаг: `python3 scripts/source_of_truth.py --status`.
+1. Make sure the editor is stopped and the SHA-256 of the reconciliation scope matches the values recorded at step 0.
+2. Build the bundle: `python3 scripts/export_firestore_bundle.py`.
+3. In platform run the plan: `npm run family:sync -- --input <bundle> --project vynogradskyi-platform`. Only creations of `apps/familyTree/trees/main/**` documents are expected. There must be no deletions: do not use `--allow-delete` without review. Deletions are allowed only in a data task with `removePerson` (the section "Data tasks after the switch", step 7).
+4. Write: the same command with `--apply`. If interrupted, repeat the same command. Each batch is atomic, the whole transfer is not. Write order: cards and Details → tree → deletions.
+5. Repeat the plan without flags: it must show 0 changes.
+6. Verify: the same command with `--verify --report-dir <outside Git>`. The report must be clean.
+7. Compare the snapshots by data: `npm run family:export -- --project vynogradskyi-platform --output <outside Git>`, then "Comparing snapshots by data" below. Do not compare SHA-256: in the current `Data/` the keys of many people are in a non-canonical order, so the snapshot `sourceSha256` from `Data/` and from the export before the first import differ for identical data.
+8. Switch: `python3 scripts/source_of_truth.py --switch --project vynogradskyi-platform --report <verify report>`.
+9. Check the flag: `python3 scripts/source_of_truth.py --status`.
 
-Проверка:
-- `--status` показывает Firestore, SHA-256 области сверки по-прежнему равны шагу 0;
-- редактор без `platform-web.json` открывается только для чтения, с баннером блокировки;
-- чтение API шага 3b с токеном семьи теперь отдаёт 200;
-- сайт не изменился.
+Check:
+- `--status` shows Firestore, the SHA-256 of the reconciliation scope is still equal to step 0;
+- the editor without `platform-web.json` opens read-only, with a lock banner;
+- the step 3b API read with a family token now returns 200;
+- the site has not changed.
 
-Откат до шага 6 (записи через API ещё не было): удалить `Data/Project/source-of-truth.json` (сначала сохранить копию). `Data/` и так равен базе. Данные в Firestore можно оставить: повторный перенос допишет только отличия.
+Rollback before step 6 (no writes through the API yet): delete `Data/Project/source-of-truth.json` (save a copy first). `Data/` is equal to the database anyway. The data in Firestore can be left: a repeated transfer will write only the differences.
 
-### Шаг 6. Запись через API (STORY-024)
+### Step 6. Writing through the API (STORY-024)
 
-0. Выдать сервисному аккаунту `platform-api` право записи в Firestore. Без него транзакция `PUT` падает с 503 (`family-tree write unavailable`), а эмуляторные тесты этого не ловят, потому что IAM там нет:
+0. Grant the `platform-api` service account the right to write to Firestore. Without it the `PUT` transaction fails with 503 (`family-tree write unavailable`), and emulator tests do not catch this because there is no IAM there:
    ```sh
    gcloud projects add-iam-policy-binding vynogradskyi-platform --member=serviceAccount:platform-api@vynogradskyi-platform.iam.gserviceaccount.com --role=roles/datastore.user --condition=None
    ```
-   Роль `roles/datastore.viewer`, выданную для чтения, после этого можно снять. Право на запись действует на весь Firestore проекта; кто и что пишет, ограничивают ACL API и Rules (клиентская запись закрыта). Откат: `remove-iam-policy-binding` с той же ролью и возврат `roles/datastore.viewer`.
+   The `roles/datastore.viewer` role granted for reading can be removed afterwards. The write right applies to the whole Firestore of the project; who writes what is limited by the API ACL and Rules (client writes are closed). Rollback: `remove-iam-policy-binding` with the same role and restore `roles/datastore.viewer`.
 
 `gcloud run services update platform-api --region europe-west1 --update-env-vars FAMILY_TREE_WRITE_ENABLED=true`.
 
-Проверка:
-- `/health` показывает новую ревизию;
-- `GET <api>/v1/family-tree/source` с токеном editor/admin отдаёт 200, с токеном viewer — 403, без токена — 401;
-- чтение (`/tree`, `/people`) работает. Кэш ответов при включённой записи отключён — так задумано.
+Check:
+- `/health` shows the new revision;
+- `GET <api>/v1/family-tree/source` with an editor/admin token returns 200, with a viewer token — 403, without a token — 401;
+- reading (`/tree`, `/people`) works. The response cache is disabled while writing is on — this is by design.
 
-Откат: `--update-env-vars FAMILY_TREE_WRITE_ENABLED=false`. `/source` и `PUT` отвечают 404, чтение остаётся.
+Rollback: `--update-env-vars FAMILY_TREE_WRITE_ENABLED=false`. `/source` and `PUT` answer 404, reading stays.
 
-### Шаг 7. Web app и конфиг редактора
+### Step 7. Web app and editor config
 
-1. Firebase Console проекта `vynogradskyi-platform` → Project settings → Your apps: взять конфиг Web app. Можно уже зарегистрированное `family-tree-web` или отдельное для редактора.
-2. Authentication → Settings → Authorized domains: должен быть `localhost`. `127.0.0.1` не добавлять: вход только на `localhost`.
-3. Скопировать `examples/platform-web.example.json` в `Data/Project/platform-web.json` (вне Git). Заполнить:
+1. Firebase Console of the `vynogradskyi-platform` project → Project settings → Your apps: take the Web app config. It can be the already registered `family-tree-web` or a separate one for the editor.
+2. Authentication → Settings → Authorized domains: `localhost` must be there. Do not add `127.0.0.1`: sign-in works only on `localhost`.
+3. Copy `examples/platform-web.example.json` to `Data/Project/platform-web.json` (outside Git). Fill in:
    - `apiKey`, `appId`;
    - `authDomain` — `vynogradskyi-platform.firebaseapp.com`;
-   - `projectId` — `vynogradskyi-platform`, должен совпадать с флагом;
-   - `apiBase` — `<api>`, только `https`.
+   - `projectId` — `vynogradskyi-platform`, must match the flag;
+   - `apiBase` — `<api>`, `https` only.
 
-   `authEmulator` не указывать.
+   Do not set `authEmulator`.
 
-Проверка: редактор при запуске открывает `http://localhost:<порт>`, в меню есть «Zaloguj się przez Google», в консоли нет подсказки об ошибке конфига.
+Check: on start the editor opens `http://localhost:<port>`, the menu has «Zaloguj się przez Google», and there is no config error hint in the console.
 
-Откат: удалить `Data/Project/platform-web.json`. Редактор вернётся в режим только чтения.
+Rollback: delete `Data/Project/platform-web.json`. The editor returns to read-only mode.
 
-### Шаг 8. Ручная проверка редактора
+### Step 8. Manual editor check
 
-Правки делаются на настоящих данных. Выбрать безвредную правку, например уточнить заметку, которую всё равно нужно поправить, и вернуть её при необходимости вторым сохранением. Каждое сохранение создаёт запись аудита.
+Edits are made on real data. Choose a harmless edit, for example refine a note that needs fixing anyway, and revert it with a second save if necessary. Each save creates an audit record.
 
-1. **Вход.** Войти аккаунтом владельца (admin или editor `familyTree`). В статусе появляется адрес аккаунта, дерево перерисовано из `/source`.
-2. **Сохранение.**
-   - Запомнить SHA-256 файлов `Data/Information`, изменить поле человека, сохранить.
-   - Должно появиться сообщение об успехе. `GET /v1/family-tree/people/{id}/details` показывает новое значение.
-   - SHA-256 файлов `Data/` не изменились.
-   - В Console → Firestore → `apps/familyTree/audit` появилась запись: `changedFields` содержит только изменённые поля, в подколлекции `before` — прежние документы.
-   - Не ошибка: первое сохранение человека, у которого в базе не было необязательных ключей (`title`, `occupation`, `*DateNote`, `deathCircumstances`), может дать запись аудита с пустым `changedFields` и новой версией документов. Форма присылает эти ключи со значением `null`, документ их получает, а смысловых изменений нет.
-3. **Конфликт.**
-   - Открыть того же человека в двух вкладках, сохранить в первой, затем во второй.
-   - Вторая получает «dane zmieniły się w bazie…», введённые поля остаются в форме.
-   - Правка первой вкладки сохранилась.
-4. **Отказ viewer.**
-   - Войти аккаунтом с `familyTree: viewer` или без доступа.
-   - Загрузка источника отклоняется понятным сообщением «nie wczytano danych», сохранение невозможно.
-   - Записей аудита не прибавилось.
-5. **Выход.** «Wyloguj» возвращает редактор в режим только чтения.
+1. **Sign-in.** Sign in with the owner's account (admin or editor of `familyTree`). The account address appears in the status, and the tree is redrawn from `/source`.
+2. **Saving.**
+   - Note the SHA-256 of the `Data/Information` files, change a person's field, save.
+   - A success message must appear. `GET /v1/family-tree/people/{id}/details` shows the new value.
+   - The SHA-256 of the `Data/` files has not changed.
+   - A record appeared in Console → Firestore → `apps/familyTree/audit`: `changedFields` contains only the changed fields, the `before` subcollection holds the previous documents.
+   - Not an error: the first save of a person who had no optional keys in the database (`title`, `occupation`, `*DateNote`, `deathCircumstances`) may produce an audit record with an empty `changedFields` and a new document version. The form sends these keys with the value `null`, the document gets them, and there are no semantic changes.
+3. **Conflict.**
+   - Open the same person in two tabs, save in the first, then in the second.
+   - The second gets «dane zmieniły się w bazie…», the entered fields stay in the form.
+   - The edit from the first tab was saved.
+4. **Viewer refusal.**
+   - Sign in with an account with `familyTree: viewer` or without access.
+   - Loading the source is rejected with the clear message «nie wczytano danych», saving is impossible.
+   - No audit records were added.
+5. **Sign-out.** «Wyloguj» returns the editor to read-only mode.
 
-Сайт от сохранений не меняется. Публикация — явная команда (шаг 9).
+The site does not change from saves. Publishing is an explicit command (step 9).
 
-### Шаг 9. Публикация снимка после переключения
+### Step 9. Publishing the snapshot after the switch
 
-1. Выгрузить базу: `npm run family:export -- --project vynogradskyi-platform --output <вне Git>`.
-2. Собрать и проверить без выпуска: `.venv/bin/python scripts/publish_family.py --bundle <выгрузка> --build-only`.
-3. Убедиться, что в GitHub Actions дерева нет идущего деплоя, и не пушить в `main` до конца публикации: ручная публикация не совмещается с Actions.
-4. Выпустить: `.venv/bin/python scripts/publish_family.py --bundle <выгрузка>`.
+1. Export the database: `npm run family:export -- --project vynogradskyi-platform --output <outside Git>`.
+2. Build and check without releasing: `.venv/bin/python scripts/publish_family.py --bundle <export> --build-only`.
+3. Make sure there is no deploy running in the tree's GitHub Actions, and do not push to `main` until publishing is finished: manual publishing cannot be combined with Actions.
+4. Release: `.venv/bin/python scripts/publish_family.py --bundle <export>`.
 
-Сборка из `Data/` и `--translations-only` после переключения запрещены. После деплоя версия документов записывается в `Data/Project/published-snapshot.json`. Проверка и откат Hosting — как в разделе «Проверка результата и откат». Откат Hosting не откатывает базу.
+Building from `Data/` and `--translations-only` are forbidden after the switch. After the deploy the document version is written to `Data/Project/published-snapshot.json`. Hosting verification and rollback are as in the section "Verification and rollback". Rolling back Hosting does not roll back the database.
 
-### Задачи по данным после переключения (Q6)
+### Data tasks after the switch (Q6)
 
-Это правки, которые редактор через API не делает, например новые люди пачкой или портреты до STORY-023.
+These are edits that the editor does not make through the API, for example new people in a batch or portraits before STORY-023.
 
-1. На время задачи не сохранять правки через редактор и API: `family:sync` откажет, если база изменилась после выгрузки.
-2. Остановить редактор.
-3. Выгрузить базу: `npm run family:export -- --project vynogradskyi-platform --output <вне Git>`.
-4. Открыть локальную правку: `python3 scripts/import_firestore_bundle.py <выгрузка> --checkout`. Делается резервная копия в `Data/Backups/export/`, блокировка `Data/` снимается.
-5. Править `Data/`: редактором в режиме `Data/` или задачей по данным. Пакетная правка — `python3 scripts/apply_family_changes.py <пакет> --dry-run`, затем без `--dry-run`. Пакет `familyTree/changes@1` с явными ID и before/after лежит вне Git, например `Data/Project/changes/<ID>.json`. Скрипт пишет только при открытой правке: делает бэкап в `Data/Backups/changes/` и записывает diff в `updates` журнала вопросов. Повторный запуск ничего не меняет.
-6. Собрать пакет возврата: `python3 scripts/export_firestore_bundle.py --restore`. В пакете `source.restore` и `base` — версии выгрузки.
-7. В platform: `npm run family:sync -- --input <пакет> --project vynogradskyi-platform`, затем `--apply`, затем `--verify`. Если база изменилась после выгрузки, команда отказывает без записи. Лимит — 400 операций или 4 MB.
-   - Удаления. Если пакет изменений не содержит `removePerson`, в плане `family:sync` удалений быть не должно. Если удаления есть, остановиться и разобраться.
-   - Если пакет удаляет людей, план должен содержать ровно ожидаемые удаления: четыре документа `details/<id>_{pl,ru,en,uk}` на каждого удалённого человека и ничего больше. Сверить список с `removedPersonIds` записи пакета в `updates` журнала вопросов. Только тогда применять `--apply --allow-delete`.
-   - Удалённый ID больше не используется: `apply_family_changes.py` откажет, если пакет снова добавит его.
-8. Закрыть правку: новая `family:export`, затем `python3 scripts/import_firestore_bundle.py <новая выгрузка>` без `--checkout`. Импорт откажет, если правка не дошла до базы. Отбросить её можно только явно: `--discard-local`.
-9. Публикация — шаг 9.
+1. For the duration of the task do not save edits through the editor and the API: `family:sync` will refuse if the database changed after the export.
+2. Stop the editor.
+3. Export the database: `npm run family:export -- --project vynogradskyi-platform --output <outside Git>`.
+4. Open a local edit: `python3 scripts/import_firestore_bundle.py <export> --checkout`. A backup is made in `Data/Backups/export/`, the `Data/` lock is lifted.
+5. Edit `Data/`: with the editor in `Data/` mode or with a data task. A batch edit is `python3 scripts/apply_family_changes.py <bundle> --dry-run`, then without `--dry-run`. A `familyTree/changes@1` bundle with explicit IDs and before/after lives outside Git, for example `Data/Project/changes/<ID>.json`. The script writes only while an edit is open: it makes a backup in `Data/Backups/changes/` and records the diff in the `updates` of the question log. A repeated run changes nothing.
+6. Build the return bundle: `python3 scripts/export_firestore_bundle.py --restore`. In the bundle `source.restore` and `base` are the versions of the export.
+7. In platform: `npm run family:sync -- --input <bundle> --project vynogradskyi-platform`, then `--apply`, then `--verify`. If the database changed after the export, the command refuses without writing. The limit is 400 operations or 4 MB.
+   - Deletions. If the changes bundle does not contain `removePerson`, the `family:sync` plan must contain no deletions. If there are deletions, stop and investigate.
+   - If the bundle deletes people, the plan must contain exactly the expected deletions: four documents `details/<id>_{pl,ru,en,uk}` per deleted person and nothing else. Check the list against the bundle's `removedPersonIds` record in the `updates` of the question log. Only then apply with `--apply --allow-delete`.
+   - A deleted ID is no longer used: `apply_family_changes.py` will refuse if a bundle adds it again.
+8. Close the edit: a new `family:export`, then `python3 scripts/import_firestore_bundle.py <new export>` without `--checkout`. The import refuses if the edit did not reach the database. It can be discarded only explicitly: `--discard-local`.
+9. Publishing is step 9.
 
-### Сверка снимков по данным
+### Comparing snapshots by data
 
-Собрать оба снимка и сравнить одной цепочкой. Любой сбой останавливает её:
+Build both snapshots and compare them in one chain. Any failure stops it:
 
 ```sh
 rm -rf output/compare-data output/compare-bundle \
 && .venv/bin/python scripts/publish_family.py --build-only \
 && mv output/firebase/site output/compare-data \
-&& .venv/bin/python scripts/publish_family.py --build-only --bundle <выгрузка> \
+&& .venv/bin/python scripts/publish_family.py --build-only --bundle <export> \
 && mv output/firebase/site output/compare-bundle \
 && .venv/bin/python - output/compare-data output/compare-bundle <<'EOF'
 import sys; from pathlib import Path; sys.path[:0] = ['tests', 'scripts']
@@ -235,115 +235,115 @@ sys.exit('DIFF: ' + ', '.join(diff)) if diff else print(f'OK: snapshots match as
 EOF
 ```
 
-Как работает сравнение:
-- JSON сравнивается как данные (порядок ключей не важен), остальные файлы — по SHA-256;
-- игнорируются `updatedOn` и `sourceSha256`;
-- отсутствующий или пустой каталог — ошибка, а не OK;
-- при расхождении код выхода ненулевой;
-- выводятся только имена файлов, семейные данные не печатаются.
+How the comparison works:
+- JSON is compared as data (key order does not matter), other files by SHA-256;
+- `updatedOn` and `sourceSha256` are ignored;
+- a missing or empty directory is an error, not OK;
+- on a mismatch the exit code is non-zero;
+- only file names are printed, no family data is printed.
 
-После проверки: `rm -rf output/compare-data output/compare-bundle`.
+After the check: `rm -rf output/compare-data output/compare-bundle`.
 
-### Откат после переключения
+### Rollback after the switch
 
-1. **Остановить локальный редактор.**
-2. **Остановить запись и чтение.** `FAMILY_TREE_WRITE_ENABLED=false` (шаг 6), затем `FAMILY_TREE_API_ENABLED=false` или трафик на прежнюю ревизию (шаг 3b). Отключать чтение обязательно: после возврата правки идут в `Data/`, Firestore перестаёт обновляться, и API отдавал бы семье устаревшие сведения. Оставить чтение можно только как явное решение владельца — с пониманием, что база отстаёт до следующего переноса.
-3. **Вернуть источник истины в `Data/`.** Запись должна быть уже выключена.
-   - Выгрузить базу: `npm run family:export -- --project vynogradskyi-platform --output <вне Git>`.
-   - Импортировать её: `python3 scripts/import_firestore_bundle.py <выгрузка>` без `--checkout`. `Data/Information` получит все правки, сделанные через API. Прежние файлы сохраняются в `Data/Backups/export/`.
-   - Сохранить копию `Data/Project/source-of-truth.json` и удалить флаг.
-   - Проверка: `source_of_truth.py --status` показывает `Data/`, редактор пишет в `Data/`.
-   - Остаётся `Data/Project/firestore-export.json` с `checkout: false` — запись последнего импорта. Она безвредна: без флага не используется. При следующем переключении её перезапишет новый импорт.
-4. **Конфиг входа.** `Data/Project/platform-web.json` можно оставить: без флага он не используется.
-5. **Данные в Firestore.** Их не удалять. Повторное переключение потребует нового переноса и чистого `--verify` по текущим `Data/`.
-6. **Rules.** Откат Rules — шаг 2.
-7. **Hosting.** Откат Hosting не трогает базу.
-8. **Восстановление из копии.** Восстановление базы (`gcloud firestore import`) или `Data/` из копии шага 0 — отдельное решение, только после сравнения с текущими записями.
+1. **Stop the local editor.**
+2. **Stop writing and reading.** `FAMILY_TREE_WRITE_ENABLED=false` (step 6), then `FAMILY_TREE_API_ENABLED=false` or traffic to the previous revision (step 3b). Disabling reading is mandatory: after the return, edits go to `Data/`, Firestore stops being updated, and the API would give the family outdated information. Reading can be kept only as an explicit owner decision — understanding that the database lags until the next transfer.
+3. **Return the source of truth to `Data/`.** Writing must already be off.
+   - Export the database: `npm run family:export -- --project vynogradskyi-platform --output <outside Git>`.
+   - Import it: `python3 scripts/import_firestore_bundle.py <export>` without `--checkout`. `Data/Information` gets all the edits made through the API. The previous files are kept in `Data/Backups/export/`.
+   - Save a copy of `Data/Project/source-of-truth.json` and delete the flag.
+   - Check: `source_of_truth.py --status` shows `Data/`, the editor writes to `Data/`.
+   - What remains is `Data/Project/firestore-export.json` with `checkout: false` — the record of the last import. It is harmless: without the flag it is not used. At the next switch a new import will overwrite it.
+4. **Sign-in config.** `Data/Project/platform-web.json` can be left: without the flag it is not used.
+5. **Data in Firestore.** Do not delete it. A repeated switch will require a new transfer and a clean `--verify` against the current `Data/`.
+6. **Rules.** Rolling back Rules is step 2.
+7. **Hosting.** Rolling back Hosting does not touch the database.
+8. **Restoring from a copy.** Restoring the database (`gcloud firestore import`) or `Data/` from the step 0 copy is a separate decision, only after comparing with the current records.
 
-## Перенос портретов в Cloud Storage (STORY-023, выполняет владелец или devops)
+## Moving portraits to Cloud Storage (STORY-023, performed by the owner or devops)
 
-Переносятся только 87 назначенных портретов (класс доступа `public-portrait`); групповые исходники остаются в `Data/Photos`. Сайт не меняется: гость по-прежнему получает портреты с Hosting, к Storage он не обращается. Объекты читает только член семьи (Storage Rules) через SDK или будущий API STORY-022. Всё ниже — только после отдельного «да» владельца и только после резервной копии (шаг 0 раздела выше). Репозиторий platform: ветка `feat/family-photos`, команда `npm run family:photos`.
+Only the 87 assigned portraits (access class `public-portrait`) are moved; group sources stay in `Data/Photos`. The site does not change: the guest still gets portraits from Hosting and does not touch Storage. Objects are read only by a family member (Storage Rules) through the SDK or the future STORY-022 API. Everything below only after a separate "yes" from the owner and only after a backup (step 0 of the section above). The platform repository: branch `feat/family-photos`, command `npm run family:photos`.
 
-**Состав.** Объекты: `apps/familyTree/photos/{sha256 оригинала}/original.<ext>` и `thumb-fit360x480-q87.jpg` (миниатюра вписана в 360×480 без обрезки, JPEG q87 — та же функция `scripts/photo_thumbs.py`, что строит миниатюры сайта). Ссылки: документы `apps/familyTree/photos/{personId}` формата `familyTree/photo@1` (схема `Data/Information/family-tree-photo.schema.json`); `trees/main`, карточки и `details` не меняются. Постоянных download-токенов нет, существующие объекты не перезаписываются и не удаляются.
+**Contents.** Objects: `apps/familyTree/photos/{sha256 of the original}/original.<ext>` and `thumb-fit360x480-q87.jpg` (the thumbnail is fitted into 360×480 without cropping, JPEG q87 — the same function `scripts/photo_thumbs.py` that builds the site thumbnails). References: documents `apps/familyTree/photos/{personId}` of format `familyTree/photo@1` (schema `Data/Information/family-tree-photo.schema.json`); `trees/main`, cards and `details` do not change. There are no permanent download tokens, existing objects are neither overwritten nor deleted.
 
-**Подготовка (devops).**
-1. Bucket: регион `europe-west1`, класс Standard, бюджет-алерт $10; имя согласовать (поле `--bucket`). Создание bucket и включение Storage в проекте — отдельный явный шаг, не часть команды. **Обязательные настройки bucket: Public Access Prevention = enforced и Uniform bucket-level access = включён** (`gcloud storage buckets update gs://<bucket> --public-access-prevention --uniform-bucket-level-access`; проверка: `gcloud storage buckets describe gs://<bucket> --format="value(iamConfiguration)"`). Storage Rules не защищают от публичного IAM или ACL объектов, поэтому команда `npm run family:photos` читает эти настройки в режимах plan, `--apply` и `--verify` и при отсутствии любой из них останавливается с кодом 1 до чтения и записи объектов (на эмуляторе проверка невозможна: в отчёте `bucketAccess: skipped`). Не выдавать роли `allUsers` и `allAuthenticatedUsers` на bucket. Storage Rules выпускаются только на bucket по умолчанию проекта (`<project>.firebasestorage.app` или `<project>.appspot.com`), поэтому другой bucket не получит эти правила; команда принимает `--bucket` только этих двух имён, иначе нужен явный `--allow-bucket <то же имя>`.
-**Как это было выполнено 04.12.2026 (поправки к шагам выше).**
-- Default bucket в проекте не было. Создан через Firebase Storage API: `gcloud services enable firebasestorage.googleapis.com`, затем `POST https://firebasestorage.googleapis.com/v1alpha/projects/<project>/defaultBucket` с телом `{"location":"europe-west1"}` (токен `gcloud auth print-access-token`, заголовок `X-Goog-User-Project`). Получился `vynogradskyi-platform.firebasestorage.app`, Standard; затем `gcloud storage buckets update gs://<bucket> --public-access-prevention --uniform-bucket-level-access`. Soft delete остался 7 суток по умолчанию.
-- Firestore Rules: `firebase deploy --only firestore --project vynogradskyi-platform` (фильтр `firestore:rules` CLI 11.2.0 не принимает).
-- Storage Rules: `firebase deploy --only storage` на этой версии CLI падает (ищет bucket через App Engine, которого в проекте нет). Выпущено напрямую через Firebase Rules API: `POST /v1/projects/<project>/rulesets` с `storage.rules`, затем `POST /v1/projects/<project>/releases` с именем `projects/<project>/releases/firebase.storage/<bucket>`. Новая версия firebase-tools может сделать это штатно.
-- Межсервисное разрешение: сервисному агенту Storage `service-<номер проекта>@gcp-sa-firebasestorage.iam.gserviceaccount.com` выдана роль `roles/firebaserules.firestoreServiceAgent` (без неё `firestore.get` в Storage Rules не работает).
-- Оператору (аккаунту владельца) выдана на bucket роль `roles/storage.objectAdmin` с условием `resource.name.startsWith('projects/_/buckets/<bucket>/objects/apps/familyTree/photos/')`. Без неё `--apply` загружает объекты, но не может прочитать их обратно (`legacyBucketOwner` не содержит `storage.objects.get`) и останавливается до записи документов; после выдачи роли повторный `--apply` дописывает документы.
-- Бюджет проекта уже существовал (30 PLN) и строже $10, новый не создавался (API `billingbudgets.googleapis.com` включён).
-- Перенос: plan (загрузить 174, документов 87, `bucketAccess: closed`) → `--apply` → `--verify` без расхождений; повторный `--apply` пишет 0. Гость получает 403 и через `firebasestorage.googleapis.com`, и напрямую из `storage.googleapis.com`.
+**Preparation (devops).**
+1. Bucket: region `europe-west1`, class Standard, budget alert $10; agree on the name (the `--bucket` field). Creating the bucket and enabling Storage in the project is a separate explicit step, not part of the command. **Mandatory bucket settings: Public Access Prevention = enforced and Uniform bucket-level access = enabled** (`gcloud storage buckets update gs://<bucket> --public-access-prevention --uniform-bucket-level-access`; check: `gcloud storage buckets describe gs://<bucket> --format="value(iamConfiguration)"`). Storage Rules do not protect against public IAM or object ACLs, so the `npm run family:photos` command reads these settings in plan, `--apply` and `--verify` modes and, if either is missing, stops with exit code 1 before reading or writing objects (the check is impossible on the emulator: the report has `bucketAccess: skipped`). Do not grant the `allUsers` and `allAuthenticatedUsers` roles on the bucket. Storage Rules are released only to the project's default bucket (`<project>.firebasestorage.app` or `<project>.appspot.com`), so another bucket will not get these rules; the command accepts `--bucket` only with these two names, otherwise an explicit `--allow-bucket <the same name>` is needed.
+**How it was performed on 04.12.2026 (corrections to the steps above).**
+- There was no default bucket in the project. It was created through the Firebase Storage API: `gcloud services enable firebasestorage.googleapis.com`, then `POST https://firebasestorage.googleapis.com/v1alpha/projects/<project>/defaultBucket` with the body `{"location":"europe-west1"}` (token `gcloud auth print-access-token`, header `X-Goog-User-Project`). The result was `vynogradskyi-platform.firebasestorage.app`, Standard; then `gcloud storage buckets update gs://<bucket> --public-access-prevention --uniform-bucket-level-access`. Soft delete stayed at the default 7 days.
+- Firestore Rules: `firebase deploy --only firestore --project vynogradskyi-platform` (CLI 11.2.0 does not accept the `firestore:rules` filter).
+- Storage Rules: `firebase deploy --only storage` fails on this CLI version (it looks for the bucket through App Engine, which the project does not have). Released directly through the Firebase Rules API: `POST /v1/projects/<project>/rulesets` with `storage.rules`, then `POST /v1/projects/<project>/releases` named `projects/<project>/releases/firebase.storage/<bucket>`. A newer firebase-tools version may do this in the standard way.
+- Cross-service permission: the Storage service agent `service-<project number>@gcp-sa-firebasestorage.iam.gserviceaccount.com` was granted the role `roles/firebaserules.firestoreServiceAgent` (without it `firestore.get` in Storage Rules does not work).
+- The operator (the owner's account) was granted the role `roles/storage.objectAdmin` on the bucket with the condition `resource.name.startsWith('projects/_/buckets/<bucket>/objects/apps/familyTree/photos/')`. Without it `--apply` uploads objects but cannot read them back (`legacyBucketOwner` does not contain `storage.objects.get`) and stops before writing documents; after the role is granted, a repeated `--apply` writes the documents.
+- The project budget already existed (30 PLN) and is stricter than $10, so a new one was not created (the `billingbudgets.googleapis.com` API is enabled).
+- Transfer: plan (upload 174, documents 87, `bucketAccess: closed`) → `--apply` → `--verify` without discrepancies; a repeated `--apply` writes 0. A guest gets 403 both through `firebasestorage.googleapis.com` and directly from `storage.googleapis.com`.
 
-2. Выпустить Rules из platform: `firestore.rules` (чтение `apps/familyTree/photos` для familyTree viewer+, запись клиентом запрещена) и `storage.rules` (блок `/apps/familyTree/photos/{hash}/{file}`: чтение — Google-пользователь с доступом к familyTree, запись запрещена). Откат Rules — шаг 2 раздела выше.
+2. Release Rules from platform: `firestore.rules` (read of `apps/familyTree/photos` for familyTree viewer+, client write denied) and `storage.rules` (block `/apps/familyTree/photos/{hash}/{file}`: read — a Google user with access to familyTree, write denied). Rolling back Rules is step 2 of the section above.
 
-**Перенос.**
-1. В дереве собрать пакет (читает `Data/Photos` только на чтение, пишет вне Git): `.venv/bin/python scripts/photo_inventory.py` → `Data/Project/photo-sync/` (`photo-manifest.json`, `thumbs/`). На экран выводятся только счётчики. Любой отсутствующий, выходящий за каталог или повреждённый файл останавливает сборку.
-2. Сначала на тестовом проекте (TC-STORY-023-05, шаг 1): в platform `npm run family:photos -- --input <дерево>/Data/Project/photo-sync --photos <дерево>/Data/Photos --project <тест> --bucket <bucket> --allow-project <тест> --report-dir <вне Git>` — режим plan, ничего не пишет. Затем `--apply`, затем `--verify`: без расхождений.
-3. Production: те же команды с `--project vynogradskyi-platform`. План (`plan`) — обязательно перед `--apply`. `--apply` проверяет SHA-256 локальных файлов до загрузки, загружает недостающие объекты (без перезаписи), читает каждый объект назад и сверяет SHA-256, и только затем пишет документы. Расхождение (подменённый объект, изменённый локальный файл) останавливает перенос без записей, код выхода 1, причина — в `report.json` отчёта.
-4. Оборванную загрузку продолжить той же командой: готовые объекты не загружаются повторно.
-5. Отчёт (с картой объектов) хранить локально вне Git. Без `--report-dir` команда печатает в stdout только счётчики (карта объектов, хеши, ID людей и пути печатаются только в `report.json`). `Data/Photos` команда не изменяет; при необходимости сравнить хеши каталога до и после.
+**Transfer.**
+1. In the tree build the bundle (reads `Data/Photos` read-only, writes outside Git): `.venv/bin/python scripts/photo_inventory.py` → `Data/Project/photo-sync/` (`photo-manifest.json`, `thumbs/`). Only counters are printed to the screen. Any missing, out-of-directory or corrupted file stops the build.
+2. First on the test project (TC-STORY-023-05, step 1): in platform `npm run family:photos -- --input <tree>/Data/Project/photo-sync --photos <tree>/Data/Photos --project <test> --bucket <bucket> --allow-project <test> --report-dir <outside Git>` — plan mode, writes nothing. Then `--apply`, then `--verify`: no discrepancies.
+3. Production: the same commands with `--project vynogradskyi-platform`. The plan (`plan`) is mandatory before `--apply`. `--apply` checks the SHA-256 of local files before uploading, uploads the missing objects (without overwriting), reads each object back and checks its SHA-256, and only then writes the documents. A discrepancy (a replaced object, a changed local file) stops the transfer without writes, exit code 1, the reason is in the report's `report.json`.
+4. Continue an interrupted upload with the same command: finished objects are not uploaded again.
+5. Keep the report (with the object map) locally outside Git. Without `--report-dir` the command prints only counters to stdout (the object map, hashes, people IDs and paths are printed only in `report.json`). The command does not change `Data/Photos`; if needed, compare the directory hashes before and after.
 
-**Миниатюра и версия Pillow (`thumb-codec-drift`).** Байты JPEG-миниатюры зависят от версии Pillow/libjpeg, а имя объекта привязано к SHA-256 оригинала и `spec`, а не к SHA-256 миниатюры. Поэтому: оригинал сверяется всегда побайтно (подмена оригинала останавливает перенос), а уже лежащая в bucket миниатюра с таким именем, если это JPEG, вписанный в рамку spec (не больше 360×480) и отличающийся от размера в пакете не более чем на 1 px, считается подходящей, даже если её SHA-256 другой. Это предупреждение `thumb-codec-drift` в plan/`--apply`/`--verify` (не остановка, код выхода не меняется), объект не перезаписывается, а в документе `apps/familyTree/photos/{personId}` записываются SHA-256, размер и размеры фактической миниатюры из bucket. Повторный запуск после обновления Pillow ничего не меняет. Миниатюра не JPEG, другого размера или больше рамки останавливает перенос как расхождение. Если нужно обновить миниатюры под новый кодек, это отдельное решение владельца: сменить `THUMB_SPEC` (новое имя объекта) и загрузить заново; старые объекты не удаляются.
+**Thumbnail and Pillow version (`thumb-codec-drift`).** The bytes of a JPEG thumbnail depend on the Pillow/libjpeg version, while the object name is bound to the SHA-256 of the original and the `spec`, not to the SHA-256 of the thumbnail. Therefore: the original is always compared byte by byte (replacing the original stops the transfer), while a thumbnail already in the bucket under that name, if it is a JPEG fitted into the spec frame (no more than 360×480) and differing from the size in the bundle by no more than 1 px, is considered suitable even if its SHA-256 is different. This is the `thumb-codec-drift` warning in plan/`--apply`/`--verify` (not a stop, the exit code does not change), the object is not overwritten, and the SHA-256, size and dimensions of the actual thumbnail from the bucket are written to the `apps/familyTree/photos/{personId}` document. A repeated run after a Pillow update changes nothing. A thumbnail that is not a JPEG, has another size or is larger than the frame stops the transfer as a discrepancy. If the thumbnails need to be updated for a new codec, that is a separate owner decision: change `THUMB_SPEC` (a new object name) and upload again; old objects are not deleted.
 
-**Метаданные объектов.** Объект создаётся с `contentType`, `cacheControl: private, max-age=3600` и единственным пользовательским полем `sha256` (без имён файлов и ID людей: объект общий для людей с одним оригиналом, а имя файла может выдавать личные сведения; соответствие «человек, файл, объект» хранится в документах и локальном отчёте). У уже существующего объекта сверяются `contentType`, `cacheControl` и отсутствие `firebaseStorageDownloadTokens`; расхождение останавливает перенос (`object-metadata`).
+**Object metadata.** An object is created with `contentType`, `cacheControl: private, max-age=3600` and a single custom field `sha256` (without file names and people IDs: the object is shared by people with the same original, and a file name can reveal personal information; the "person, file, object" mapping is kept in the documents and the local report). For an already existing object `contentType`, `cacheControl` and the absence of `firebaseStorageDownloadTokens` are checked; a discrepancy stops the transfer (`object-metadata`).
 
-**Новые портреты после переноса.** Назначить портрет в редакторе → снова `photo_inventory.py` → `npm run family:photos` (plan, затем `--apply`). Загружаются только новые и изменённые портреты. Лишние объекты и документы (например, после смены портрета) команда не удаляет, а показывает в плане и отчёте; решение об удалении принимает владелец отдельно.
+**New portraits after the transfer.** Assign a portrait in the editor → `photo_inventory.py` again → `npm run family:photos` (plan, then `--apply`). Only new and changed portraits are uploaded. Extra objects and documents (for example, after a portrait change) are not deleted by the command but shown in the plan and the report; the owner decides on deletion separately.
 
-**Откат.** Данные сайта и локальные файлы не затронуты. Откат — вернуть Rules (шаг 2). Документы `apps/familyTree/photos` и объекты можно оставить: на сайт и на `trees/main` они не влияют.
+**Rollback.** Site data and local files are untouched. Rollback is returning Rules (step 2). The `apps/familyTree/photos` documents and objects can be left: they do not affect the site or `trees/main`.
 
-## Вход на сайте и режим «семья» (STORY-027, этап B; выполняет владелец или devops)
+## Site sign-in and "family" mode (STORY-027, stage B; performed by the owner or devops)
 
-Код этапа B (вход, API-источник, портреты из Storage) в production не выпускался. Гость не меняется: кнопка «Zaloguj się» и два небольших скрипта (`web/family-session.js`, `web/family-source.js`, около 14 КБ, 5,4 КБ gzip); Firebase SDK (`web/vendor/firebase-auth.js`, 112,7 КБ, firebase 12.19.0, SHA-256 в `web/vendor/firebase-README.md`) и `data/view/config.json` запрашиваются только после «Войти» или у браузера с флагом `familyTree.signedIn`. Пересборка копии SDK: `sh scripts/build_vendor_firebase.sh` (нужны npm-пакеты `../platform`); `sh scripts/build_vendor_firebase.sh --check` проверяет, что копия воспроизводится из firebase 12.19.0 и что SHA-256 в README верен. SHA-256 копии записан только в README (не в манифест Hosting, он описывает данные); автотест проверяет согласованность файла и README, а подлинность и целостность копии проверяет ревью при каждом обновлении SDK.
+The stage B code (sign-in, API source, portraits from Storage) has not been released to production. The guest does not change: the «Zaloguj się» button and two small scripts (`web/family-session.js`, `web/family-source.js`, about 14 KB, 5.4 KB gzip); the Firebase SDK (`web/vendor/firebase-auth.js`, 112.7 KB, firebase 12.19.0, SHA-256 in `web/vendor/firebase-README.md`) and `data/view/config.json` are requested only after «Войти» or in a browser with the `familyTree.signedIn` flag. Rebuilding the SDK copy: `sh scripts/build_vendor_firebase.sh` (needs the npm packages of `../platform`); `sh scripts/build_vendor_firebase.sh --check` checks that the copy is reproducible from firebase 12.19.0 and that the SHA-256 in the README is correct. The SHA-256 of the copy is recorded only in the README (not in the Hosting manifest, which describes data); an automated test checks consistency of the file and the README, and the authenticity and integrity of the copy is checked by review at every SDK update.
 
-**Что нужно сделать до первой публикации с этим кодом (порядок важен).**
-1. Authorized domains (Firebase Console → Authentication → Settings, проект `vynogradskyi-platform`): добавить `family-tree.vynogradskyi.com`, `familytree-9505c.web.app`, `familytree-9505c.firebaseapp.com` (уже есть `localhost` и домен самого проекта). Без этого окно Google на сайте отвечает `auth/unauthorized-domain`.
-2. CORS bucket `vynogradskyi-platform.firebasestorage.app` (иначе браузер блокирует портреты и в режиме «семья» остаются инициалы): файл `cors.json`
+**What must be done before the first publication with this code (order matters).**
+1. Authorized domains (Firebase Console → Authentication → Settings, project `vynogradskyi-platform`): add `family-tree.vynogradskyi.com`, `familytree-9505c.web.app`, `familytree-9505c.firebaseapp.com` (`localhost` and the project's own domain are already there). Without this the Google window on the site answers `auth/unauthorized-domain`.
+2. CORS of the bucket `vynogradskyi-platform.firebasestorage.app` (otherwise the browser blocks portraits and only initials remain in "family" mode): file `cors.json`
    `[{"origin":["https://family-tree.vynogradskyi.com","https://familytree-9505c.web.app","https://familytree-9505c.firebaseapp.com"],"method":["GET"],"responseHeader":["Authorization","Content-Type"],"maxAgeSeconds":3600}]`
-   и команда `gcloud storage buckets update gs://vynogradskyi-platform.firebasestorage.app --cors-file=cors.json`. Тот же список origins уже стоит в CORS `platform-api` (`FAMILY_TREE_ORIGINS`); Firestore REST CORS задаёт Google.
-3. Web-config: `Data/Project/platform-web.json` (тот же файл, что у редактора: `apiKey`, `authDomain`, `projectId`, `appId`, `apiBase`; необязательное `storageBucket`, по умолчанию `<projectId>.firebasestorage.app`). Если у API-ключа стоят ограничения по HTTP-реферрерам, добавить три origins сайта. Из файла в сайт попадают только публичные идентификаторы (`data/view/config.json`, схема `familyTree/web-config@1`), `authEmulator` и прочее не копируются; без файла сайт собирается как раньше, без кнопки входа.
-4. Публикация семейным запуском `publish_family.py --bundle <экспорт>` (явное действие владельца); `build_hosted.py` проверяет `config.json` и согласованность с `meta.family.signIn`. После публикации — ручные проверки TC-STORY-027-09 и 021 (реальный Google на трёх доменах и телефоне, закрытость bucket).
+   and the command `gcloud storage buckets update gs://vynogradskyi-platform.firebasestorage.app --cors-file=cors.json`. The same origins list is already in the `platform-api` CORS (`FAMILY_TREE_ORIGINS`); Firestore REST CORS is set by Google.
+3. Web-config: `Data/Project/platform-web.json` (the same file as the editor's: `apiKey`, `authDomain`, `projectId`, `appId`, `apiBase`; optional `storageBucket`, default `<projectId>.firebasestorage.app`). If the API key has HTTP referrer restrictions, add the three site origins. Only public identifiers get from the file into the site (`data/view/config.json`, schema `familyTree/web-config@1`), `authEmulator` and the rest are not copied; without the file the site is built as before, without a sign-in button.
+4. Publishing by a family run `publish_family.py --bundle <export>` (an explicit owner action); `build_hosted.py` checks `config.json` and consistency with `meta.family.signIn`. After publishing — manual checks TC-STORY-027-09 and 021 (real Google on three domains and a phone, bucket closedness).
 
-Вход — всплывающее окно Google (`signInWithPopup`) по нажатию кнопки; SDK при входе и при восстановлении сессии у вернувшегося (флаг) сам подгружает с доменов Google служебные скрипты и фреймы авторизации (`apis.google.com`, reCAPTCHA, адрес авторизации проекта) и обращается к сервисам Firebase Auth: утверждение «SDK без внешних адресов» относится только к файлу копии, не к его работе; гость без флага этого не загружает. Откат — опубликовать предыдущий выпуск; у пользователей остаётся только флаг `familyTree.signedIn`, который новая страница без входа удаляет.
+Sign-in is a Google popup (`signInWithPopup`) on a button press; the SDK, at sign-in and when restoring the session of a returning user (the flag), itself loads service scripts and authorization frames from Google domains (`apis.google.com`, reCAPTCHA, the project's authorization address) and calls Firebase Auth services: the statement "SDK without external addresses" refers only to the copy file, not to its operation; a guest without the flag does not load this. Rollback — publish the previous release; users keep only the `familyTree.signedIn` flag, which the new page without sign-in removes.
 
-## Семейные истории: хранение в platform (STORY-029; выпуск выполняет владелец или devops)
+## Family stories: storage in platform (STORY-029; release performed by the owner or devops)
 
-Код STORY-029 (модель, права, аудит, выгрузка историй) — в platform. Выпущен 08.12.2026 с выключенным флагом (решение владельца): platform `2293d2d`, Firestore ruleset `1343c56d-c745-4659-b095-fb8edb3175f3` (прежний `1c7e70b1-2374-47bb-a6f4-4e3c3c2ee9db`), индекс `stories` READY, ревизия `platform-api-00007-vbj` с `FAMILY_TREE_STORIES_ENABLED=false` (прежняя `platform-api-00006-f94`); копии для отката — `../platform/backups/story-029-20261208/` (вне Git). Включение флага — отдельное решение владельца; откат API — `gcloud run services update-traffic platform-api --region europe-west1 --to-revisions platform-api-00006-f94=100`, Rules — повторный выпуск сохранённого ruleset. Сайт дерева не меняется (интерфейс историй — STORY-032/033). Контракт — `Data/Information/family-tree-story.schema.json` (копия в platform `tests/fixtures/family-stories/`, сверяется тестом).
+The STORY-029 code (model, permissions, audit, stories export) is in platform. Released on 08.12.2026 with the flag off (owner's decision): platform `2293d2d`, Firestore ruleset `1343c56d-c745-4659-b095-fb8edb3175f3` (previous `1c7e70b1-2374-47bb-a6f4-4e3c3c2ee9db`), index `stories` READY, revision `platform-api-00007-vbj` with `FAMILY_TREE_STORIES_ENABLED=false` (previous `platform-api-00006-f94`); rollback copies are in `../platform/backups/story-029-20261208/` (outside Git). Turning the flag on is a separate owner decision; API rollback is `gcloud run services update-traffic platform-api --region europe-west1 --to-revisions platform-api-00006-f94=100`, Rules rollback is re-releasing the saved ruleset. The tree site does not change (the stories interface is STORY-032/033). The contract is `Data/Information/family-tree-story.schema.json` (a copy in platform `tests/fixtures/family-stories/`, checked by a test).
 
-- Пути: `apps/familyTree/stories/{storyId}` (+ `comments/`, `likes/` — STORY-037/038), закрытый аудит `apps/familyTree/storyAudit/{auto}`, связь аккаунта с карточкой `apps/familyTree/members/{uid}` (назначение — STORY-030/031). Всё вне `trees/main`: `family:sync` и `family:export` дерева истории не видят и не трогают. Клиентам Rules запрещают эти пути полностью; запись и чтение — только `platform-api` `/v1/family-tree/stories` (описание — platform `docs/integration.md`, права — `docs/access.md`).
-- Порядок выпуска в production (по отдельному разрешению владельца): 1) сохранить текущие Rules и индексы; 2) `npx firebase deploy --only firestore:rules --project vynogradskyi-platform`; 3) `npx firebase deploy --only firestore:indexes --project vynogradskyi-platform`, дождаться READY индекса `stories (personIds CONTAINS, createdAt DESC, __name__ DESC)`; 4) новая ревизия Cloud Run `platform-api` с `FAMILY_TREE_STORIES_ENABLED` (08.12.2026 выпущено с `false`; `true` — отдельным решением владельца; без флага эндпоинты отвечают 404; пока связей `members/{uid}` нет, любая запись получает `403 not_linked`); 5) проверка тестовым аккаунтом владельца без личных данных в журналах. Откат — ревизия без флага; данные историй остаются.
-- Выгрузка (резервная копия, только вне Git, рекомендовано `Data/Backups/stories/stories-<ГГГГММДД>.json`; права файла 0600, без перезаписи): из `../platform` — `npm run family:stories -- --export --project vynogradskyi-platform --output "../генеологическое дерево/Data/Backups/stories/stories-<дата>.json"`. Формат `familyTree/stories-export@1`: истории, разделы `comments` и `likes`, `summary`; аудит не выгружается. Подчинённые документы без истории (прерванное удаление) в выгрузку не входят, команда сообщает их число.
-- Удаление стирает текст истории отовсюду: надгробие хранит только ID, дерево, автора и время; аудит удаления — метаданные без текста; из прежних записей правки этой истории текст удаляется (решение владельца 07.12.2026).
-- Дочистка после прерванного удаления (история уже заменена надгробием, остались комментарии/лайки или записи аудита правки с текстом; выгрузка сообщает число подчинённых): `npm run family:stories -- --cleanup --project vynogradskyi-platform` (отчёт: подчинённых и записей аудита с текстом), затем то же с `--apply`; повторный DELETE истории её автором или admin делает то же для одной истории.
-- Восстановление — только в пустую коллекцию историй (иначе отказ): `npm run family:stories -- --restore --input <выгрузка> --project <id>` (проверка и план), затем то же с `--apply`. Восстановить отдельную удалённую историю нельзя: удаление полное (решение владельца 07.12.2026).
+- Paths: `apps/familyTree/stories/{storyId}` (+ `comments/`, `likes/` — STORY-037/038), closed audit `apps/familyTree/storyAudit/{auto}`, account-to-card link `apps/familyTree/members/{uid}` (assignment — STORY-030/031). All outside `trees/main`: the tree's `family:sync` and `family:export` neither see nor touch stories. Rules deny these paths to clients completely; writing and reading go only through `platform-api` `/v1/family-tree/stories` (description — platform `docs/integration.md`, permissions — `docs/access.md`).
+- Production release order (with a separate owner permission): 1) save the current Rules and indexes; 2) `npx firebase deploy --only firestore:rules --project vynogradskyi-platform`; 3) `npx firebase deploy --only firestore:indexes --project vynogradskyi-platform`, wait for the index `stories (personIds CONTAINS, createdAt DESC, __name__ DESC)` to be READY; 4) a new Cloud Run revision of `platform-api` with `FAMILY_TREE_STORIES_ENABLED` (released with `false` on 08.12.2026; `true` only by a separate owner decision; without the flag the endpoints answer 404; while there are no `members/{uid}` links, any write gets `403 not_linked`); 5) a check with the owner's test account without personal data in logs. Rollback — a revision without the flag; story data stays.
+- Export (a backup, only outside Git, recommended `Data/Backups/stories/stories-<YYYYMMDD>.json`; file mode 0600, no overwriting): from `../platform` — `npm run family:stories -- --export --project vynogradskyi-platform --output "../генеологическое дерево/Data/Backups/stories/stories-<date>.json"`. Format `familyTree/stories-export@1`: stories, the `comments` and `likes` sections, `summary`; the audit is not exported. Subordinate documents without a story (an interrupted deletion) are not included in the export, the command reports their number.
+- Deletion erases the story text everywhere: the tombstone keeps only the ID, the tree, the author and the time; the deletion audit is metadata without text; the text is removed from earlier edit records of this story (owner's decision 07.12.2026).
+- Cleanup after an interrupted deletion (the story is already replaced by a tombstone, comments/likes or edit audit records with text remain; the export reports the number of subordinates): `npm run family:stories -- --cleanup --project vynogradskyi-platform` (report: subordinates and audit records with text), then the same with `--apply`; a repeated DELETE of the story by its author or admin does the same for a single story.
+- Restoring is only into an empty stories collection (otherwise refused): `npm run family:stories -- --restore --input <export> --project <id>` (check and plan), then the same with `--apply`. A single deleted story cannot be restored: deletion is complete (owner's decision 07.12.2026).
 
-## Связь аккаунта с карточкой и «кто я» (STORY-030; выпуск выполняет владелец или devops)
+## Account-to-card link and "who am I" (STORY-030; release performed by the owner or devops)
 
-- Код — в platform (ветка `story-030` от `codex/platform-foundation`): `GET /v1/family-tree/me` (контракт `familyTree/me@1`, `$defs/meView` схемы историй; `no-store`, без ETag, без UID и email; работает при `FAMILY_TREE_API_ENABLED=true` независимо от `FAMILY_TREE_STORIES_ENABLED`) и команда владельца `npm run family:member`.
-- Порядок выпуска (по отдельному разрешению владельца): 1) сохранить текущие Rules; 2) `npx firebase deploy --only firestore:rules --project vynogradskyi-platform` — добавлена только явная строка-запрет `apps/familyTree/memberAudit` (по смыслу запрет уже действовал); индексы не меняются; 3) новая ревизия Cloud Run `platform-api` с прежними переменными; 4) проверка: `/health`, `/me` без токена — 401, с тестовым токеном владельца — `personId:null`, `stories:false`; чтение дерева и CORS прежние; 5) затем сайт (push в `main`): клиент запрашивает `/me` при входе, при 404 старого API работает как раньше, поэтому порядок некритичен.
-- Назначение связи — после `npm run access -- grant` (без `--apply` — только проверка и план):
+- The code is in platform (branch `story-030` from `codex/platform-foundation`): `GET /v1/family-tree/me` (contract `familyTree/me@1`, `$defs/meView` of the stories schema; `no-store`, without ETag, without UID and email; works with `FAMILY_TREE_API_ENABLED=true` regardless of `FAMILY_TREE_STORIES_ENABLED`) and the owner's command `npm run family:member`.
+- Release order (with a separate owner permission): 1) save the current Rules; 2) `npx firebase deploy --only firestore:rules --project vynogradskyi-platform` — only an explicit deny line for `apps/familyTree/memberAudit` was added (the deny already applied in effect); indexes do not change; 3) a new Cloud Run revision of `platform-api` with the same variables; 4) check: `/health`, `/me` without a token — 401, with the owner's test token — `personId:null`, `stories:false`; tree reading and CORS as before; 5) then the site (push to `main`): the client requests `/me` at sign-in, on a 404 from the old API it works as before, so the order is not critical.
+- Assigning a link — after `npm run access -- grant` (without `--apply` — only a check and a plan):
   `npm run family:member -- link --project vynogradskyi-platform --uid USER_UID --person person_0001 [--by ADMIN_UID] --apply`;
-  смена — тот же `link` с другим `--person`; снятие — `unlink --uid USER_UID --apply`; просмотр — `show --uid USER_UID`. Связать можно только аккаунт с действующим правом `familyTree` (или admin) и только с человеком из `personOrder`; снять — всегда. Каждое изменение пишется в закрытый `apps/familyTree/memberAudit`; `access/{uid}` команда не меняет. Вывод — только `personId`.
-- Выпущено 08.12.2026 (решение владельца «Да, пуш и выпуск», devops): platform `fa9bd40`; Firestore ruleset `a8050270-622a-49f7-bb54-42cc05e4920f` (прежний `1343c56d-c745-4659-b095-fb8edb3175f3`); ревизия `platform-api-00008-cwb` (прежняя `platform-api-00007-vbj`), переменные прежние, `FAMILY_TREE_STORIES_ENABLED=false`; копии для отката — `../platform/backups/story-030-20261208/` (вне Git). Затем сайт — push `main`.
-- Откат: `gcloud run services update-traffic platform-api --region europe-west1 --project vynogradskyi-platform --to-revisions platform-api-00007-vbj=100` (`/me` → 404, сайт работает как до STORY-030); назначенные связи остаются и используются API историй. Rules откатывать незачем (добавлен только явный запрет).
-- Firebase Rules REST API с пользовательскими ADC требует заголовок `x-goog-user-project: vynogradskyi-platform`, иначе 403 `SERVICE_DISABLED`.
+  changing — the same `link` with another `--person`; removing — `unlink --uid USER_UID --apply`; viewing — `show --uid USER_UID`. Only an account with a valid `familyTree` right (or admin) can be linked, and only to a person from `personOrder`; unlinking is always possible. Each change is written to the closed `apps/familyTree/memberAudit`; the command does not change `access/{uid}`. The output is only `personId`.
+- Released on 08.12.2026 (owner's decision "Yes, push and release", devops): platform `fa9bd40`; Firestore ruleset `a8050270-622a-49f7-bb54-42cc05e4920f` (previous `1343c56d-c745-4659-b095-fb8edb3175f3`); revision `platform-api-00008-cwb` (previous `platform-api-00007-vbj`), variables unchanged, `FAMILY_TREE_STORIES_ENABLED=false`; rollback copies are in `../platform/backups/story-030-20261208/` (outside Git). Then the site — push to `main`.
+- Rollback: `gcloud run services update-traffic platform-api --region europe-west1 --project vynogradskyi-platform --to-revisions platform-api-00007-vbj=100` (`/me` → 404, the site works as before STORY-030); the assigned links stay and are used by the stories API. There is no need to roll back Rules (only an explicit deny was added).
+- The Firebase Rules REST API with user ADC requires the header `x-goog-user-project: vynogradskyi-platform`, otherwise 403 `SERVICE_DISABLED`.
 
-## Самопривязка аккаунта к карточке (STORY-031; выпуск выполняет владелец или devops)
+## Self-linking an account to a card (STORY-031; release performed by the owner or devops)
 
-- Код — в platform (ветка `story-031` от `codex/platform-foundation`, worktree `../platform-worktrees/STORY-031`): `POST /v1/family-tree/me/link` (тело `{"personId"}`, ответ `familyTree/me@1`; коды 400/401/403/404/409 `card_taken`|`already_linked`/429/503; описание — platform `docs/integration.md`, права — `docs/access.md`), служебные замки `apps/familyTree/memberLocks/{personId}`, аудит `op: self-link` в `apps/familyTree/memberAudit`, команда `npm run family:member -- audit`. Эндпоинт есть только при `FAMILY_TREE_STORIES_ENABLED=true` (решение владельца 08.12.2026); при выключенном флаге — 404, сайт блок «не связан» не показывает (`/me` → `stories:false`).
-- Порядок выпуска (по отдельному разрешению владельца): 1) сохранить текущие Rules; 2) `npx firebase deploy --only firestore:rules --project vynogradskyi-platform` — добавлена только явная строка-запрет `apps/familyTree/memberLocks` (по смыслу запрет уже действовал через общую строку); индексы не меняются (запрос `members where personId ==` — автоматический индекс одного поля); 3) новая ревизия Cloud Run `platform-api` с прежними переменными (`FAMILY_TREE_STORIES_ENABLED=false`); 4) проверка: `/health`; `POST /me/link` с тестовым токеном владельца — 404 (флаг выключен), `OPTIONS` с Origin сайта — `POST,OPTIONS`; `/me` как прежде; 5) затем сайт — push `main` (видимых изменений нет, пока флаг историй выключен).
-- После выпуска `family:member` запускать только из обновлённого кода platform (с STORY-031): только новая версия `link` перезаписывает замок карточки `memberLocks/{personId}`; прежняя версия при одновременной самопривязке той же карточки могла бы её не увидеть. Карточку держит любая сохранённая связь, в том числе аккаунта с отозванным доступом; освобождает её `unlink` admin'а.
-- Просмотр самопривязок admin'ом: `npm run family:member -- audit --project vynogradskyi-platform --op self-link [--uid UID] [--since 2026-12-01] [--limit 50]` (вывод: время, op, `uid`, `personId`, прежняя карточка; без email и имён); исправление — `link`/`unlink` STORY-030.
-- Выпущено 08.12.2026 (решение владельца «Да, пуш и выпуск», devops): platform `6f5906c`; Firestore ruleset `da003ad9-1ff2-44a0-98e3-a9b7edb0ad6c` (прежний `a8050270-622a-49f7-bb54-42cc05e4920f`); ревизия `platform-api-00009-fx2` (прежняя `platform-api-00008-cwb`), переменные прежние, `FAMILY_TREE_STORIES_ENABLED=false`; копии для отката — `../platform/backups/story-031-20261208/` (вне Git). Затем сайт — push `main`.
-- Откат: прежняя ревизия — `gcloud run services update-traffic platform-api --region europe-west1 --project vynogradskyi-platform --to-revisions platform-api-00008-cwb=100` (`/me/link` → 404); созданные самопривязкой связи остаются и действуют как обычные (`source: self`), исправляются командой STORY-030. Rules откатывать незачем (добавлен только явный запрет; при необходимости — повторный выпуск `firestore-before.rules` из копии).
+- The code is in platform (branch `story-031` from `codex/platform-foundation`, worktree `../platform-worktrees/STORY-031`): `POST /v1/family-tree/me/link` (body `{"personId"}`, response `familyTree/me@1`; codes 400/401/403/404/409 `card_taken`|`already_linked`/429/503; description — platform `docs/integration.md`, permissions — `docs/access.md`), service locks `apps/familyTree/memberLocks/{personId}`, audit `op: self-link` in `apps/familyTree/memberAudit`, command `npm run family:member -- audit`. The endpoint exists only with `FAMILY_TREE_STORIES_ENABLED=true` (owner's decision 08.12.2026); with the flag off it is 404, and the site does not show the "not linked" block («не связан») (`/me` → `stories:false`).
+- Release order (with a separate owner permission): 1) save the current Rules; 2) `npx firebase deploy --only firestore:rules --project vynogradskyi-platform` — only an explicit deny line for `apps/familyTree/memberLocks` was added (the deny already applied through the general line); indexes do not change (the query `members where personId ==` uses an automatic single-field index); 3) a new Cloud Run revision of `platform-api` with the same variables (`FAMILY_TREE_STORIES_ENABLED=false`); 4) check: `/health`; `POST /me/link` with the owner's test token — 404 (flag off), `OPTIONS` with the site Origin — `POST,OPTIONS`; `/me` as before; 5) then the site — push to `main` (no visible changes while the stories flag is off).
+- After the release run `family:member` only from the updated platform code (with STORY-031): only the new version of `link` overwrites the card lock `memberLocks/{personId}`; the previous version might not see it during a simultaneous self-link of the same card. The card is held by any saved link, including that of an account with revoked access; it is freed by the admin's `unlink`.
+- Viewing self-links as admin: `npm run family:member -- audit --project vynogradskyi-platform --op self-link [--uid UID] [--since 2026-12-01] [--limit 50]` (output: time, op, `uid`, `personId`, previous card; without email and names); correction — `link`/`unlink` of STORY-030.
+- Released on 08.12.2026 (owner's decision "Yes, push and release", devops): platform `6f5906c`; Firestore ruleset `da003ad9-1ff2-44a0-98e3-a9b7edb0ad6c` (previous `a8050270-622a-49f7-bb54-42cc05e4920f`); revision `platform-api-00009-fx2` (previous `platform-api-00008-cwb`), variables unchanged, `FAMILY_TREE_STORIES_ENABLED=false`; rollback copies are in `../platform/backups/story-031-20261208/` (outside Git). Then the site — push to `main`.
+- Rollback: the previous revision — `gcloud run services update-traffic platform-api --region europe-west1 --project vynogradskyi-platform --to-revisions platform-api-00008-cwb=100` (`/me/link` → 404); links created by self-linking stay and work as ordinary ones (`source: self`), corrected with the STORY-030 command. There is no need to roll back Rules (only an explicit deny was added; if necessary — re-release `firestore-before.rules` from the copy).
 
-## Чтение историй на сайте (STORY-032)
+## Reading stories on the site (STORY-032)
 
-- Только сайт дерева (push в `main`); platform, Rules, индексы и переменные Cloud Run не меняются: используется существующий `GET /v1/family-tree/stories?people=<id>&limit=100[&cursor=]` (STORY-029). Сайт запрашивает истории только у вошедшего члена семьи, у которого `/me` ответил `stories:true`; при `FAMILY_TREE_STORIES_ENABLED=false` (production на 08.12.2026) секции «Истории» нет и запросов к `/stories` нет — видимых изменений историй нет. В режиме «семья» порядок секций Details стал «Семья → Истории → Жизнь» (гость без изменений).
+- Site only (push to `main`); platform, Rules, indexes and Cloud Run variables do not change: the existing `GET /v1/family-tree/stories?people=<id>&limit=100[&cursor=]` (STORY-029) is used. The site requests stories only from a signed-in family member whose `/me` answered `stories:true`; with `FAMILY_TREE_STORIES_ENABLED=false` (production on 08.12.2026) there is no «Истории» section and no requests to `/stories` — no visible story changes. In "family" mode the order of the Details sections became «Семья → Истории → Жизнь» (guest unchanged).
 - **The stories flag in production is switched on only by the owner's decision** (08.12.2026). With STORY-033 the button "+ Dodaj historię" opens the editor (see below).
-- Проверка после выпуска (флаг выключен): гость — без запросов к API; член семьи — Details открываются, секции «Истории» нет, в журнале сети нет `/stories`. Откат — `git revert` коммита сайта и push.
+- Check after release (flag off): guest — no requests to the API; family member — Details open, no «Истории» section, no `/stories` in the network log. Rollback — `git revert` of the site commit and push.
 
 ## Writing stories on the site (STORY-033)
 
@@ -393,95 +393,108 @@ Two parts, released one after the other, **platform first**. The stories flag `F
 - **Not performed.** M-STORY-037-01 (the keyboard of a real iPhone Safari and Android Chrome does not cover the field and "Wyślij"): the owner has no phone check.
 - **Released 2026-12-09.** Platform: `platform-api-00011-dds` (built from `release/story-037`; previous `platform-api-00010-bfm` is the rollback target), flag off. Site: `e0a93ff`.
 
-## Разделение доставки platform и дерева
 
-| Изменение | Где реализовать и выпускать |
+## Likes on the site (STORY-038)
+
+Two parts, released one after the other, **platform first** (the API revision, then the site). The stories flag `FAMILY_TREE_STORIES_ENABLED` **stays `false` in production**: with it off `/me` answers `stories:false`, a family member sees no stories, no heart and no counter, and no request goes to `/stories`, `/likes` or `/like`; nothing changes for a guest.
+
+- **Platform (API revision).** Adds `GET /v1/family-tree/stories/{id}/likes`, `PUT` and `DELETE /v1/family-tree/stories/{id}/like` (no body, repeatable) and `likeCount` and `likedByMe` in every story view; a like is stored in `apps/familyTree/stories/{storyId}/likes/{personId}` (one per person of the tree, whatever the number of accounts linked to the card), deleting a story deletes them, the export `familyTree/stories-export@1` carries them. The details, the Rules and the release steps of that part are in the platform repository (STORY-038); the site needs only the API revision.
+- **Site (push to `main`).** New file `web/story-likes.js` (in `index.html`, `scripts/readonly_assets.py` and the `CODE` set of `tests/test_story_privacy.py`); it ships with the site and the `file://` package like the rest of `web/` and holds no like. The site works with a platform that has no likes yet (no `likeCount` counts 0, `likedByMe` false; an answer 404 to `/likes` is an error with "Spróbuj ponownie"), but the order stays platform first. The unlinked account's notice moved from the comment-form slot to the place of the heart.
+- **Check after release (flag off).** Guest: no switch, no section "Historie", no request to Firebase, the API or Storage; family member: no section "Historie", no `/stories`, `/likes` or `/like` in the network log. **With the flag on** (staging or the owner's test only, never in production before the owner decides): a story shows the heart with the number and the line of the likers, the rows of Details and the cards of the tab show the heart and the number; a press changes the heart at once and the server holds one like of the card; after a sign-out nothing of a like is left in the page or the browser storage; nothing is written to `localStorage`, `sessionStorage`, IndexedDB or the Cache Storage.
+- **Released 09.12.2026 (flag off).** Platform first: Cloud Run `platform-api-00014-vf6` at 100% (built from platform `d92f49d` = the code of the previous production revision `platform-api-00012-yah` plus the STORY-038 commit; the todo P-9 code of that revision stays in; no Rules, index, Storage or environment change; `/health` reports the new revision, `/stories/{id}/likes` and `/like` without a token answer 401, no new warnings in the logs; the `candidate` tag of the other work stays on `00012-yah`). Then the site by push to `main`. Not checked: a real like round trip (needs the flag on and a real sign-in). Rollback of the API: `--to-revisions platform-api-00012-yah=100`.
+- **Rollback.** Site: `git revert` of the site commit and push (the likes stay stored in platform and are read by nothing). Platform API: `gcloud run services update-traffic platform-api --region europe-west1 --to-revisions <previous revision>=100` (the stories keep working without likes; an older API has no `likeCount`, the site reads it as 0).
+- **Backup.** Likes are exported with the stories (`npm run family:stories -- --export ...`, restore into an empty target as for comments); the export stays out of Git.
+- **Not performed.** M-STORY-038-01 (the heart, the line and the list on a real iPhone Safari and Android Chrome, the focus ring): the owner has no phone check.
+
+## Split of delivery between platform and the tree
+
+| Change | Where to implement and release |
 |---|---|
-| Google-вход, схема `access/{uid}`, роли и ID инструментов | `vynogradskyi/platform`: общий клиент и backend rules |
-| Firestore/Storage Rules, индексы, будущие Functions и административные команды | Только `platform`, с явным target `vynogradskyi-platform` |
-| Интерфейс дерева, адаптер общего клиента, схема семейных фактов, публичная сборка | Этот репозиторий `geneological-tree` |
-| Публичные HTML/CSS/JS, разрешённые фото, PDF | Hosting `familytree-9505c`, Spark; текущие команды ниже |
-| Будущие to-do и CV | Их репозитории интерфейсов; общий контракт доступа — platform; публичное CV без входа |
+| Google sign-in, the `access/{uid}` schema, roles and tool IDs | `vynogradskyi/platform`: shared client and backend rules |
+| Firestore/Storage Rules, indexes, future Functions and administrative commands | `platform` only, with the explicit target `vynogradskyi-platform` |
+| Tree interface, shared client adapter, family facts schema, public build | This repository `geneological-tree` |
+| Public HTML/CSS/JS, allowed photos, PDF | Hosting `familytree-9505c`, Spark; the current commands below |
+| Future to-do and CV | Their interface repositories; the shared access contract is platform; the public CV without sign-in |
 
-В `platform` рабочая ветка — `codex/platform-foundation`; CI выполняет проверки, не деплой. В дереве push в `main` уже публикует production. Поэтому обновление общих rules не отправляется из CI дерева, а локальная копия семейных данных не загружается из CI platform. Не создавать второй каталог пользователей или ослаблять правила ради старого входа. Инструкция backend-выпуска — [platform/docs/deploy.md](https://github.com/vynogradskyi/platform/blob/codex/platform-foundation/docs/deploy.md).
+In `platform` the working branch is `codex/platform-foundation`; CI runs checks, not deploys. In the tree a push to `main` already publishes production. Therefore an update of the shared rules is not sent from the tree CI, and the local copy of family data is not uploaded from the platform CI. Do not create a second user directory or weaken the rules for the sake of the old sign-in. The backend release guide is [platform/docs/deploy.md](https://github.com/vynogradskyi/platform/blob/codex/platform-foundation/docs/deploy.md).
 
-Публичный снимок должен быть самостоятельным: локальные JSON и копии разрешённых фото, без обращений публичных страниц к платной базе, Storage URL приватных файлов и serverless-функциям. Облачное сохранение не пересобирает публичную версию автоматически. Доверенная публикация формирует новый проверенный снимок; endpoint публичного просмотра не запускает сборку. До интеграции остаётся текущий локальный процесс, после неё источник и согласование снимка описываются явно. Откат Hosting не откатывает Firestore/Storage.
+The public snapshot must be self-contained: local JSON and copies of allowed photos, with no public page requests to a paid database, Storage URLs of private files or serverless functions. Cloud saving does not rebuild the public version automatically. A trusted publication produces a new verified snapshot; the public view endpoint does not start a build. Until the integration the current local process remains; after it, the source and snapshot reconciliation are described explicitly. Rolling back Hosting does not roll back Firestore/Storage.
 
-Общий backend не даёт гарантированного денежного лимита Blaze. Публичная атака на самостоятельный Spark-снимок расходует его квоту; это не защита закрытых API от прямых запросов. Auth, App Check, правила и ограничения операций внедряются по задаче, не объявляются финансовым hard cap.
+The shared backend gives no guaranteed Blaze spending limit. A public attack on the self-contained Spark snapshot consumes its quota; this is not protection of closed APIs from direct requests. Auth, App Check, rules and operation limits are introduced per task and are not declared a financial hard cap.
 
-## Адреса и конфигурация
+## Addresses and configuration
 
-| Параметр | Значение |
+| Parameter | Value |
 |---|---|
-| Репозиторий | [vynogradskyi/geneological-tree](https://github.com/vynogradskyi/geneological-tree) |
+| Repository | [vynogradskyi/geneological-tree](https://github.com/vynogradskyi/geneological-tree) |
 | Git remote | `git@github.com:vynogradskyi/geneological-tree.git` |
-| Ветка публикации | `main` |
+| Publishing branch | `main` |
 | Firebase project ID | `familytree-9505c` |
 | Firebase Hosting site ID | `familytree-9505c` |
-| Рабочий адрес | <https://familytree-9505c.web.app> |
-| Пользовательский домен | `family-tree.vynogradskyi.com` — с дефисом |
-| Регистратор и DNS | GoDaddy |
+| Working address | <https://familytree-9505c.web.app> |
+| Custom domain | `family-tree.vynogradskyi.com` — with a hyphen |
+| Registrar and DNS | GoDaddy |
 | Firebase Console | <https://console.firebase.google.com/project/familytree-9505c/hosting> |
 | Workflow | [.github/workflows/firebase-hosting.yml](../.github/workflows/firebase-hosting.yml) |
-| Папка публикации | `output/firebase/site` |
+| Publishing folder | `output/firebase/site` |
 
-Используется **Firebase Hosting**, а не App Hosting. Для текущего статического сайта используется Spark; он сохраняется по выбранной архитектуре. Blaze относится к отдельному backend-проекту `vynogradskyi-platform`. Не переносить billing backend на проект публичного дерева.
+**Firebase Hosting** is used, not App Hosting. The current static site uses Spark; it is kept per the chosen architecture. Blaze belongs to the separate backend project `vynogradskyi-platform`. Do not move the backend billing to the public tree project.
 
-`.firebaserc` выбирает Firebase-проект, `firebase.json` задаёт сайт, папку публикации и HTTP-заголовки. Эти файлы содержат конфигурацию, без секретов. Для файлов настроены `Cache-Control: no-cache`, `X-Content-Type-Options: nosniff` и `Referrer-Policy: strict-origin-when-cross-origin`. Для миниатюр `photos/thumb/**` (имя файла содержит хеш содержимого) отдельное правило `Cache-Control: public, max-age=31536000, immutable` (решение владельца 06.12.2026; проверить заголовок после публикации).
+`.firebaserc` selects the Firebase project, `firebase.json` sets the site, the publishing folder and HTTP headers. These files contain configuration, no secrets. For files `Cache-Control: no-cache`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin` are set. For the thumbnails `photos/thumb/**` (the file name contains a content hash) there is a separate rule `Cache-Control: public, max-age=31536000, immutable` (owner's decision 06.12.2026; check the header after publishing).
 
-## Где находятся код, данные и фото
+## Where the code, data and photos are
 
-| Место | Содержимое |
+| Place | Contents |
 |---|---|
-| GitHub | Код, схема данных, синтетические примеры, тесты, документация, workflow |
-| `Data/Information/family-tree.pl.json` | Основные семейные записи (польский, источник фактов) |
-| `Data/Information/family-tree.ru.json`, `.en.json`, `.uk.json` | Полные копии тех же записей на русском, английском и украинском; отличаются только текстом |
-| `Data/Information/family-tree.schema.json` | Схема всех трёх файлов (единственный файл `Data/` в Git) |
-| `Data/Photos/` | Сохранённые фотографии; в записях — `photos/<файл>` |
-| `Data/Project/` | `family-tree-review.json` (вопросы, журнал), `family-presentation.json` (настройки отображения) |
-| `Data/Sources/`, `Data/Backups/` | Присланные оригиналы и подтверждения владельца по папкам `<дата>_<ID>`; резервные копии редактора |
-| Локальная `web/family-data.js` | Подготовленный снимок дерева для `file://` с расположением карточек и миниатюрами |
-| Firebase Hosting | Опубликованный снимок данных (`data/tree*.json`, `web/family-data.js`), назначенные фото (`photos/`) и код просмотрщика |
-| `output/`, `tmp/`, `_to_delete/` | Сборки, временная работа и файлы, ожидающие ручного удаления; исключены из Git |
+| GitHub | Code, data schema, synthetic examples, tests, documentation, workflow |
+| `Data/Information/family-tree.pl.json` | Main family records (Polish, the source of facts) |
+| `Data/Information/family-tree.ru.json`, `.en.json`, `.uk.json` | Full copies of the same records in Russian, English and Ukrainian; they differ only in text |
+| `Data/Information/family-tree.schema.json` | The schema of all three files (the only `Data/` file in Git) |
+| `Data/Photos/` | Saved photographs; in the records — `photos/<file>` |
+| `Data/Project/` | `family-tree-review.json` (questions, log), `family-presentation.json` (display settings) |
+| `Data/Sources/`, `Data/Backups/` | Received originals and owner confirmations in `<date>_<ID>` folders; editor backups |
+| Local `web/family-data.js` | Prepared tree snapshot for `file://` with card placement and thumbnails |
+| Firebase Hosting | Published data snapshot (`data/tree*.json`, `web/family-data.js`), assigned photos (`photos/`) and the viewer code |
+| `output/`, `tmp/`, `_to_delete/` | Builds, temporary work and files waiting for manual deletion; excluded from Git |
 
-Фото и семейные данные **не добавляются в репозиторий**. Из `Data/` в Git отслеживается только схема. Также исключены `task.md`, `.firebase/`, `.env*` с оговорённым исключением для `.env.example`, и логи Firebase. Проверять `.gitignore` и состав коммита перед каждой отправкой.
+Photos and family data are **not added to the repository**. Of `Data/`, only the schema is tracked in Git. Also excluded are `task.md`, `.firebase/`, `.env*` with the stated exception of `.env.example`, and Firebase logs. Check `.gitignore` and the commit contents before every push.
 
-## Автодеплой изменений кода
+## Auto-deploy of code changes
 
-После push в `main` либо ручного запуска workflow через GitHub Actions:
+After a push to `main` or a manual workflow run through GitHub Actions:
 
-1. Runner получает код репозитория и запускает проверки JavaScript, размещения карточек и сохранности размещённых данных.
-2. `scripts/build_hosted.py` скачивает `hosting-data.json` с **фиксированного рабочего адреса** `https://familytree-9505c.web.app`.
-3. Из Firebase скачиваются `web/family-data.js` и назначенные фотографии. SHA-256 каждого файла сверяется с манифестом; дополнительно проверяются допустимые пути, соответствие фотографий записям и соответствие карточек людям.
-4. `scripts/readonly_assets.py` собирает актуальный код просмотрщика из репозитория. Скачанные данные и фото включаются без изменения содержимого.
-5. Firebase action публикует `output/firebase/site` в канал `live`.
+1. The runner gets the repository code and runs the checks of JavaScript, card placement and preservation of the placed data.
+2. `scripts/build_hosted.py` downloads `hosting-data.json` from the **fixed working address** `https://familytree-9505c.web.app`.
+3. `web/family-data.js` and the assigned photographs are downloaded from Firebase. The SHA-256 of each file is checked against the manifest; additionally the allowed paths, the correspondence of photographs to records and of cards to people are checked.
+4. `scripts/readonly_assets.py` assembles the current viewer code from the repository. The downloaded data and photos are included without changing their contents.
+5. The Firebase action publishes `output/firebase/site` to the `live` channel.
 
-Таким образом, push кода сохраняет уже опубликованные семейные сведения. Локальные изменения записей сами в CI не передаются. Фото временно находятся на runner, но не включаются в Git, Actions artifacts или кэш сборки.
+Thus a code push preserves the family information already published. Local changes to records are not transferred by CI themselves. Photos are temporarily on the runner but are not included in Git, Actions artifacts or the build cache.
 
-Сборка останавливается при отсутствующем снимке, ошибке скачивания, неверной контрольной сумме, несогласованном наборе фото или синтетическом примере. При неуспешной сборке шаг публикации не выполняется. Сохранность проверяется тестами в `tests/test_hosted_build.py`.
+The build stops on a missing snapshot, a download error, a wrong checksum, an inconsistent photo set or a synthetic example. If the build fails, the publishing step is not performed. Preservation is checked by tests in `tests/test_hosted_build.py`.
 
-Workflow не запускает деплой для pull request. Он использует Node.js 22, Firebase CLI 15.37.0 и actions, закреплённые полными SHA. Публикации Actions выполняются последовательно: `concurrency.group: firebase-hosting-live`, `cancel-in-progress: false`. Таймаут задания — 15 минут.
+The workflow does not run a deploy for pull requests. It uses Node.js 22, Firebase CLI 15.37.0 and actions pinned by full SHA. Actions publications run sequentially: `concurrency.group: firebase-hosting-live`, `cancel-in-progress: false`. The job timeout is 15 minutes.
 
-## Доступ для CI
+## CI access
 
-| Параметр | Значение |
+| Parameter | Value |
 |---|---|
-| Сервисный аккаунт | `github-familytree-deploy@familytree-9505c.iam.gserviceaccount.com` |
-| Разрешённые роли | `roles/firebasehosting.admin`, `roles/serviceusage.apiKeysViewer` |
+| Service account | `github-familytree-deploy@familytree-9505c.iam.gserviceaccount.com` |
+| Allowed roles | `roles/firebasehosting.admin`, `roles/serviceusage.apiKeysViewer` |
 | GitHub Actions secret | `FIREBASE_SERVICE_ACCOUNT_FAMILYTREE_9505C` |
 | GitHub workflow permissions | `contents: read` |
 
-Пользователь отдельно одобрил создание этого аккаунта, выдачу указанных ролей и передачу его JSON-ключа непосредственно в зашифрованный секрет данного репозитория. Ключ не сохранялся в локальные файлы, Git или вывод команд. Не расширять эти права и не создавать новые ключи без необходимости и соответствующей авторизации.
+The user separately approved creating this account, granting the listed roles and passing its JSON key directly into an encrypted secret of this repository. The key was not saved to local files, Git or command output. Do not extend these rights and do not create new keys without need and appropriate authorization.
 
-`firebase login` авторизует локальную публикацию. Этот вход не авторизует GitHub Actions. SSH-ключ GitHub, предоставляемый агентом 1Password, позволяет выполнять Git-операции, но не заменяет API-авторизацию `gh` для управления секретами и Actions. Для CLI `gh` нужен аккаунт с соответствующими правами на репозиторий. Использовать только личную учётку `vynogradskyi` (`GH_TOKEN="$(gh auth token -u vynogradskyi)" gh …`), даже если активной в `gh` указана другая; см. [rules.md](rules.md).
+`firebase login` authorizes local publishing. This sign-in does not authorize GitHub Actions. The GitHub SSH key provided by the 1Password agent allows Git operations but does not replace `gh` API authorization for managing secrets and Actions. The `gh` CLI needs an account with the appropriate rights to the repository. Use only the personal account `vynogradskyi` (`GH_TOKEN="$(gh auth token -u vynogradskyi)" gh …`), even if another one is active in `gh`; see [rules.md](rules.md).
 
-Для замены CI-ключа обновить указанный GitHub secret и после проверки нового деплоя отозвать прежний ключ в Google Cloud IAM. Значения ключей не включать в документацию и логи.
+To replace the CI key, update the named GitHub secret and, after verifying a new deploy, revoke the previous key in Google Cloud IAM. Do not include key values in documentation or logs.
 
-## Первая публикация и изменения данных/фото
+## First publication and data/photo changes
 
-Выполнять на компьютере с основными семейными JSON и оригиналами фотографий. Чистого checkout из Git недостаточно: он содержит только синтетический пример.
+Perform this on a computer that has the main family JSON and the original photographs. A clean checkout from Git is not enough: it contains only a synthetic example.
 
-Локальной сборке нужны Python 3.10+, Pillow, Node.js и Firebase CLI. При необходимости создать отдельное окружение:
+The local build needs Python 3.10+, Pillow, Node.js and Firebase CLI. If necessary, create a separate environment:
 
 ```sh
 python3 -m venv .venv
@@ -489,48 +502,48 @@ python3 -m venv .venv
 firebase login
 ```
 
-Подготовить версию без отправки:
+Prepare a version without sending:
 
 ```sh
 .venv/bin/python scripts/publish_family.py --build-only
 ```
 
-Проверить подготовленные данные, фото, гостевой просмотр и сохранение семейных правок только в браузере, затем при запросе на публикацию:
+Check the prepared data, photos, guest view and saving of family edits in the browser only, then, on a publishing request:
 
 ```sh
 .venv/bin/python scripts/publish_family.py
 ```
 
-Если выбранный `python3` уже содержит зависимости, команды можно запускать через него. На текущем компьютере launcher `Uruchom edytor.command` также умеет выбирать готовый Python из окружения Codex; переносимые инструкции не должны зависеть от этого локального пути.
+If the chosen `python3` already has the dependencies, the commands can be run through it. On the current computer the `Uruchom edytor.command` launcher can also pick a ready Python from the Codex environment; portable instructions must not depend on this local path.
 
-`publish_family.py` создаёт свежий статический пакет просмотра из `Data/` через `build_readonly.py`, копирует сайт в `output/firebase/site` и выполняет `firebase deploy --only hosting --project familytree-9505c`. `--build-only` выполняет только подготовку. Исходные семейные JSON и фото не изменяются.
+`publish_family.py` creates a fresh static view package from `Data/` through `build_readonly.py`, copies the site to `output/firebase/site` and runs `firebase deploy --only hosting --project familytree-9505c`. `--build-only` performs only the preparation. The source family JSON and photos are not changed.
 
-Не выполнять ручную публикацию одновременно с GitHub Actions: локальный Firebase CLI не участвует в очереди Actions. Дождаться окончания текущего workflow и не запускать новый push до завершения ручной публикации.
+Do not run manual publishing at the same time as GitHub Actions: the local Firebase CLI does not take part in the Actions queue. Wait for the current workflow to finish and do not start a new push until manual publishing is complete.
 
-Для отдельного переносимого пакета использовать `python3 scripts/build_readonly.py`: папка сайта и ZIP появятся в `output/hosting/familytree-…/`. Сам по себе этот шаг ничего не публикует. `build_html.py` обновляет локальный HTML-снимок, не публикует сайт и не генерирует PDF.
+For a separate portable package use `python3 scripts/build_readonly.py`: the site folder and ZIP appear in `output/hosting/familytree-…/`. This step publishes nothing by itself. `build_html.py` updates the local HTML snapshot, does not publish the site and does not generate a PDF.
 
-## JSON и языковые файлы в новой рабочей версии
+## JSON and language files in the new working version
 
-- Основной транспорт браузера по HTTP — `data/tree.json`. Поля с переводами хранятся в `data/tree.pl.json`, `data/tree.ru.json`, `data/tree.en.json`; эти файлы генерируются при сборке сайта (в проекте их нет, локальный редактор отдаёт их из памяти) и не содержат независимо редактируемых родственных связей. Формат опубликованных файлов не изменился при переносе данных в `Data/`.
-- Локальный источник переводов — `Data/Information/family-tree.ru.json`, `.en.json` и `.uk.json`. Блок `translation` в них хранит польский текст, с которого сделан каждый перевод. При изменении исходного польского поля его прежний перевод перестаёт применяться до обновления. Если польский файл не менялся вручную, правку текста прямо в RU/EN-файле редактор примет как новый перевод.
-- `build_html.py` и `publish_family.py --build-only` готовят JSON и офлайн JS без PDF. Изменения переводов публикуются тем же явным семейным деплоем, что и сведения/фото; обычный push не отправляет локальный источник переводов.
-- `hosting-data.json` версии 2 включает контрольные суммы четырёх JSON, офлайн-снимка и фото. `build_hosted.py` принимает только версию 2 (поддержка версии 1 удалена 27.11.2026: live-сайт уже на версии 2). Все размещённые JSON и фото сохраняются без изменения байтов; несовпадение JSON и офлайн-снимка останавливает сборку.
-- Гостевой снимок формата v3 (STORY-021, этап A; в production не публиковался): `hosting-data.json` версии 3 содержит всё из версии 2 и `data/view/*` (meta, tree, people.{lang}, details/{lang}/{id}) и `photos/thumb/<sha12>.jpg`; файлы views — те же байты, что отдаёт API (`scripts/static_snapshot.py`, контракт `familyTree/view@1`). `build_hosted.py` принимает версии 2 и 3 (до 5000 файлов), для 3 проверяет по схеме каждый view, `personOrder` и портреты относительно офлайн-снимка и точный состав манифеста, затем SHA-256. Старый сайт (версия 2) после выхода нового кода открывается прежним путём (`data/tree.json`; запрос `data/view/meta.json` даёт 404). `publish_family.py --translations-only` при live-версии 3 останавливается: публикуйте снимок целиком из экспорта (`--bundle`). `data/view/config.json` (публичная web-конфигурация семейного режима, STORY-027) в этапе A не создаётся.
-- Интерфейс берёт тексты из `locales/{pl,ru,en}.json`. После изменения словарей выполнить `python3 scripts/build_locales.py`: это обновляет только публичный `web/locale-bundle.js`, необходимый для открытия через `file://`. JSON, запрошенные hosted-страницей, обязательны: ошибка не подменяет реальное дерево примером.
+- The browser's main transport over HTTP is `data/tree.json`. Fields with translations are stored in `data/tree.pl.json`, `data/tree.ru.json`, `data/tree.en.json`; these files are generated when the site is built (they are not in the project, the local editor serves them from memory) and do not contain independently editable kinship links. The format of the published files did not change when the data was moved to `Data/`.
+- The local source of translations is `Data/Information/family-tree.ru.json`, `.en.json` and `.uk.json`. The `translation` block in them stores the Polish text from which each translation was made. When the source Polish field changes, its previous translation stops being applied until updated. If the Polish file was not changed manually, the editor will accept a text edit made directly in the RU/EN file as a new translation.
+- `build_html.py` and `publish_family.py --build-only` prepare JSON and offline JS without a PDF. Translation changes are published by the same explicit family deploy as the information/photos; a regular push does not send the local translation source.
+- `hosting-data.json` version 2 includes checksums of the four JSON files, the offline snapshot and the photos. `build_hosted.py` accepts only version 2 (support for version 1 was removed on 27.11.2026: the live site is already on version 2). All hosted JSON and photos are preserved without changing bytes; a mismatch between JSON and the offline snapshot stops the build.
+- The guest snapshot of format v3 (STORY-021, stage A; not published to production): `hosting-data.json` version 3 contains everything from version 2 and `data/view/*` (meta, tree, people.{lang}, details/{lang}/{id}) and `photos/thumb/<sha12>.jpg`; the view files are the same bytes the API returns (`scripts/static_snapshot.py`, contract `familyTree/view@1`). `build_hosted.py` accepts versions 2 and 3 (up to 5000 files), for 3 it checks each view against the schema, `personOrder` and portraits relative to the offline snapshot and the exact manifest composition, then the SHA-256. The old site (version 2) after the new code is released opens the previous way (`data/tree.json`; a request for `data/view/meta.json` gives 404). `publish_family.py --translations-only` stops when the live version is 3: publish the whole snapshot from an export (`--bundle`). `data/view/config.json` (the public web configuration of the family mode, STORY-027) is not created in stage A.
+- The interface takes texts from `locales/{pl,ru,en}.json`. After changing the dictionaries run `python3 scripts/build_locales.py`: this updates only the public `web/locale-bundle.js`, needed to open through `file://`. The JSON requested by a hosted page is mandatory: an error does not substitute the sample for the real tree.
 
-## Пользовательский домен
+## Custom domain
 
-В Firebase Hosting добавлен `family-tree.vynogradskyi.com`. DNS-запись в GoDaddy:
+`family-tree.vynogradskyi.com` was added in Firebase Hosting. The DNS record in GoDaddy:
 
 | Type | Name | Value |
 |---|---|---|
 | CNAME | `family-tree` | `familytree-9505c.web.app` |
 
-Это подтверждённые значения **этого проекта**, а не универсальный шаблон для другого сайта. При новых требованиях Firebase ориентироваться на записи его мастера подключения. Подтверждающие TXT-записи, если они требуются, сохранять согласно инструкции Firebase. Не менять записи корневого домена, почты или других поддоменов ради этого подключения.
+These are the confirmed values of **this project**, not a universal template for another site. With new Firebase requirements follow the records of its connection wizard. Confirming TXT records, if required, keep as per the Firebase instructions. Do not change the records of the root domain, mail or other subdomains for the sake of this connection.
 
-Первоначальная проверка 24.11.2026 подтверждала CNAME и состояния Firebase `HOST_ACTIVE`, `OWNERSHIP_ACTIVE`, но сертификат ещё был `CERT_VALIDATING`. Повторная проверка в этой сессии: `curl` получил HTTP 200 по `https://family-tree.vynogradskyi.com/` с обычной проверкой сертификата, без `--insecure`. HTTPS доступен; внутренний статус сертификата Firebase повторно не запрашивался. Прежние ошибки Safari и отсутствие имени в сертификате относятся к этапу подключения.
+The initial check on 24.11.2026 confirmed the CNAME and the Firebase states `HOST_ACTIVE`, `OWNERSHIP_ACTIVE`, but the certificate was still `CERT_VALIDATING`. The repeated check in this session: `curl` got HTTP 200 for `https://family-tree.vynogradskyi.com/` with normal certificate verification, without `--insecure`. HTTPS is available; the internal Firebase certificate status was not requested again. The earlier Safari errors and the missing name in the certificate belong to the connection stage.
 
-Для диагностики:
+For diagnostics:
 
 ```sh
 dig +short family-tree.vynogradskyi.com CNAME
@@ -538,55 +551,55 @@ dig @1.1.1.1 +short family-tree.vynogradskyi.com A
 curl --head https://family-tree.vynogradskyi.com/
 ```
 
-Выпуск сертификата может занять до 24 часов после настройки DNS. Не обходить проверку сертификата и не менять корректную запись только из-за ожидания. [Подключение домена в Firebase](https://firebase.google.com/docs/hosting/custom-domain).
+Certificate issuance can take up to 24 hours after DNS is set up. Do not bypass certificate verification and do not change a correct record just because of waiting. [Connecting a domain in Firebase](https://firebase.google.com/docs/hosting/custom-domain).
 
-Привязка домена не требует изменения приложения или workflow. Источник данных для CI остаётся на `web.app`, чтобы подключение пользовательского домена не влияло на сборку.
+Binding the domain requires no change to the application or workflow. The data source for CI stays on `web.app`, so that connecting the custom domain does not affect the build.
 
-## Проверка результата и откат
+## Verification and rollback
 
-- Проверить успешный запуск в [GitHub Actions](https://github.com/vynogradskyi/geneological-tree/actions), просмотр без Edit и без входа, карточку и фото. Проверить меню на телефоне и доступность PDF; API записи на Hosting быть не должно.
-- Проверить сохранность `hosting-data.json` и соответствие снимка данным до публикации. Не считать один успешный push доказательством успешного деплоя.
-- Для отката Hosting выбрать предыдущий релиз в Firebase Console → Hosting. Откат возвращает и код, и снимок данных/фото этого релиза. Следующий автодеплой возьмёт данные из текущего, в том числе откаченного, live-релиза.
-- Если live-данные потеряны, автоматический деплой из code-only репозитория их не восстановит. Восстановить локальные JSON/фото из резервной копии и выполнить явную публикацию через `publish_family.py`.
+- Check the successful run in [GitHub Actions](https://github.com/vynogradskyi/geneological-tree/actions), viewing without Edit and without sign-in, a card and a photo. Check the menu on a phone and the availability of the PDF; there must be no write API on Hosting.
+- Check the integrity of `hosting-data.json` and the correspondence of the snapshot to the data before publishing. Do not treat a single successful push as proof of a successful deploy.
+- To roll back Hosting, choose the previous release in Firebase Console → Hosting. The rollback returns both the code and the data/photo snapshot of that release. The next auto-deploy will take the data from the current live release, including a rolled-back one.
+- If the live data is lost, an automatic deploy from the code-only repository will not restore it. Restore the local JSON/photos from a backup and perform an explicit publication through `publish_family.py`.
 
-Первая проверенная автоматическая публикация: коммит `fa979a3`, [успешный запуск 45400507768](https://github.com/vynogradskyi/geneological-tree/actions/runs/45400507768).
+The first verified automatic publication: commit `fa979a3`, [successful run 45400507768](https://github.com/vynogradskyi/geneological-tree/actions/runs/45400507768).
 
-## Раскладка и мобильная версия после проверки соответствия
+## Layout and mobile version after the conformance check
 
-Сборка и браузер используют `web/family-layout.js`; старый размещённый снимок получает новую раскладку при просмотре без изменения семейных записей. Снимки новых явных семейных публикаций уже содержат согласованную геометрию. Старые личные позиции, несовместимые с семейными областями, сохраняются как скачиваемая копия. Поиск и открытие карточки не перестраивают дерево вокруг другого человека.
+The build and the browser use `web/family-layout.js`; the old hosted snapshot gets the new layout when viewed, without changing family records. Snapshots of new explicit family publications already contain consistent geometry. Old personal positions incompatible with family areas are saved as a downloadable copy. Search and opening a card do not rebuild the tree around another person.
 
-На мобильной ширине шапка 56 px с safe area, меню и нижняя панель; на десктопе сохраняются панели управления. Новые стили вынесены в `web/responsive.css`. Серверный редактор в Hosting не включается.
+On mobile width the header is 56 px with the safe area, a menu and a bottom bar; on desktop the control panels are kept. The new styles are moved to `web/responsive.css`. The server editor is not included in Hosting.
 
-Если 1Password SSH-agent временно не подписывает запросы, разрешённую отправку можно выполнить через существующую авторизацию владельца в `gh` (только учётка `vynogradskyi`): сначала проверить аккаунт и `permissions.push`, затем использовать прямой HTTPS URL репозитория и credential helper `gh auth git-credential` только в параметрах этой Git-команды. Не менять remote, не печатать токен и не экспортировать SSH-ключ.
+If the 1Password SSH agent temporarily does not sign requests, the permitted push can be done through the owner's existing `gh` authorization (only the `vynogradskyi` account): first check the account and `permissions.push`, then use the direct HTTPS URL of the repository and the credential helper `gh auth git-credential` only in the parameters of this Git command. Do not change the remote, do not print the token and do not export the SSH key.
 
-### Публикация только переводов
+### Publishing translations only
 
-После окончания Actions можно явно опубликовать подготовленные языковые тексты, сохранив факты и фотографии текущего live-релиза:
+After Actions finishes, the prepared language texts can be published explicitly, keeping the facts and photographs of the current live release:
 
 ```sh
 .venv/bin/python scripts/publish_family.py --translations-only --build-only
 .venv/bin/python scripts/publish_family.py --translations-only
 ```
 
-Команда скачивает и проверяет live-снимок/фото по манифесту, накладывает только локальные переводы с совпадающим польским источником, пропускает устаревшие поля и создаёт новые контрольные суммы. Канонические записи и исходные фото live-релиза не заменяются локальными. Если подходящих переводов нет, публикация останавливается. **После выпуска гостевого снимка v3 (STORY-021) `--translations-only` недоступен**: команда останавливается при live-манифесте версии 3, переводы публикуются только целиком из экспорта (`--bundle`). Результат и состав кандидата проверить до отправки; не запускать одновременно с Actions.
+The command downloads and verifies the live snapshot/photos against the manifest, overlays only local translations with a matching Polish source, skips outdated fields and creates new checksums. The canonical records and the source photos of the live release are not replaced by local ones. If there are no suitable translations, publishing stops. **After the guest snapshot v3 (STORY-021) is released, `--translations-only` is unavailable**: the command stops on a version 3 live manifest, translations are published only as a whole from an export (`--bundle`). Check the result and the candidate composition before sending; do not run at the same time as Actions.
 
-Node-проверки запускаются одной командой `node tests/check_viewer.cjs`: синтаксис всех `web/*.js`, языки, семейные области, геометрия, контракты страницы и эталон раскладки. Хранилище `Data/Information` проверяет `tests/test_family_store.py`. Изменение workflow требует OAuth scope `workflow` при push по HTTPS.
+Node checks are run with one command `node tests/check_viewer.cjs`: the syntax of all `web/*.js`, languages, family areas, geometry, page contracts and the layout reference. The `Data/Information` store is checked by `tests/test_family_store.py`. Changing the workflow requires the OAuth scope `workflow` on a push over HTTPS.
 
-### Семейное обновление 25.11.2026
+### Family update of 25.11.2026
 
-По прямому запросу пользователя выполнена отдельная публикация семейных данных и одобренных портретов: 62 человека, 52 фото, семь поколений, шесть прежних брачных записей. Подготовка — `publish_family.py --build-only`, затем Firebase CLI с повторной проверкой отсутствия активных Actions и изменений live-манифеста. Более новые live-правки и переводы не заменялись: перед сборкой они сверены с рабочим baseline и локальными переводами.
+At the user's direct request a separate publication of family data and approved portraits was performed: 62 people, 52 photos, seven generations, six earlier marriage records. Preparation — `publish_family.py --build-only`, then Firebase CLI with a repeated check that no Actions were active and that the live manifest had not changed. Newer live edits and translations were not replaced: before the build they were reconciled with the working baseline and local translations.
 
-На основном HTTPS-домене проверены HTTP 200, совпадение канонической базы с локальной и SHA-256 всех 57 файлов манифеста, включая 52 фотографии. Все 44 фото предыдущей production-версии сохранили исходные SHA-256. В браузере проверены поиск новой записи, родственные связи и загрузка пяти одобренных портретов из группы. PDF не создавался. Подробный отчёт содержит семейные сведения и хранится только в исключённой из Git папке источников. Последующий code-only деплой должен сохранять этот обновлённый live-снимок.
+On the main HTTPS domain HTTP 200 was verified, the canonical database matches the local one, and the SHA-256 of all 57 manifest files, including 52 photographs. All 44 photos of the previous production version kept their original SHA-256. In the browser the search of the new record, kinship links and loading of five approved portraits from the group were checked. No PDF was created. The detailed report contains family information and is stored only in the Git-excluded sources folder. A subsequent code-only deploy must preserve this updated live snapshot.
 
-### Проверенная публикация 24.11.2026
+### Verified publication of 24.11.2026
 
-Код до `055722e` отправлен в `main`; [Actions 45492032718](https://github.com/vynogradskyi/geneological-tree/actions/runs/45492032718) успешно выполнил проверки, сборку и деплой. После его завершения выполнен `publish_family.py --translations-only`: опубликовано 1510 переводимых полей/вопросов, пропущенных устаревших записей нет. Канонические 57 записей и SHA-256 всех 44 опубликованных фото совпадают с live-снимком до публикации. Языковые JSON PL/RU/EN совпадают с проверенным кандидатом.
+Code up to `055722e` was pushed to `main`; [Actions 45492032718](https://github.com/vynogradskyi/geneological-tree/actions/runs/45492032718) successfully ran the checks, the build and the deploy. After it finished, `publish_family.py --translations-only` was run: 1510 translatable fields/questions published, no outdated records skipped. The canonical 57 records and the SHA-256 of all 44 published photos match the live snapshot before publishing. The PL/RU/EN language JSON match the verified candidate.
 
-На пользовательском HTTPS-домене во встроенном браузере проверены вход и приветствие заданного аккаунта, выход в гостевой режим без редактирования, три языка, переведённые сведения, нижняя панель, увеличение фото и мобильный экран 390×844. Тестовые правки в production не создавались; PDF не генерировался. Заключительный документационный push также запускает обычную проверку и деплой с сохранением уже опубликованных переводов.
+On the custom HTTPS domain in the built-in browser were checked: sign-in and the greeting of the given account, sign-out to guest mode without editing, three languages, translated information, the bottom bar, photo enlargement and the mobile screen 390×844. No test edits were created in production; no PDF was generated. The final documentation push also triggers the regular check and deploy that keeps the already published translations.
 
 
-## Локальные настройки отображения семейных блоков
+## Local display settings of family blocks
 
-`Data/Project/family-presentation.json` — приватный источник явно подтверждённых предпочтений отображения; он исключён из Git. Синтетический пример формы — `examples/family-presentation.example.json`; его условные ID нужно заменить идентификаторами нужной базы. Версия 1 содержит `layout.adjacentParents`, `layout.before`, `layout.rightBranches` и отдельные `colors`. Родство и брачные статусы из этого файла не выводятся.
+`Data/Project/family-presentation.json` is the private source of explicitly confirmed display preferences; it is excluded from Git. A synthetic example of the shape is `examples/family-presentation.example.json`; its placeholder IDs must be replaced with identifiers of the target database. Version 1 contains `layout.adjacentParents`, `layout.before`, `layout.rightBranches` and separate `colors`. Kinship and marriage statuses are not derived from this file.
 
-`build_html.py` проверяет настройки и передаёт их в общий JS-расчёт Python/браузера как `presentation` внутри снимка. Кодовая CI-сборка сохраняет опубликованный снимок/манифест; локальный файл настроек обычным push не отправляется. Первичная публикация новых настроек требует проверенной явной семейной сборки по процедуре выше, с сопоставлением актуальных live-фактов и сохранностью фото. Не публиковать старые локальные факты ради одного изменения оформления.
+`build_html.py` checks the settings and passes them to the shared Python/browser JS calculation as `presentation` inside the snapshot. The code CI build preserves the published snapshot/manifest; the local settings file is not sent by a regular push. The first publication of new settings requires a verified explicit family build per the procedure above, with reconciliation of current live facts and preservation of photos. Do not publish old local facts for the sake of a single presentation change.
