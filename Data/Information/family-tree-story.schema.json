@@ -41,6 +41,9 @@
     },
     {
       "$ref": "#/$defs/likeList"
+    },
+    {
+      "$ref": "#/$defs/storiesImport"
     }
   ],
   "$defs": {
@@ -1108,6 +1111,89 @@
         },
         "additionalProperties": {
           "$ref": "#/$defs/like"
+        }
+      }
+    },
+    "storiesImport": {
+      "description": "The import plan of the story drafts of STORY-025 (STORY-028): built by scripts/story_drafts.py from Data/stories, applied by `npm run family:stories-import` in platform. Every request is a storyWrite with the id derived from the draft file name (20 letters and digits), so a repeated import finds the same story. The author is not in the plan: the platform command takes the UID of the owner's account. The plan holds story texts and is kept outside Git only. narratorId is the narrator of the memories; the first line of the text is the narrator's mark (the model has no narrator field). unresolved lists the mentions without a person in the tree: they stay plain text.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "treeId",
+        "stories",
+        "skipped"
+      ],
+      "properties": {
+        "schema": {
+          "const": "familyTree/stories-import@1"
+        },
+        "treeId": {
+          "$ref": "#/$defs/treeId"
+        },
+        "stories": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "draft",
+              "narratorId",
+              "unresolved",
+              "request"
+            ],
+            "properties": {
+              "draft": {
+                "type": "string",
+                "minLength": 1
+              },
+              "narratorId": {
+                "$ref": "#/$defs/personId"
+              },
+              "unresolved": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "request": {
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/storyWrite"
+                  },
+                  {
+                    "required": [
+                      "id"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "skipped": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "draft",
+              "title",
+              "reason"
+            ],
+            "properties": {
+              "draft": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          }
         }
       }
     }

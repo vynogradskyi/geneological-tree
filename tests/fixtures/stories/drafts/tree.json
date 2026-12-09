@@ -1,0 +1,40 @@
+{
+  "language": "ru",
+  "people": [
+    {
+      "id": "person_0001",
+      "firstName": "Ада",
+      "lastName": "Тестова"
+    },
+    {
+      "id": "person_0002",
+      "firstName": "Борис",
+      "lastName": "Пробин"
+    },
+    {
+      "id": "person_0003",
+      "firstName": "Вера",
+      "lastName": "Образцова"
+    },
+    {
+      "id": "person_0004",
+      "firstName": "Глеб",
+      "lastName": "Вымыслов"
+    },
+    {
+      "id": "person_0005",
+      "firstName": "Дина",
+      "lastName": "Примерова"
+    },
+    {
+      "id": "person_0006",
+      "firstName": "Егор",
+      "lastName": "Макетов"
+    },
+    {
+      "id": "person_0007",
+      "firstName": "Зоя",
+      "lastName": "Условная"
+    }
+  ]
+}

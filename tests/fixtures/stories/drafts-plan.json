@@ -1,0 +1,296 @@
+{
+  "schema": "familyTree/stories-import@1",
+  "treeId": "main",
+  "stories": [
+    {
+      "draft": "01-synthetic-one.md",
+      "narratorId": "person_0001",
+      "unresolved": [],
+      "request": {
+        "id": "Dj9fwSUsE8GOKUhTvCOf",
+        "title": "Вымышленная история номер один",
+        "language": "ru",
+        "body": [
+          {
+            "type": "text",
+            "text": "Автор воспоминаний: "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": "Ада Тестова"
+          },
+          {
+            "type": "text",
+            "text": ".\n\nЭто краткий пересказ вымышленного рассказа.\n\nАда вспоминала дядю Бориса ("
+          },
+          {
+            "type": "mention",
+            "personId": "person_0002",
+            "text": null
+          },
+          {
+            "type": "text",
+            "text": ") и тётю "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0003",
+            "text": null
+          },
+          {
+            "type": "text",
+            "text": ", а также двух соседей — "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0002",
+            "text": null
+          },
+          {
+            "type": "mention",
+            "personId": "person_0003",
+            "text": null
+          },
+          {
+            "type": "text",
+            "text": ".\n\nПервый абзац с символами <b>не разметка</b> & «кавычки»."
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "mention"
+            ]
+          },
+          {
+            "personId": "person_0002",
+            "via": [
+              "mention"
+            ]
+          },
+          {
+            "personId": "person_0003",
+            "via": [
+              "mention"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "draft": "02-synthetic-two.md",
+      "narratorId": "person_0001",
+      "unresolved": [
+        "двенадцать гостей без имён (число из рассказа)"
+      ],
+      "request": {
+        "id": "cTd3QmsSyFAlT7qZbgBd",
+        "title": "Вторая вымышленная история",
+        "language": "ru",
+        "body": [
+          {
+            "type": "text",
+            "text": "Автор воспоминаний: "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": "Ада Тестова"
+          },
+          {
+            "type": "text",
+            "text": ".\n\n"
+          },
+          {
+            "type": "mention",
+            "personId": "person_0004",
+            "text": null
+          },
+          {
+            "type": "text",
+            "text": " приехал на праздник.\n\nГостей было двенадцать, имён никто не помнит."
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "mention"
+            ]
+          },
+          {
+            "personId": "person_0004",
+            "via": [
+              "mention"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "draft": "03-synthetic-three.md",
+      "narratorId": "person_0005",
+      "unresolved": [],
+      "request": {
+        "id": "cAa8LGmXEac34RAj1yGC",
+        "title": "Третья вымышленная история",
+        "language": "ru",
+        "body": [
+          {
+            "type": "text",
+            "text": "Автор воспоминаний: "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0005",
+            "text": "Дина Примерова"
+          },
+          {
+            "type": "text",
+            "text": ".\n\nРассказ без отметок в тексте: участники добавлены вручную."
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0005",
+            "via": [
+              "mention"
+            ]
+          },
+          {
+            "personId": "person_0006",
+            "via": [
+              "plus"
+            ]
+          },
+          {
+            "personId": "person_0007",
+            "via": [
+              "plus"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "draft": "05-synthetic-five.md",
+      "narratorId": "person_0005",
+      "unresolved": [],
+      "request": {
+        "id": "hF50Hm8yYcEeXGqp9D2R",
+        "title": "Пятая вымышленная история",
+        "language": "ru",
+        "body": [
+          {
+            "type": "text",
+            "text": "Автор воспоминаний: "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0005",
+            "text": "Дина Примерова"
+          },
+          {
+            "type": "text",
+            "text": ".\n\nКороткий текст.\n\nВторой абзац с "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": null
+          },
+          {
+            "type": "text",
+            "text": " в середине."
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0005",
+            "via": [
+              "mention"
+            ]
+          },
+          {
+            "personId": "person_0001",
+            "via": [
+              "mention"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "draft": "06-synthetic-six.md",
+      "narratorId": "person_0006",
+      "unresolved": [],
+      "request": {
+        "id": "OWpIAxoXB8LWbRLboZJj",
+        "title": "Шестая вымышленная история",
+        "language": "ru",
+        "body": [
+          {
+            "type": "text",
+            "text": "Автор воспоминаний: "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0006",
+            "text": "Егор Макетов"
+          },
+          {
+            "type": "text",
+            "text": ".\n\nТекст про Зою ("
+          },
+          {
+            "type": "mention",
+            "personId": "person_0007",
+            "text": null
+          },
+          {
+            "type": "text",
+            "text": ").\n\nИ про Дину — "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0005",
+            "text": null
+          },
+          {
+            "type": "text",
+            "text": "."
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0006",
+            "via": [
+              "mention"
+            ]
+          },
+          {
+            "personId": "person_0007",
+            "via": [
+              "mention"
+            ]
+          },
+          {
+            "personId": "person_0005",
+            "via": [
+              "mention"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "skipped": [
+    {
+      "draft": "04-synthetic-waiting.md",
+      "title": "Вымышленная история в ожидании",
+      "reason": "status \"ждёт решения владельца\""
+    }
+  ]
+}

@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "language": "ru",
+  "stories": [
+    {
+      "file": "01-synthetic-one.md",
+      "title": "Вымышленная история номер один",
+      "narratorId": "person_0001",
+      "participantIds": [
+        "person_0001",
+        "person_0002",
+        "person_0003"
+      ],
+      "status": "draft",
+      "unresolvedParticipants": [],
+      "sources": [
+        "Data/Sources/synthetic/photo_0001.jpeg"
+      ]
+    },
+    {
+      "file": "02-synthetic-two.md",
+      "title": "Вторая вымышленная история",
+      "narratorId": "person_0001",
+      "participantIds": [
+        "person_0001",
+        "person_0004"
+      ],
+      "status": "draft",
+      "unresolvedParticipants": [
+        "двенадцать гостей без имён (число из рассказа)"
+      ],
+      "sources": [
+        "Data/Sources/synthetic/photo_0001.jpeg"
+      ]
+    },
+    {
+      "file": "03-synthetic-three.md",
+      "title": "Третья вымышленная история",
+      "narratorId": "person_0005",
+      "participantIds": [
+        "person_0005",
+        "person_0006",
+        "person_0007"
+      ],
+      "status": "draft",
+      "unresolvedParticipants": [],
+      "sources": [
+        "Data/Sources/synthetic/photo_0001.jpeg"
+      ]
+    },
+    {
+      "file": "04-synthetic-waiting.md",
+      "title": "Вымышленная история в ожидании",
+      "narratorId": "person_0001",
+      "participantIds": [
+        "person_0001",
+        "person_0002"
+      ],
+      "status": "ждёт решения владельца",
+      "unresolvedParticipants": [],
+      "sources": [
+        "Data/Sources/synthetic/photo_0001.jpeg"
+      ]
+    },
+    {
+      "file": "05-synthetic-five.md",
+      "title": "Пятая вымышленная история",
+      "narratorId": "person_0005",
+      "participantIds": [
+        "person_0005",
+        "person_0001"
+      ],
+      "status": "draft",
+      "unresolvedParticipants": [],
+      "sources": [
+        "Data/Sources/synthetic/photo_0001.jpeg"
+      ]
+    },
+    {
+      "file": "06-synthetic-six.md",
+      "title": "Шестая вымышленная история",
+      "narratorId": "person_0006",
+      "participantIds": [
+        "person_0006",
+        "person_0007",
+        "person_0005"
+      ],
+      "status": "draft",
+      "unresolvedParticipants": [],
+      "sources": [
+        "Data/Sources/synthetic/photo_0001.jpeg"
+      ]
+    }
+  ]
+}

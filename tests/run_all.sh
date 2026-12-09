@@ -13,6 +13,7 @@ echo "== Сборка для Firebase"; "$PY" tests/test_hosted_build.py
 echo "== Снимок сайта из выгрузки Firestore = из Data/ (STORY-024)"; "$PY" tests/test_snapshot_source.py
 echo "== Контракт семейных историй (STORY-029)"; "$PY" tests/test_story_model.py
 echo "== Истории не попадают в снимок, file://-пакет и Git (STORY-029)"; "$PY" tests/test_story_privacy.py
+echo "== Import of the story drafts: plan, dry run, stop on mismatch, repeat (STORY-028)"; "$PY" tests/test_story_import.py
 echo "== Пакеты изменений данных (STORY-025)"; "$PY" tests/test_apply_family_changes.py
 echo "== Инвентаризация портретов и пакет для Cloud Storage (STORY-023)"; "$PY" tests/test_photo_inventory.py
 echo "== Локальный редактор"; "$PY" tests/test_editor.py

@@ -119,7 +119,10 @@ class StoryPrivacyTest(unittest.TestCase):
         allowed = {'Data/Information/family-tree-story.schema.json', 'tests/fixtures/stories/examples.json',
                    'tests/fixtures/stories/story-cases.json', 'tests/test_story_model.py', 'tests/test_story_privacy.py',
                    'tests/fixtures/stories/e2e.json', 'tests/test_story_write.cjs', 'tests/test_story_editor_e2e.py',
-                   'tests/test_story_photos.cjs', 'tests/test_story_photos_e2e.py', 'tests/test_story_mentions_e2e.py', 'tests/test_stories_tab_e2e.py', 'tests/test_stories_tab.cjs', 'tests/test_story_comments.cjs', 'tests/test_story_comments_e2e.py', 'tests/test_story_likes.cjs', 'tests/test_story_likes_e2e.py', 'tests/fixtures/stories/tab.json', SYNTHETIC_HEIC, *CODE}  # synthetic stories of the browser tests (STORY-032) and the code
+                   'tests/test_story_photos.cjs', 'tests/test_story_photos_e2e.py', 'tests/test_story_mentions_e2e.py', 'tests/test_stories_tab_e2e.py', 'tests/test_stories_tab.cjs', 'tests/test_story_comments.cjs', 'tests/test_story_comments_e2e.py', 'tests/test_story_likes.cjs', 'tests/test_story_likes_e2e.py', 'tests/fixtures/stories/tab.json', SYNTHETIC_HEIC, *CODE,
+                   # STORY-028: the import tool, its test and the invented drafts (no family data; the real drafts stay in Data/stories)
+                   'scripts/story_drafts.py', 'tests/test_story_import.py', 'tests/fixtures/stories/drafts-plan.json',
+                   *(f'tests/fixtures/stories/drafts/{n}' for n in ('index.json', 'tree.json', '01-synthetic-one.md', '02-synthetic-two.md', '03-synthetic-three.md', '04-synthetic-waiting.md', '05-synthetic-five.md', '06-synthetic-six.md'))}  # synthetic stories of the browser tests (STORY-032) and the code
         self.assertLessEqual(story_files, allowed)  # tracked or committable story files: only these
         self.assertFalse([name for name in tracked if name.startswith('Data/') and not name.endswith('.schema.json')])
         for path in ('Data/Backups/stories/stories-20261207.json', 'Data/Project/stories-export.json', 'Data/stories/x.md',
