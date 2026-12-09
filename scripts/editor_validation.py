@@ -18,7 +18,7 @@ class ValidationError(ValueError):
 
 def validate_schema(data, schema, rule=None, path='dane'):
     """JSON Schema subset used by the project schemas: $ref, anyOf, type, const, enum, required, properties,
-    additionalProperties (false or a schema for map values), items, min/maxItems, uniqueItems, min/maxLength
+    additionalProperties (false or a schema for map values), propertyNames (STORY-037: the keys of the export maps), items, min/maxItems, uniqueItems, min/maxLength
     (Unicode code points, as JSON Schema and Ajv count them), pattern, minimum/maximum."""
     def resolve(rule):
         while '$ref' in rule:
@@ -64,6 +64,9 @@ def validate_schema(data, schema, rule=None, path='dane'):
             if extra is False and not value.keys() <= props.keys():
                 unknown = sorted(value.keys() - props.keys())
                 raise ValidationError('schema', f'nierozpoznane pole: {", ".join(f"{path}.{key}" for key in unknown)}.')
+            if 'propertyNames' in rule:
+                for key in value:
+                    check(key, rule['propertyNames'], f'{path}.{key}')
             for key in value.keys() & props.keys():
                 check(value[key], props[key], f'{path}.{key}')
             if isinstance(extra, dict):

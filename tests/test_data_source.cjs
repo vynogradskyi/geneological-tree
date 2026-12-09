@@ -67,6 +67,20 @@ const rejects=async(promise,type)=>{try{await promise;}catch(error){assert(error
   assert.equal((await source.people('pl')).language,'pl');assert.equal(log.filter(url=>url.includes('people.pl')).length,2);
  }
 
+ // the comments of a story (STORY-037): never cached or shared, none for the guest snapshot (no request), an answer of a closed session is stale
+ {
+  const log=[];
+  const guest=sourceOf(snapshotFetch(log));
+  for(const call of [()=>guest.comments('AbCdEfGhIjKlMnOpQrSt'),()=>guest.createComment('AbCdEfGhIjKlMnOpQrSt',{}),()=>guest.deleteComment('AbCdEfGhIjKlMnOpQrSt','BbCdEfGhIjKlMnOpQrSt')])await rejects(call(),'notfound');
+  assert.equal(log.length,0,'a guest makes no request for comments');
+  let asked=0,release;const answers={comments:()=>{asked++;return Promise.resolve([{id:'c'}]);},createComment:()=>new Promise(resolve=>{release=resolve;}),deleteComment:async()=>({commentCount:0})};
+  const family=new S.GenealogySource(answers,{decode:async()=>{},createUrl:()=>'blob:x',revokeUrl(){}});
+  await family.comments('s');await family.comments('s');assert.equal(asked,2,'every opening asks again');
+  assert.equal((await family.deleteComment('s','c')).commentCount,0);
+  const late=family.createComment('s',{});family.reset();release({comment:{},commentCount:1});
+  const stale=await rejects(late,'network');assert.equal(stale.stale,true);
+ }
+
  // thumbnails: object URL after a decode check, shared by the files, released with the session
  {
   const log=[],revoked=[];

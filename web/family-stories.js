@@ -23,8 +23,10 @@
                                            promise (rejects with SourceError; the screen then shows the failure and «Spróbuj ponownie»)
    Places of writing (filled by the page, STORY-031/033): [data-write-slot="add-story"] in the heading of the section,
    [data-write-slot="add-story-empty"] in the empty state, [data-write-slot="story-manage"] under the title of the full
-   story (the author and an admin), [data-write-slot="story-actions"] under it (the notice of the self-link now; the
-   likes and the comments of STORY-037/038).
+   story (the author and an admin), [data-write-slot="story-actions"] under it (the likes of
+   STORY-038), [data-write-slot="comment-form"] under the list of comments (the form, or the notice of the self-link of an unlinked account).
+   STORY-037: the full story also draws the comments (web/story-comments.js) in the reactions, when the page has page.comments (see
+   there for the rest of the page's part); a row or a card shows the number of comments (story.commentCount), 0 too.
    page.notice() → 'saved' | 'changed' | null: the line above the title of the full story («Zapisano. …»). */
 window.GenealogyStories = (() => {
   const SHOWN = 3;
@@ -59,6 +61,23 @@ window.GenealogyStories = (() => {
       make('span', 'story-row-date', ` · ${date(story.createdAt)}`));
     return line;
   }
+  /* The number of comments of a story (STORY-037): the bubble and the number, 0 too; the number is for the eye, the accessible name
+     («3 komentarze») for a screen reader. Shared by the row of Details and the card of the tab. */
+  function commentCounter(story) {
+    const box = make('span', 'story-count story-count-comments');
+    const count = story.commentCount ?? 0;
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    icon.setAttribute('viewBox', '0 0 24 24'); icon.setAttribute('aria-hidden', 'true'); icon.setAttribute('class', 'story-count-icon');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', 'M4 5.5h16v10H10l-4.5 3.5v-3.5H4z'); path.setAttribute('fill', 'none'); path.setAttribute('stroke', 'currentColor');
+    path.setAttribute('stroke-width', '1.8'); path.setAttribute('stroke-linejoin', 'round');
+    icon.append(path);
+    const number = make('span', 'story-count-number', String(count));
+    number.setAttribute('aria-hidden', 'true');
+    box.dataset.count = String(count);
+    box.append(icon, number, make('span', 'sr-only', window.GenealogyStoryComments ? window.GenealogyStoryComments.countLabel(count) : String(count)));
+    return box;
+  }
   function row(story, page) {
     const button = make('button', 'story-row');
     button.type = 'button';
@@ -69,8 +88,8 @@ window.GenealogyStories = (() => {
     // The first photo with «+N» (STORY-034): only a story that has photos gets a thumbnail; the image is read under the token
     const thumb = story.photos?.length && page.photoUrl ? window.GenealogyStoryPhotos.thumb(story, page) : make('span', 'story-row-thumb');
     if (!thumb.dataset.photos) thumb.hidden = true;
-    const counts = make('span', 'story-row-counts');  // the counters of likes and comments (STORY-037/038)
-    counts.hidden = true;
+    const counts = make('span', 'story-row-counts');  // the counters of the comments (STORY-037) and, before them, of the likes (STORY-038)
+    counts.append(commentCounter(story));
     body.append(counts);
     button.append(thumb, body);
     button.addEventListener('click', () => page.openStory(story.id));
@@ -194,8 +213,9 @@ window.GenealogyStories = (() => {
     // The photos (STORY-034), after the text: the whole frame on a neutral ground; a photo opens the viewer of the page
     const gallery = story.photos?.length && page.photoUrl ? window.GenealogyStoryPhotos.gallery(story, page) : make('div', 'story-gallery');
     if (!story.photos?.length || !page.photoUrl) gallery.hidden = true;
-    const reactions = make('div', 'story-reactions');  // the likes and the comments (STORY-037/038)
+    const reactions = make('div', 'story-reactions');  // the likes (STORY-038) and the comments (STORY-037)
     reactions.append(slot('story-actions'));
+    if (page.comments && window.GenealogyStoryComments) reactions.append(window.GenealogyStoryComments.section(story, page));
     article.append(...(notice ? [notice] : []), title, manage, author, people, text, gallery, reactions);
     return authored(article);  // the captions are already in the language of the moment
   }

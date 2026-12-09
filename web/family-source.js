@@ -13,6 +13,11 @@
      PUT /stories/<id> (baseVersion), DELETE /stories/<id>?baseVersion= — writing a story (STORY-033). A failed write is
      a SourceError: validation (400, `code`), forbidden (403, `code` forbidden | not_linked), notfound (404), conflict
      (409, `code` version_conflict | story_exists), toolarge (413), rate (429), server, network (no answer or timeout).
+     GET /stories/<id>/comments, POST /stories/<id>/comments {id, language, body} (id made by the client: a repeat of the same
+     comment is answered 200), DELETE /stories/<id>/comments/<commentId> — the comments of a story (STORY-037; never kept, the
+     screen holds them while it shows them). Their failures are the same SourceErrors: forbidden (`code` forbidden | not_linked),
+     notfound (`code` story_not_found | comment_not_found), conflict (`code` comment_exists | comments_limit), validation
+     (`code` text_invalid | request_invalid), rate, server, network.
      The ETag of an answer is kept in the memory of the tab (never in a persistent store) and sent back as
      If-None-Match; a 304 returns the kept answer. fetch uses cache:'no-store': the browser's HTTP cache keeps nothing.
    - 401: one more try with a fresh token; then SourceError 'auth'. 403: 'forbidden' (no right to the family tree).
@@ -43,22 +48,35 @@ window.GenealogyFamilySource = (() => {
   /* One story of the API (familyTree/story@1, $defs/storyView), checked field by field; only what the screen reads is
      kept. Anything else is 'corrupt': a page never draws a story it does not understand. */
   const text = (value, max) => typeof value === 'string' && value.length > 0 && [...value].length <= max;
+  const count = value => Number.isSafeInteger(value) && value >= 0;  // commentCount: a platform before STORY-037 has none (read as 0), a wrong one is corrupt
   function story(value) {
     const ok = value && typeof value === 'object' && value.schema === STORY && STORY_ID.test(value.id) && text(value.title, 200)
       && LANGUAGES.includes(value.language) && typeof value.createdAt === 'string' && !Number.isNaN(Date.parse(value.createdAt))
       && (value.authorPersonId === null || PERSON.test(value.authorPersonId)) && typeof value.canEdit === 'boolean'
-      && Number.isSafeInteger(value.version) && value.version >= 1 && Array.isArray(value.photos) && value.photos.length <= 3 && value.photos.every(photoRef) && Array.isArray(value.body) && value.body.length > 0 && value.body.every(segment => segment && (
+      && Number.isSafeInteger(value.version) && value.version >= 1 && (value.commentCount === undefined || count(value.commentCount)) && Array.isArray(value.photos) && value.photos.length <= 3 && value.photos.every(photoRef) && Array.isArray(value.body) && value.body.length > 0 && value.body.every(segment => segment && (
         segment.type === 'text' ? text(segment.text, 20000)
           : segment.type === 'mention' && PERSON.test(segment.personId) && (segment.text === null || text(segment.text, 100)) && text(segment.savedName, 200)))
       && Array.isArray(value.participants) && value.participants.length > 0
       && value.participants.every(item => item && PERSON.test(item.personId) && (item.savedName === undefined || text(item.savedName, 200)) && Array.isArray(item.via));
     if (!ok) throw new SourceError('corrupt', 'Not a story of the family tree');
     return Object.freeze({id: value.id, title: value.title, language: value.language, createdAt: value.createdAt,
-      version: value.version, authorPersonId: value.authorPersonId, canEdit: value.canEdit, photos: value.photos.map(item => Object.freeze({fileId: item.fileId, contentType: item.contentType, width: item.width, height: item.height})),
+      version: value.version, authorPersonId: value.authorPersonId, canEdit: value.canEdit, commentCount: value.commentCount ?? 0, photos: value.photos.map(item => Object.freeze({fileId: item.fileId, contentType: item.contentType, width: item.width, height: item.height})),
       body: value.body.map(segment => Object.freeze(segment.type === 'text' ? {type: 'text', text: segment.text}
         : {type: 'mention', personId: segment.personId, text: segment.text, savedName: segment.savedName})),
       participants: value.participants.map(item => Object.freeze({personId: item.personId, savedName: item.savedName ?? null, via: [...item.via]}))});
   }
+  /* One comment of the API (familyTree/story-comment@1, $defs/commentView): no UID, the author is a person of the tree or null
+     («Członek rodziny»). Checked field by field; a comment of another story is not this story's. */
+  const COMMENT = 'familyTree/story-comment@1', COMMENT_ID = /^[A-Za-z0-9]{20}$/, COMMENT_LIMIT = 200;
+  function comment(value, storyId) {
+    const ok = value && typeof value === 'object' && value.schema === COMMENT && COMMENT_ID.test(value.id) && value.storyId === storyId
+      && LANGUAGES.includes(value.language) && text(value.body, 2000) && typeof value.createdAt === 'string' && !Number.isNaN(Date.parse(value.createdAt))
+      && (value.authorPersonId === null || PERSON.test(value.authorPersonId)) && typeof value.mine === 'boolean' && typeof value.canDelete === 'boolean';
+    if (!ok) throw new SourceError('corrupt', 'Not a comment of the family tree');
+    return Object.freeze({id: value.id, storyId: value.storyId, language: value.language, body: value.body, createdAt: value.createdAt,
+      authorPersonId: value.authorPersonId, mine: value.mine, canDelete: value.canDelete});
+  }
+  const byOldest = (a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   /* A photo of a story (familyTree/story@1, $defs/photoRef); the screen needs the id, the type and the size. */
   const FILE_ID = /^[A-Za-z0-9]{20}$/, PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
   const photoRef = item => item && typeof item === 'object' && FILE_ID.test(item.fileId) && PHOTO_TYPES.includes(item.contentType)
@@ -192,7 +210,7 @@ window.GenealogyFamilySource = (() => {
       const type = status === 400 ? 'validation' : status === 413 ? 'toolarge' : status === 409 ? 'conflict' : typeOf(status);
       return new SourceError(type, `HTTP ${status}: ${path}`, {status, code, index: status === 400 && Number.isInteger(body?.index) ? body.index : null});
     }
-    async function storyCall(path, init, wanted) {
+    async function call(path, init, wanted) {
       const headers = {Accept: 'application/json', ...(init.body ? {'Content-Type': 'application/json'} : {})};
       stats.api++;
       const text = await send(api + PREFIX + path, headers, 'api', init, async response => {
@@ -201,10 +219,9 @@ window.GenealogyFamilySource = (() => {
         try { return await response.text(); } catch (error) { throw cut('The answer', error); }
       });
       if (wanted === 'none') return null;
-      let value;
-      try { value = JSON.parse(text); } catch (error) { throw new SourceError('corrupt', 'Not JSON: /stories', {cause: error}); }
-      return story(value?.story);
+      try { return JSON.parse(text); } catch (error) { throw new SourceError('corrupt', 'Not JSON: /stories', {cause: error}); }
     }
+    const storyCall = async (path, init, wanted) => (wanted === 'none' ? call(path, init, wanted) : story((await call(path, init, wanted))?.story));
     const storyPath = id => {
       if (typeof id !== 'string' || !STORY_ID.test(id)) throw new SourceError('notfound', 'Not a story of the family tree');
       return `/stories/${id}`;
@@ -216,6 +233,29 @@ window.GenealogyFamilySource = (() => {
       return storyCall(`${storyPath(id)}?baseVersion=${baseVersion}`, {method: 'DELETE'}, 'none');
     };
     const oneStory = async id => storyCall(storyPath(id), {}, 'story');
+
+    /* The comments of a story (STORY-037): oldest first, at most COMMENT_LIMIT. Never cached, no ETag. The answer of a create is
+       the comment and the number of comments now (201, or 200 for a repeat of the same one); of a delete the number now. */
+    const commentsPath = id => `${storyPath(id)}/comments`;
+    const countOf = value => {
+      if (!value || !count(value.commentCount)) throw new SourceError('corrupt', 'Not a comment count');
+      return value.commentCount;
+    };
+    async function comments(storyId) {
+      const value = await call(commentsPath(storyId), {}, 'json');
+      if (!value || !Array.isArray(value.comments) || value.comments.length > COMMENT_LIMIT) throw new SourceError('corrupt', 'Not a comment list');
+      return value.comments.map(item => comment(item, storyId)).sort(byOldest);
+    }
+    async function createComment(storyId, body) {
+      const path = commentsPath(storyId);
+      if (!body || typeof body !== 'object' || Object.keys(body).sort().join() !== 'body,id,language' || !COMMENT_ID.test(body.id)) throw new SourceError('validation', 'Not a comment', {code: 'request_invalid'});
+      const value = await call(path, {method: 'POST', body: JSON.stringify({id: body.id, language: body.language, body: body.body})}, 'json');
+      return {comment: comment(value?.comment, storyId), commentCount: countOf(value)};
+    }
+    async function deleteComment(storyId, commentId) {
+      if (typeof commentId !== 'string' || !COMMENT_ID.test(commentId)) throw new SourceError('notfound', 'Not a comment', {code: 'comment_not_found'});
+      return {commentCount: countOf(await call(`${commentsPath(storyId)}/${commentId}`, {method: 'DELETE'}, 'json'))};
+    }
 
     /* The photos of the stories (STORY-034). Upload: one simple request to the incoming prefix of the account (the rules
        allow a create only, no overwrite), with the progress of the bytes; the server checks and processes the file when
@@ -328,6 +368,9 @@ window.GenealogyFamilySource = (() => {
       createStory,
       updateStory,
       deleteStory,
+      comments,
+      createComment,
+      deleteComment,
       uploadStoryPhoto,
       discardStoryPhoto,
       storyPhotoBlob,
@@ -341,5 +384,5 @@ window.GenealogyFamilySource = (() => {
     source.stats = source.transport.stats;
     return source;
   });
-  return {transport, plain, story, UNKNOWN};
+  return {transport, plain, story, comment, UNKNOWN};
 })();

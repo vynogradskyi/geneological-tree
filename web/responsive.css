@@ -418,6 +418,7 @@ body.mobile-view {
 @media(max-width:1000px) and (max-height:500px) {
   .mobile-view .person-dialog {
     height:var(--visual-height,100dvh);
+    min-height:0;  /* the keyboard of a phone on its side leaves less than 260px: the panel follows the visible part (STORY-037) */
     border-radius:0;
   }
   .mobile-view .details-hero {

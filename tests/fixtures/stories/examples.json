@@ -241,7 +241,8 @@
         "updatedAt": "2026-12-07T10:00:00.000Z",
         "version": 1,
         "authorPersonId": "person_0004",
-        "canEdit": true
+        "canEdit": true,
+        "commentCount": 2
       }
     ],
     "member": [
@@ -355,6 +356,121 @@
         },
         "comments": {},
         "likes": {}
+      },
+      {
+        "schema": "familyTree/stories-export@1",
+        "generatedAt": "2026-12-07T12:00:00.000Z",
+        "source": {
+          "project": "demo-platform",
+          "emulator": true
+        },
+        "treeId": "main",
+        "summary": {
+          "stories": 1,
+          "comments": 2,
+          "likes": 0
+        },
+        "stories": {
+          "synthStory0000000001": {
+            "schema": "familyTree/story@1",
+            "id": "synthStory0000000001",
+            "treeId": "main",
+            "title": "Wakacje nad morzem",
+            "language": "pl",
+            "body": [
+              {
+                "type": "text",
+                "text": "Latem "
+              },
+              {
+                "type": "mention",
+                "personId": "person_0001",
+                "text": null,
+                "savedName": "Zofia Testowa"
+              },
+              {
+                "type": "text",
+                "text": " pojechała z "
+              },
+              {
+                "type": "mention",
+                "personId": "person_0002",
+                "text": "wujkiem Jasiem",
+                "savedName": "Jan Testowy"
+              },
+              {
+                "type": "text",
+                "text": " nad morze.\nBył tam też kuzyn."
+              }
+            ],
+            "participants": [
+              {
+                "personId": "person_0001",
+                "via": [
+                  "mention"
+                ],
+                "savedName": "Zofia Testowa"
+              },
+              {
+                "personId": "person_0002",
+                "via": [
+                  "mention",
+                  "plus"
+                ],
+                "savedName": "Jan Testowy"
+              },
+              {
+                "personId": "person_0003",
+                "via": [
+                  "plus"
+                ],
+                "savedName": "Anna Testowa"
+              }
+            ],
+            "personIds": [
+              "person_0001",
+              "person_0002",
+              "person_0003"
+            ],
+            "photos": [],
+            "authorUid": "viewerA",
+            "createdAt": "2026-12-07T10:00:00.000Z",
+            "updatedAt": "2026-12-07T10:00:00.000Z",
+            "updatedBy": "viewerA",
+            "version": 1
+          }
+        },
+        "comments": {
+          "synthStory0000000001": {
+            "synthComment00000001": {
+              "schema": "familyTree/story-comment@1",
+              "id": "synthComment00000001",
+              "storyId": "synthStory0000000001",
+              "treeId": "main",
+              "authorUid": "viewerB",
+              "language": "pl",
+              "body": "Piękne wspomnienie!\nPamiętam ten wyjazd.",
+              "createdAt": {
+                "$date": "2026-12-07T11:00:00.000Z"
+              },
+              "version": 1
+            },
+            "synthComment00000002": {
+              "schema": "familyTree/story-comment@1",
+              "id": "synthComment00000002",
+              "storyId": "synthStory0000000001",
+              "treeId": "main",
+              "authorUid": "viewerA",
+              "language": "uk",
+              "body": "Дякую! <b>не розмітка</b>",
+              "createdAt": {
+                "$date": "2026-12-07T11:05:00.000Z"
+              },
+              "version": 1
+            }
+          }
+        },
+        "likes": {}
       }
     ],
     "storyTombstone": [
@@ -433,6 +549,54 @@
     "selfLinkRequest": [
       {
         "personId": "person_0004"
+      }
+    ],
+    "comment": [
+      {
+        "schema": "familyTree/story-comment@1",
+        "id": "synthComment00000001",
+        "storyId": "synthStory0000000001",
+        "treeId": "main",
+        "authorUid": "viewerB",
+        "language": "pl",
+        "body": "Piękne wspomnienie!\nPamiętam ten wyjazd.",
+        "createdAt": {
+          "$date": "2026-12-07T11:00:00.000Z"
+        },
+        "version": 1
+      },
+      {
+        "schema": "familyTree/story-comment@1",
+        "id": "synthComment00000002",
+        "storyId": "synthStory0000000001",
+        "treeId": "main",
+        "authorUid": "viewerA",
+        "language": "uk",
+        "body": "Дякую! <b>не розмітка</b>",
+        "createdAt": {
+          "$date": "2026-12-07T11:05:00.000Z"
+        },
+        "version": 1
+      }
+    ],
+    "commentWrite": [
+      {
+        "id": "synthComment00000001",
+        "language": "pl",
+        "body": "Piękne wspomnienie!\nPamiętam ten wyjazd."
+      }
+    ],
+    "commentView": [
+      {
+        "schema": "familyTree/story-comment@1",
+        "id": "synthComment00000001",
+        "storyId": "synthStory0000000001",
+        "language": "pl",
+        "body": "Piękne wspomnienie!\nPamiętam ten wyjazd.",
+        "createdAt": "2026-12-07T11:00:00.000Z",
+        "authorPersonId": "person_0005",
+        "mine": false,
+        "canDelete": false
       }
     ]
   },
@@ -1650,6 +1814,453 @@
       "def": "selfLinkRequest",
       "field": "personId",
       "value": {}
+    },
+    {
+      "name": "comment-write-with-author",
+      "def": "commentWrite",
+      "value": {
+        "id": "synthComment00000001",
+        "language": "pl",
+        "body": "Piękne wspomnienie!\nPamiętam ten wyjazd.",
+        "authorUid": "viewerB"
+      },
+      "field": "authorUid"
+    },
+    {
+      "name": "comment-write-empty-body",
+      "def": "commentWrite",
+      "value": {
+        "id": "synthComment00000001",
+        "language": "pl",
+        "body": ""
+      },
+      "field": "body"
+    },
+    {
+      "name": "comment-write-body-too-long",
+      "def": "commentWrite",
+      "value": {
+        "id": "synthComment00000001",
+        "language": "pl",
+        "body": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "field": "body"
+    },
+    {
+      "name": "comment-write-bad-id",
+      "def": "commentWrite",
+      "value": {
+        "id": "short",
+        "language": "pl",
+        "body": "Piękne wspomnienie!\nPamiętam ten wyjazd."
+      },
+      "field": "id"
+    },
+    {
+      "name": "comment-write-without-language",
+      "def": "commentWrite",
+      "value": {
+        "id": "synthComment00000001",
+        "body": "Piękne wspomnienie!\nPamiętam ten wyjazd."
+      },
+      "field": "language"
+    },
+    {
+      "name": "comment-view-with-author-uid",
+      "def": "commentView",
+      "value": {
+        "schema": "familyTree/story-comment@1",
+        "id": "synthComment00000001",
+        "storyId": "synthStory0000000001",
+        "language": "pl",
+        "body": "Piękne wspomnienie!\nPamiętam ten wyjazd.",
+        "createdAt": "2026-12-07T11:00:00.000Z",
+        "authorPersonId": "person_0005",
+        "mine": false,
+        "canDelete": false,
+        "authorUid": "viewerB"
+      },
+      "field": "authorUid"
+    },
+    {
+      "name": "comment-view-without-canDelete",
+      "def": "commentView",
+      "value": {
+        "schema": "familyTree/story-comment@1",
+        "id": "synthComment00000001",
+        "storyId": "synthStory0000000001",
+        "language": "pl",
+        "body": "Piękne wspomnienie!\nPamiętam ten wyjazd.",
+        "createdAt": "2026-12-07T11:00:00.000Z",
+        "authorPersonId": "person_0005",
+        "mine": false
+      },
+      "field": "canDelete"
+    },
+    {
+      "name": "comment-stored-without-author",
+      "def": "comment",
+      "value": {
+        "schema": "familyTree/story-comment@1",
+        "id": "synthComment00000001",
+        "storyId": "synthStory0000000001",
+        "treeId": "main",
+        "language": "pl",
+        "body": "Piękne wspomnienie!\nPamiętam ten wyjazd.",
+        "createdAt": {
+          "$date": "2026-12-07T11:00:00.000Z"
+        },
+        "version": 1
+      },
+      "field": "authorUid"
+    },
+    {
+      "name": "comment-stored-plain-date",
+      "def": "comment",
+      "value": {
+        "schema": "familyTree/story-comment@1",
+        "id": "synthComment00000001",
+        "storyId": "synthStory0000000001",
+        "treeId": "main",
+        "authorUid": "viewerB",
+        "language": "pl",
+        "body": "Piękne wspomnienie!\nPamiętam ten wyjazd.",
+        "createdAt": "2026-12-07T11:00:00.000Z",
+        "version": 1
+      },
+      "field": "createdAt"
+    },
+    {
+      "name": "comment-stored-version-two",
+      "def": "comment",
+      "value": {
+        "schema": "familyTree/story-comment@1",
+        "id": "synthComment00000001",
+        "storyId": "synthStory0000000001",
+        "treeId": "main",
+        "authorUid": "viewerB",
+        "language": "pl",
+        "body": "Piękne wspomnienie!\nPamiętam ten wyjazd.",
+        "createdAt": {
+          "$date": "2026-12-07T11:00:00.000Z"
+        },
+        "version": 2
+      },
+      "field": "version"
+    },
+    {
+      "name": "story-view-without-commentCount",
+      "def": "storyView",
+      "value": {
+        "schema": "familyTree/story@1",
+        "id": "synthStory0000000001",
+        "treeId": "main",
+        "title": "Wakacje nad morzem",
+        "language": "pl",
+        "body": [
+          {
+            "type": "text",
+            "text": "Latem "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0001",
+            "text": null,
+            "savedName": "Zofia Testowa"
+          },
+          {
+            "type": "text",
+            "text": " pojechała z "
+          },
+          {
+            "type": "mention",
+            "personId": "person_0002",
+            "text": "wujkiem Jasiem",
+            "savedName": "Jan Testowy"
+          },
+          {
+            "type": "text",
+            "text": " nad morze.\nBył tam też kuzyn."
+          }
+        ],
+        "participants": [
+          {
+            "personId": "person_0001",
+            "via": [
+              "mention"
+            ],
+            "savedName": "Zofia Testowa"
+          },
+          {
+            "personId": "person_0002",
+            "via": [
+              "mention",
+              "plus"
+            ],
+            "savedName": "Jan Testowy"
+          },
+          {
+            "personId": "person_0003",
+            "via": [
+              "plus"
+            ],
+            "savedName": "Anna Testowa"
+          }
+        ],
+        "personIds": [
+          "person_0001",
+          "person_0002",
+          "person_0003"
+        ],
+        "photos": [],
+        "createdAt": "2026-12-07T10:00:00.000Z",
+        "updatedAt": "2026-12-07T10:00:00.000Z",
+        "version": 1,
+        "authorPersonId": "person_0004",
+        "canEdit": true
+      },
+      "field": "commentCount"
+    },
+    {
+      "name": "export-comment-extra-field",
+      "def": "storiesExport",
+      "value": {
+        "schema": "familyTree/stories-export@1",
+        "generatedAt": "2026-12-07T12:00:00.000Z",
+        "source": {
+          "project": "demo-platform",
+          "emulator": true
+        },
+        "treeId": "main",
+        "summary": {
+          "stories": 1,
+          "comments": 2,
+          "likes": 0
+        },
+        "stories": {
+          "synthStory0000000001": {
+            "schema": "familyTree/story@1",
+            "id": "synthStory0000000001",
+            "treeId": "main",
+            "title": "Wakacje nad morzem",
+            "language": "pl",
+            "body": [
+              {
+                "type": "text",
+                "text": "Latem "
+              },
+              {
+                "type": "mention",
+                "personId": "person_0001",
+                "text": null,
+                "savedName": "Zofia Testowa"
+              },
+              {
+                "type": "text",
+                "text": " pojechała z "
+              },
+              {
+                "type": "mention",
+                "personId": "person_0002",
+                "text": "wujkiem Jasiem",
+                "savedName": "Jan Testowy"
+              },
+              {
+                "type": "text",
+                "text": " nad morze.\nBył tam też kuzyn."
+              }
+            ],
+            "participants": [
+              {
+                "personId": "person_0001",
+                "via": [
+                  "mention"
+                ],
+                "savedName": "Zofia Testowa"
+              },
+              {
+                "personId": "person_0002",
+                "via": [
+                  "mention",
+                  "plus"
+                ],
+                "savedName": "Jan Testowy"
+              },
+              {
+                "personId": "person_0003",
+                "via": [
+                  "plus"
+                ],
+                "savedName": "Anna Testowa"
+              }
+            ],
+            "personIds": [
+              "person_0001",
+              "person_0002",
+              "person_0003"
+            ],
+            "photos": [],
+            "authorUid": "viewerA",
+            "createdAt": "2026-12-07T10:00:00.000Z",
+            "updatedAt": "2026-12-07T10:00:00.000Z",
+            "updatedBy": "viewerA",
+            "version": 1
+          }
+        },
+        "comments": {
+          "synthStory0000000001": {
+            "synthComment00000001": {
+              "schema": "familyTree/story-comment@1",
+              "id": "synthComment00000001",
+              "storyId": "synthStory0000000001",
+              "treeId": "main",
+              "authorUid": "viewerB",
+              "language": "pl",
+              "body": "Piękne wspomnienie!\nPamiętam ten wyjazd.",
+              "createdAt": {
+                "$date": "2026-12-07T11:00:00.000Z"
+              },
+              "version": 1,
+              "extra": 1
+            },
+            "synthComment00000002": {
+              "schema": "familyTree/story-comment@1",
+              "id": "synthComment00000002",
+              "storyId": "synthStory0000000001",
+              "treeId": "main",
+              "authorUid": "viewerA",
+              "language": "uk",
+              "body": "Дякую! <b>не розмітка</b>",
+              "createdAt": {
+                "$date": "2026-12-07T11:05:00.000Z"
+              },
+              "version": 1
+            }
+          }
+        },
+        "likes": {}
+      },
+      "field": "comments"
+    },
+    {
+      "name": "export-comment-bad-id",
+      "def": "storiesExport",
+      "value": {
+        "schema": "familyTree/stories-export@1",
+        "generatedAt": "2026-12-07T12:00:00.000Z",
+        "source": {
+          "project": "demo-platform",
+          "emulator": true
+        },
+        "treeId": "main",
+        "summary": {
+          "stories": 1,
+          "comments": 2,
+          "likes": 0
+        },
+        "stories": {
+          "synthStory0000000001": {
+            "schema": "familyTree/story@1",
+            "id": "synthStory0000000001",
+            "treeId": "main",
+            "title": "Wakacje nad morzem",
+            "language": "pl",
+            "body": [
+              {
+                "type": "text",
+                "text": "Latem "
+              },
+              {
+                "type": "mention",
+                "personId": "person_0001",
+                "text": null,
+                "savedName": "Zofia Testowa"
+              },
+              {
+                "type": "text",
+                "text": " pojechała z "
+              },
+              {
+                "type": "mention",
+                "personId": "person_0002",
+                "text": "wujkiem Jasiem",
+                "savedName": "Jan Testowy"
+              },
+              {
+                "type": "text",
+                "text": " nad morze.\nBył tam też kuzyn."
+              }
+            ],
+            "participants": [
+              {
+                "personId": "person_0001",
+                "via": [
+                  "mention"
+                ],
+                "savedName": "Zofia Testowa"
+              },
+              {
+                "personId": "person_0002",
+                "via": [
+                  "mention",
+                  "plus"
+                ],
+                "savedName": "Jan Testowy"
+              },
+              {
+                "personId": "person_0003",
+                "via": [
+                  "plus"
+                ],
+                "savedName": "Anna Testowa"
+              }
+            ],
+            "personIds": [
+              "person_0001",
+              "person_0002",
+              "person_0003"
+            ],
+            "photos": [],
+            "authorUid": "viewerA",
+            "createdAt": "2026-12-07T10:00:00.000Z",
+            "updatedAt": "2026-12-07T10:00:00.000Z",
+            "updatedBy": "viewerA",
+            "version": 1
+          }
+        },
+        "comments": {
+          "synthStory0000000001": {
+            "synthComment00000002": {
+              "schema": "familyTree/story-comment@1",
+              "id": "synthComment00000002",
+              "storyId": "synthStory0000000001",
+              "treeId": "main",
+              "authorUid": "viewerA",
+              "language": "uk",
+              "body": "Дякую! <b>не розмітка</b>",
+              "createdAt": {
+                "$date": "2026-12-07T11:05:00.000Z"
+              },
+              "version": 1
+            },
+            "short": {
+              "schema": "familyTree/story-comment@1",
+              "id": "synthComment00000001",
+              "storyId": "synthStory0000000001",
+              "treeId": "main",
+              "authorUid": "viewerB",
+              "language": "pl",
+              "body": "Piękne wspomnienie!\nPamiętam ten wyjazd.",
+              "createdAt": {
+                "$date": "2026-12-07T11:00:00.000Z"
+              },
+              "version": 1
+            }
+          }
+        },
+        "likes": {}
+      },
+      "field": "comments"
     }
   ]
 }

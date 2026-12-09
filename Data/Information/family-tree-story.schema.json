@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Семейные истории: документ familyTree/story@1, запрос записи, ответ API, связь аккаунта с карточкой и выгрузка (STORY-029, EPIC-001)",
-  "description": "История хранится в Firestore platform одним документом apps/familyTree/stories/{storyId}; комментарии и лайки — в его подколлекциях comments/ и likes/ (STORY-037/038), закрытый аудит — apps/familyTree/storyAudit/{id} (при правке — полный срез «до»; при удалении — только метаданные familyTree/story-deleted@1: ID, заголовок, authorUid, участники с savedName и via, версия, createdAt, язык, без текста; при удалении из всех прежних записей правки этой истории тоже стирается текст (body с текстами отметок; остаётся textRemoved: true) — после удаления текста истории нигде нет, решение владельца 07.12.2026), связь аккаунта с карточкой — apps/familyTree/members/{uid} (назначает STORY-030/031). Клиенты пишут и читают только через platform-api (/v1/family-tree/stories); Firestore Rules запрещают им прямой доступ. Текст — массив отрезков: обычный текст хранится как есть (без интерпретации HTML), отметка — personId и свой отображаемый текст автора (null — показывать имя с карточки); savedName — имя с карточки на языке истории на момент сохранения, его вычисляет сервер, чтобы показать после удаления человека из дерева. Участник с via 'mention' обязан быть отмечен в тексте, каждая отметка — на участника. Длины считаются в кодовых точках Unicode; лимиты общей длины текста (20000) и числа отметок (200) проверяет сервер. Даты — ISO 8601 UTC. Удалённая история оставляет только надгробие familyTree/story-tombstone@1 (ID, дерево, authorUid, время удаления, без содержимого): ID нельзя создать заново, повторный DELETE автора или admin дочищает подчинённые документы и тексты аудита (остальным — 404); транзакции комментариев и лайков (STORY-037/038) обязаны проверять, что родитель — не надгробие; надгробия не читаются и не выгружаются. Выгрузка familyTree/stories-export@1 (npm run family:stories в platform) хранится только вне Git.",
+  "title": "Family stories: the familyTree/story@1 document, the write request, the API view, the account-to-card link and the export (STORY-029, EPIC-001)",
+  "description": "A story is stored in platform Firestore as one document apps/familyTree/stories/{storyId}; its comments (STORY-037, $defs/comment) and likes (STORY-038) are in its subcollections comments/ and likes/; the closed audit is apps/familyTree/storyAudit/{id} (an edit keeps the full 'before' slice; a delete keeps only the metadata familyTree/story-deleted@1: ID, title, authorUid, participants with savedName and via, version, createdAt, language, no text; a delete also erases the text from every earlier edit record of that story (body with the mark texts; textRemoved: true stays) - after a delete the text of the story is nowhere, owner decision of 07.12.2026); the link of an account to a card is apps/familyTree/members/{uid} (assigned by STORY-030/031). Clients read and write only through platform-api (/v1/family-tree/stories); Firestore Rules forbid them direct access. The text is an array of segments: plain text is stored as is (HTML is never interpreted), a mark has a personId and the author's own display text (null - show the name from the card); savedName is the name on the card in the language of the story at the moment of saving, computed by the server to show it after the person is removed from the tree. A participant with via 'mention' must be marked in the text, every mark must have a participant. Lengths are counted in Unicode code points; the limits of the total text length (20000) and of the number of marks (200) are checked by the server. Dates are ISO 8601 UTC. A deleted story leaves only the tombstone familyTree/story-tombstone@1 (ID, tree, authorUid, deletion time, no content): the ID cannot be created again, a repeated DELETE by the author or an admin finishes cleaning the subordinate documents and the audit texts (404 for everybody else); the transactions of comments (STORY-037) and likes (STORY-038) must check that the parent is not a tombstone; tombstones are neither read nor exported. The export familyTree/stories-export@1 (npm run family:stories in platform) is kept outside Git only.",
   "anyOf": [
     {
       "$ref": "#/$defs/story"
@@ -20,6 +20,15 @@
     },
     {
       "$ref": "#/$defs/storiesExport"
+    },
+    {
+      "$ref": "#/$defs/comment"
+    },
+    {
+      "$ref": "#/$defs/commentWrite"
+    },
+    {
+      "$ref": "#/$defs/commentView"
     }
   ],
   "$defs": {
@@ -188,7 +197,7 @@
       }
     },
     "story": {
-      "description": "Документ истории (в Firestore даты — Timestamp, здесь и в выгрузке — ISO 8601). authorUid, даты, version и savedName выставляет сервер.",
+      "description": "The story document (in Firestore the dates are Timestamps, here and in the export - ISO 8601). authorUid, the dates, version and savedName are set by the server.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -334,7 +343,7 @@
       }
     },
     "storyView": {
-      "description": "История в ответе API: без UID аккаунтов; authorPersonId — карточка автора по текущей связи (null, если связи нет или человек удалён из дерева); canEdit — право текущего аккаунта править и удалять (подсказка интерфейсу, защита — на сервере).",
+      "description": "A story in an API answer: no account UIDs; authorPersonId is the author's card by the current link (null if there is no link or the person was removed from the tree); canEdit is the right of the current account to edit and delete (a hint for the interface, the protection is on the server). commentCount (STORY-037) is the number of comments of the story now (a new story has 0).",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -351,7 +360,8 @@
         "updatedAt",
         "version",
         "authorPersonId",
-        "canEdit"
+        "canEdit",
+        "commentCount"
       ],
       "properties": {
         "schema": {
@@ -426,11 +436,15 @@
         },
         "canEdit": {
           "type": "boolean"
+        },
+        "commentCount": {
+          "type": "integer",
+          "minimum": 0
         }
       }
     },
     "storyTombstone": {
-      "description": "Остаток удалённой истории в apps/familyTree/stories/{storyId}: без заголовка, текста и людей; authorUid — только чтобы повторный DELETE (дочистка) был доступен автору; в Firestore deletedAt — Timestamp.",
+      "description": "What remains of a deleted story in apps/familyTree/stories/{storyId}: no title, text or people; authorUid only so that a repeated DELETE (the clean-up) stays available to the author; in Firestore deletedAt is a Timestamp.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -459,7 +473,7 @@
       }
     },
     "member": {
-      "description": "Связь аккаунта входа с карточкой дерева apps/familyTree/members/{uid} (контракт STORY-029/030/031). Нет документа или personId нет в personOrder дерева — аккаунт не связан: запись историй отклоняется (403 not_linked). Пишет только административная команда platform `npm run family:member` (STORY-030; связь только при действующем доступе к дереву, снять можно всегда; каждое изменение — в memberAudit) или API самопривязки (STORY-031); клиентская запись запрещена Rules.",
+      "description": "The link of a sign-in account to a tree card, apps/familyTree/members/{uid} (contract of STORY-029/030/031). No document, or a personId that is not in the personOrder of the tree, means the account is not linked: writing stories is refused (403 not_linked). Written only by the platform admin command `npm run family:member` (STORY-030; a link only while the account has access to the tree, it can always be removed; every change goes to memberAudit) or by the self-link API (STORY-031); client writes are forbidden by Rules.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -487,7 +501,7 @@
       }
     },
     "memberAudit": {
-      "description": "Закрытый аудит изменений связи apps/familyTree/memberAudit/{auto} (STORY-030; самопривязка — STORY-031, op self-link, by = uid, source self): кто, кому, когда, прежняя связь. Пишут только команда platform `npm run family:member` и API; клиентам Rules запрещают чтение и запись; admin читает командой `npm run family:member -- audit`; в выгрузку историй не входит. В Firestore at — Timestamp.",
+      "description": "The closed audit of link changes, apps/familyTree/memberAudit/{auto} (STORY-030; self-link - STORY-031, op self-link, by = uid, source self): who, to whom, when, the previous link. Written only by the platform command `npm run family:member` and by the API; Rules forbid clients to read or write it; an admin reads it with `npm run family:member -- audit`; it is not part of the stories export. In Firestore at is a Timestamp.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -559,7 +573,7 @@
       }
     },
     "meView": {
-      "description": "Ответ GET /v1/family-tree/me (familyTree/me@1, STORY-030) для режима «семья»: связь и роль самого вошедшего аккаунта. personId — карточка по текущей связи, пока человек есть в personOrder дерева, иначе null («не связан»); isAdmin — глобальный admin платформы; canEditTree — editor дерева или admin; stories — включён ли API историй. Без UID, email, linkedBy и linkedAt; ответ не кэшируется (no-store), клиент держит его только в памяти вкладки. Показ действий по этим признакам — только удобство: права проверяет сервер.",
+      "description": "The answer of GET /v1/family-tree/me (familyTree/me@1, STORY-030) for the family mode: the link and the role of the signed-in account itself. personId is the card by the current link while the person is in the personOrder of the tree, otherwise null ('not linked'); isAdmin is a global platform admin; canEditTree is an editor of the tree or an admin; stories says whether the stories API is on. No UID, email, linkedBy or linkedAt; the answer is not cached (no-store), the client keeps it in the memory of the tab only. Showing actions by these flags is only a convenience: rights are checked by the server.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -609,7 +623,7 @@
       }
     },
     "childMap": {
-      "description": "storyId -> (ID документа Firestore -> документ). Структуру комментария и лайка задают STORY-037/038. Любая дата внутри документа в выгрузке записана как {\"$date\": ISO 8601} и при восстановлении снова становится датой; обычные строки не преобразуются.",
+      "description": "storyId -> (Firestore document ID -> document). The structure of a like is defined by STORY-038 (comments - $defs/commentMap). Any date inside a document is written in the export as {\"$date\": ISO 8601} and becomes a date again on restore; ordinary strings are not converted.",
       "type": "object",
       "additionalProperties": {
         "type": "object",
@@ -685,7 +699,7 @@
           "$ref": "#/$defs/storyMap"
         },
         "comments": {
-          "$ref": "#/$defs/childMap"
+          "$ref": "#/$defs/commentMap"
         },
         "likes": {
           "$ref": "#/$defs/childMap"
@@ -693,7 +707,7 @@
       }
     },
     "selfLinkRequest": {
-      "description": "Тело POST /v1/family-tree/me/link (STORY-031): самопривязка вошедшего аккаунта к карточке. Аккаунт — только UID из ID-токена, в теле его нет. Только при включённом API историй; ответ — meView. Отказы: 400 validation/request_invalid, 403 forbidden, 404 person_not_found, 409 card_taken (карточка связана с другим аккаунтом), 409 already_linked (у аккаунта уже есть связь; та же карточка — 200 без записи), 429, 503.",
+      "description": "The body of POST /v1/family-tree/me/link (STORY-031): the self-link of the signed-in account to a card. The account is only the UID of the ID token, it is not in the body. Only while the stories API is on; the answer is meView. Refusals: 400 validation/request_invalid, 403 forbidden, 404 person_not_found, 409 card_taken (the card is linked to another account), 409 already_linked (the account already has a link; the same card - 200 without a write), 429, 503.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -794,6 +808,159 @@
       "properties": {
         "fileId": {
           "$ref": "#/$defs/fileId"
+        }
+      }
+    },
+    "commentId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9]{20}$"
+    },
+    "commentText": {
+      "description": "The text of a comment is a plain string (not HTML, never interpreted), 1-2000 code points; line breaks \\n are kept. The schema does not check a text of spaces only, NUL and lone surrogates: the server refuses them (400 text_invalid); it also turns CR LF into LF and trims the spaces at the edges before counting the length.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    },
+    "commentWrite": {
+      "description": "The body of POST /v1/family-tree/stories/{storyId}/comments: exactly id (made by the client; an identical repeat - 200, no duplicate), language (the language of the author, no translation) and body. The author, the date and the counter are the server's: any other field (authorUid included) - 400 request_invalid. A comment cannot be edited (PUT/PATCH - 404).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "language",
+        "body"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/commentId"
+        },
+        "language": {
+          "$ref": "#/$defs/language"
+        },
+        "body": {
+          "$ref": "#/$defs/commentText"
+        }
+      }
+    },
+    "commentView": {
+      "description": "A comment in an API answer: no account UIDs or treeId; authorPersonId is the author's card by the current link (null if there is no link or the person was removed from the tree - shown as 'Family member'); mine - the author of the comment is the current account; canDelete is the right of the current account to delete it (an admin, or the author with a link; a hint for the interface, the protection is on the server).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "id",
+        "storyId",
+        "language",
+        "body",
+        "createdAt",
+        "authorPersonId",
+        "mine",
+        "canDelete"
+      ],
+      "properties": {
+        "schema": {
+          "const": "familyTree/story-comment@1"
+        },
+        "id": {
+          "$ref": "#/$defs/commentId"
+        },
+        "storyId": {
+          "$ref": "#/$defs/storyId"
+        },
+        "language": {
+          "$ref": "#/$defs/language"
+        },
+        "body": {
+          "$ref": "#/$defs/commentText"
+        },
+        "createdAt": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "authorPersonId": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/personId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mine": {
+          "type": "boolean"
+        },
+        "canDelete": {
+          "type": "boolean"
+        }
+      }
+    },
+    "comment": {
+      "description": "A comment in Firestore: apps/familyTree/stories/{storyId}/comments/{commentId} (createdAt is a Timestamp; in the export - {\"$date\": ISO}). A flat list, no edits and no replies; authorUid is the UID of the token at the time of creation, the API never gives it out. The audit of creating and deleting (apps/familyTree/storyAudit, familyTree/comment-audit@1) keeps only op, ID, UID, time and the length of the text, never the text itself.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "id",
+        "storyId",
+        "treeId",
+        "authorUid",
+        "language",
+        "body",
+        "createdAt",
+        "version"
+      ],
+      "properties": {
+        "schema": {
+          "const": "familyTree/story-comment@1"
+        },
+        "id": {
+          "$ref": "#/$defs/commentId"
+        },
+        "storyId": {
+          "$ref": "#/$defs/storyId"
+        },
+        "treeId": {
+          "$ref": "#/$defs/treeId"
+        },
+        "authorUid": {
+          "$ref": "#/$defs/uid"
+        },
+        "language": {
+          "$ref": "#/$defs/language"
+        },
+        "body": {
+          "$ref": "#/$defs/commentText"
+        },
+        "createdAt": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "$date"
+          ],
+          "properties": {
+            "$date": {
+              "$ref": "#/$defs/timestamp"
+            }
+          }
+        },
+        "version": {
+          "const": 1
+        }
+      }
+    },
+    "commentMap": {
+      "description": "storyId -> (commentId -> comment of the export). Parsing an export checks: the document ID equals the comment id, storyId equals the parent story, the text passes the same checks as a write through the API.",
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/storyId"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "propertyNames": {
+          "$ref": "#/$defs/commentId"
+        },
+        "additionalProperties": {
+          "$ref": "#/$defs/comment"
         }
       }
     }

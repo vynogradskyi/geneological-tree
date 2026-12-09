@@ -122,7 +122,7 @@ class Tab(test_e2e.FamilyCase):
         return ui.page.evaluate('location.hash')
 
     def requests(self, ui):
-        return [item for item in ui.mock.requests('api', PREFIX + '/stories') if item['method'] == 'GET']
+        return [item for item in ui.mock.requests('api', PREFIX + '/stories') if item['method'] == 'GET' and '/comments' not in item['url']]
 
     def no_overflow(self, ui):
         return ui.page.evaluate("""() => { const s = document.querySelector('#stories-tab .stories-scroll'), h = document.documentElement;

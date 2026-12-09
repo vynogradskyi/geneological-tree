@@ -3155,7 +3155,7 @@ class FamilyStories(FamilyCase):
         return ui.page.locator('#person-details .story-full')
 
     def stories_requests(self, ui):
-        return ui.mock.requests('api', PREFIX + '/stories')
+        return [item for item in ui.mock.requests('api', PREFIX + '/stories') if '/comments' not in item['url']]  # the comments of a story (STORY-037) are asked on their own
 
     def page_text(self, ui):
         """Everything of the page, the browser storage and the page globals where a story could be left."""
@@ -3805,7 +3805,7 @@ class FamilyStories(FamilyCase):
         self.assertEqual(ui.page.locator('.self-link-notice, .self-link-open, #self-link-dialog').count(), 0)
         for word in ('To ja', 'powiązan', 'Odłącz', 'Zmień kartę'):
             self.assertNotIn(word, text)
-        self.assertEqual(story.locator('.story-reactions button').count(), 0)
+        self.assertEqual(story.locator('.story-reactions button:not(.story-comments button)').count(), 0)  # no like button, no link action (the comments of STORY-037 have their own buttons)
 
     def test_TC_STORY_030_05_the_author_mini_card_in_the_full_story(self):
         ui = self.reader(sign_in=True)

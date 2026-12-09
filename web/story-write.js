@@ -21,7 +21,11 @@
    GenealogyStoryWrite.request(form, {id, language, baseVersion})   the body of POST (id) or PUT (baseVersion)
    GenealogyStoryWrite.fromStory(story)               the form of a story to edit (marks and the way each person was added are kept)
    GenealogyStoryWrite.same(a, b)                     the same form (the dirty check of the editor)
-   GenealogyStoryWrite.newId()                        a story id: 20 characters [A-Za-z0-9]
+   GenealogyStoryWrite.newId()                        a story id: 20 characters [A-Za-z0-9] (a comment id the same)
+   GenealogyStoryWrite.normalizeComment(text)         a comment as it is sent (STORY-037): LF, the ends trimmed
+   GenealogyStoryWrite.validateComment(text)          null | 'required' | 'tooLong' | 'invalid' (blank; over COMMENT_MAX code points; NUL or a lone surrogate)
+   GenealogyStoryWrite.commentRequest({id, language, body})   the body of POST /stories/<id>/comments: exactly these three keys, body normalized
+   GenealogyStoryWrite.COMMENT_MAX                    2000 code points (the server: the same, and 200 comments per story)
    GenealogyStoryWrite.failure(error)                 {kind, field?} of a SourceError of a write (what the screen says)
    GenealogyStoryWrite.drafts({storage, flagged, now})   the draft of a NEW story, one per account:
        key familyTree.storyDraft.<uid>, value {v: 2, title, body: [segment], participants: [personId], plus: [personId],
@@ -38,6 +42,7 @@
        has(), available() */
 window.GenealogyStoryWrite = (() => {
   const LIMITS = Object.freeze({title: 200, text: 20000, participants: 50, mention: 100, marks: 200, segments: 2000});
+  const COMMENT_MAX = 2000;  // a comment (STORY-037): code points; 200 comments per story are checked by the server
   const PREFIX = 'familyTree.storyDraft.';
   const DRAFT_MAX = Object.freeze({chars: 1000000, participants: 1000, segments: 6000, marks: 1000});  // a generous bound of a draft on the device, not a story limit
   const PERSON = /^person_[0-9]{4,}$/, ID_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
@@ -118,6 +123,16 @@ window.GenealogyStoryWrite = (() => {
   const same = (a, b) => lines(a.title) === lines(b.title) && bodyKey(a.body) === bodyKey(b.body)
     && sameList(a.participants, b.participants) && sameList([...(a.plus || [])].sort(), [...(b.plus || [])].sort());
 
+  /* A comment (STORY-037): the text is kept as written, only the line breaks become \n and the ends are trimmed. */
+  const normalizeComment = value => lines(value).trim();
+  function validateComment(value) {
+    const body = normalizeComment(value);
+    if (!body) return 'required';
+    if (length(body) > COMMENT_MAX) return 'tooLong';
+    return storable(body) ? null : 'invalid';
+  }
+  const commentRequest = ({id, language, body}) => ({id, language, body: normalizeComment(body)});
+
   function newId(random) {
     let id = '';
     if (random) { for (let index = 0; index < 20; index++) id += ID_CHARS[Math.floor(random() * ID_CHARS.length)]; return id; }
@@ -129,7 +144,7 @@ window.GenealogyStoryWrite = (() => {
   }
 
   /* What the screen says about a failed write. kind: network | rate | server | auth | forbidden | not_linked | gone |
-     version_conflict | story_exists | unknown_person | invalid | photo (a photo the server refused: {code, index}), or a
+     version_conflict | story_exists | comment_exists | comments_limit | comment_gone (STORY-037) | unknown_person | invalid | photo (a photo the server refused: {code, index}), or a
      field of the form (title | text | participants). */
   function failure(error) {
     const code = error?.code;
@@ -138,8 +153,8 @@ window.GenealogyStoryWrite = (() => {
       case 'rate': return {kind: 'rate'};
       case 'auth': return {kind: 'auth'};
       case 'forbidden': return {kind: code === 'not_linked' ? 'not_linked' : 'forbidden'};
-      case 'notfound': return {kind: 'gone'};
-      case 'conflict': return {kind: code === 'story_exists' ? 'story_exists' : 'version_conflict'};
+      case 'notfound': return {kind: code === 'comment_not_found' ? 'comment_gone' : 'gone'};
+      case 'conflict': return {kind: code === 'story_exists' ? 'story_exists' : code === 'comment_exists' ? 'comment_exists' : code === 'comments_limit' ? 'comments_limit' : 'version_conflict'};
       case 'toolarge': return {kind: 'field', field: 'text'};
       case 'validation': {
         const field = {title_invalid: 'title', text_invalid: 'text', participants_invalid: 'participants'}[code];
@@ -224,5 +239,5 @@ window.GenealogyStoryWrite = (() => {
     };
   }
 
-  return {LIMITS, PREFIX, normalizeBody, canonBody, bodyKey, markCounts, textOf, normalize, validate, request, fromStory, same, newId, failure, drafts};
+  return {LIMITS, COMMENT_MAX, PREFIX, normalizeBody, canonBody, bodyKey, markCounts, textOf, normalize, validate, request, fromStory, same, newId, normalizeComment, validateComment, commentRequest, failure, drafts};
 })();

@@ -13,6 +13,13 @@ Tokens are `token-<uid>` (`-fresh` after a forced refresh); access: uid -> 'view
 GET /me (STORY-030) answers familyTree/me@1 from LINKS (uid -> personId of the synthetic tree).
 POST /me/link (STORY-031) self-links the account of the token as platform-api does: only with stories_enabled (else
 404), body exactly {personId}, 404 person_not_found, 409 already_linked / card_taken, the same card again 200.
+GET/POST /stories/{id}/comments and DELETE /stories/{id}/comments/{commentId} (STORY-037) keep the comments of `comments`
+(tests/fixtures/stories/e2e.json) as platform-api does (contract in the platform worktree of STORY-037): every account of the
+family reads, a create needs the link (403 not_linked, admin too), the author is the account of the token, the body is exactly
+{id, language, body}, the text is normalized (CRLF -> LF, trim) and 1..2000 code points (400 text_invalid), a repeat of the same
+comment is 200 and another content under the same id 409 comment_exists, the 201st comment is 409 comments_limit, the story
+must exist (404 story_not_found, also after a delete); a delete is for the author (linked) or an admin, a repeat is 404
+comment_not_found; PUT/PATCH are 404; the story views carry `commentCount`; deleting a story removes its comments.
 GET /stories?people=&limit=&cursor= and GET /stories/{id} (STORY-032) read the stories of `stories` (stored form of
 tests/fixtures/stories/e2e.json) as platform-api does: only with stories_enabled (else 404), newest first by createdAt
 (then id), every listed person in personIds, limit 1..100 (default 50), the cursor of the last story of a page;
@@ -58,7 +65,9 @@ ACCESS = {'u-member': 'viewer', 'u-member2': 'viewer', 'u-none': None, 'u-disabl
 LINKS = {'u-member': 'person_0003', 'u-admin': 'person_0001', 'u-gone': 'person_0099'}  # u-gone: an author whose card left the tree
 STORIES = json.loads((Path(__file__).resolve().parent / 'fixtures/stories/e2e.json').read_text(encoding='utf-8'))['stories']
 TAB_STORIES = json.loads((Path(__file__).resolve().parent / 'fixtures/stories/tab.json').read_text(encoding='utf-8'))['stories']  # STORY-036: 32 stories, P1..P5 = person_0001..0005
+COMMENTS = json.loads((Path(__file__).resolve().parent / 'fixtures/stories/e2e.json').read_text(encoding='utf-8')).get('comments', [])  # STORY-037: stored form with authorUid
 STORY_ID = re.compile(r'[A-Za-z0-9]{20}')
+COMMENT_LIMITS = {'text': 2000, 'per_story': 200}
 PERSON_ID = re.compile(r'person_[0-9]{4,}')
 LIMITS = {'title': 200, 'text': 20000, 'mention': 100, 'segments': 2000, 'mentions': 200, 'participants': 50}
 STORY_LANGUAGES = ('pl', 'ru', 'en', 'uk')
@@ -152,6 +161,8 @@ class FamilyMock:
         self.link_sources = {}       # uid -> 'self' after a self-link (otherwise 'admin')
         self.stories_enabled = False
         self.stories = {story['id']: json.loads(json.dumps(story)) for story in STORIES}  # STORY-032: id -> stored story
+        self.comments = {}           # STORY-037: storyId -> {commentId: stored comment with authorUid}
+        self.load_comments(COMMENTS)
         self.tombstones = {}         # STORY-033: id -> uid of the author of a deleted story
         self.clock = {'last': ''}    # createdAt never goes back, however many contexts write
         self.write_faults = []       # the next writes that fail: 'abort' | (status, body)
@@ -173,6 +184,17 @@ class FamilyMock:
         self.stories = {story['id']: json.loads(json.dumps(story)) for story in stories}
         return self
 
+    def load_comments(self, comments):
+        """The server holds exactly these comments (stored form: id, storyId, authorUid, language, body, createdAt)."""
+        self.comments = {}
+        for item in comments:
+            self.comments.setdefault(item['storyId'], {})[item['id']] = {'schema': 'familyTree/story-comment@1', 'version': 1, **json.loads(json.dumps(item))}
+        return self
+
+    def comment_writes(self):
+        """The writes of comments that reached the API: POST and DELETE of /stories/{id}/comments."""
+        return [item for item in self.log if item['kind'] == 'api' and item['method'] in ('POST', 'PUT', 'PATCH', 'DELETE') and '/comments' in item['url']]
+
     def requests(self, kind=None, contains=''):
         return [item for item in self.log if (kind is None or item['kind'] == kind) and contains in item['url']]
 
@@ -182,7 +204,7 @@ class FamilyMock:
 
     def share_state(self, other):
         """This mock is another device of the same server: the accounts, the links and the stories are the same."""
-        for name in ('access', 'links', 'link_sources', 'stories', 'tombstones', 'clock', 'views', 'incoming', 'objects'):
+        for name in ('access', 'links', 'link_sources', 'stories', 'comments', 'tombstones', 'clock', 'views', 'incoming', 'objects'):
             setattr(self, name, getattr(other, name))
         self.stories_enabled = other.stories_enabled
         return self
@@ -238,15 +260,15 @@ class FamilyMock:
             if path == PREFIX + '/me/link':  # STORY-031: a write of the page, as app.ts of platform-api
                 return route.fulfill(status=204, headers={**self.cors(), 'access-control-allow-methods': 'POST, OPTIONS',
                                                           'access-control-allow-headers': 'Authorization, Content-Type'})
-            if path == PREFIX + '/stories' or path.startswith(PREFIX + '/stories/'):  # STORY-033: the writes of the stories
-                return route.fulfill(status=204, headers={**self.cors(), 'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS',
+            if path == PREFIX + '/stories' or path.startswith(PREFIX + '/stories/'):  # STORY-033: the writes of the stories (STORY-037: PATCH only to show it is refused)
+                return route.fulfill(status=204, headers={**self.cors(), 'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
                                                           'access-control-allow-headers': 'Authorization, If-None-Match, Content-Type'})
             if kind == 'storage':  # STORY-034: the upload and the clean-up of a photo (the bucket's CORS entry of family:storage)
                 return route.fulfill(status=204, headers={**self.cors(), 'access-control-allow-methods': 'GET, HEAD, POST, DELETE, OPTIONS',
                                                           'access-control-allow-headers': 'Authorization, Content-Type'})
             return route.fulfill(status=204, headers={**self.cors(), 'access-control-allow-methods': 'GET, OPTIONS'})
         self.log.append({'kind': kind, 'method': route.request.method, 'url': url, 'headers': dict(route.request.headers),
-                         'body': route.request.post_data if route.request.method in ('POST', 'PUT', 'DELETE') and kind != 'storage' else None,
+                         'body': route.request.post_data if route.request.method in ('POST', 'PUT', 'PATCH', 'DELETE') and kind != 'storage' else None,
                          'bytes': len(route.request.post_data_buffer or b'') if kind == 'storage' and route.request.method == 'POST' else None})
         for hold in self.holds:
             if hold['kind'] == kind and hold['contains'] in url and hold.get('method') in (None, route.request.method) and (
@@ -367,12 +389,86 @@ class FamilyMock:
         view = {key: value for key, value in story.items() if key not in ('authorUid', 'updatedBy')}
         view['authorPersonId'] = self.linked(story['authorUid'])
         view['canEdit'] = self.access.get(uid) == 'admin' or (self.linked(uid) is not None and story['authorUid'] == uid)
+        view['commentCount'] = len(self.comments.get(story['id'], {}))
         return view
+
+    def comment_view(self, uid, comment):
+        view = {key: comment[key] for key in ('schema', 'id', 'storyId', 'language', 'body', 'createdAt')}
+        view['authorPersonId'] = self.linked(comment['authorUid'])
+        view['mine'] = comment['authorUid'] == uid
+        view['canDelete'] = self.access.get(uid) == 'admin' or (view['mine'] and self.linked(uid) is not None)
+        return view
+
+    def answer_comments(self, route, request, uid, story_id, comment_id):
+        """STORY-037: the comments of a story, as platform-api (api/src/familyTree/stories/comments) answers them."""
+        no_store = {'cache-control': 'no-store'}
+        method = request.method
+        if method in ('POST', 'DELETE') and self.write_faults:
+            fault = self.write_faults.pop(0)
+            if fault == 'abort':
+                return route.abort('internetdisconnected')
+            return self.reply(route, fault[0], fault[1], {**no_store, **({'retry-after': '1'} if fault[0] == 429 else {})})
+        if (method == 'GET' and comment_id is None) or (method == 'POST' and comment_id is None) or (method == 'DELETE' and comment_id is not None):
+            pass
+        else:  # no edit, no replies: anything else is not a route
+            return self.reply(route, 404, {'error': 'not_found'}, no_store)
+        story = self.stories.get(story_id) if STORY_ID.fullmatch(story_id) and story_id not in self.tombstones else None
+        admin, linked = self.access.get(uid) == 'admin', self.linked(uid) is not None
+        stored = self.comments.setdefault(story_id, {}) if story else {}
+        if method == 'GET':
+            if story is None:
+                return self.reply(route, 404, {'error': 'story_not_found'}, no_store)
+            found = sorted(stored.values(), key=lambda item: (item['createdAt'], item['id']))[:COMMENT_LIMITS['per_story']]
+            return self.reply(route, 200, {'comments': [self.comment_view(uid, item) for item in found]}, no_store)
+        if method == 'POST':
+            if not linked:
+                return self.reply(route, 403, {'error': 'not_linked'}, no_store)
+            try:
+                raw = json.loads(request.post_data or 'null')
+            except ValueError:
+                raw = None
+            if len(request.post_data_buffer or b'') > 16384:
+                return self.reply(route, 413, {'error': 'request_too_large'}, no_store)
+            if (not isinstance(raw, dict) or set(raw) != {'id', 'language', 'body'} or not isinstance(raw['id'], str) or not STORY_ID.fullmatch(raw['id'])
+                    or raw['language'] not in STORY_LANGUAGES or not isinstance(raw['body'], str)):
+                return self.reply(route, 400, {'error': 'validation', 'code': 'request_invalid'}, no_store)
+            body = raw['body'].replace('\r\n', '\n').replace('\r', '\n').strip()
+            if not body or '\u0000' in body or len(body) > COMMENT_LIMITS['text'] or re.search('[\ud800-\udfff]', body):
+                return self.reply(route, 400, {'error': 'validation', 'code': 'text_invalid'}, no_store)
+            if story is None:
+                return self.reply(route, 404, {'error': 'story_not_found'}, no_store)
+            existing = stored.get(raw['id'])
+            if existing:
+                if existing['authorUid'] == uid and existing['body'] == body and existing['language'] == raw['language']:
+                    return self.reply(route, 200, {'comment': self.comment_view(uid, existing), 'commentCount': len(stored)}, no_store)
+                return self.reply(route, 409, {'error': 'comment_exists'}, no_store)
+            if len(stored) >= COMMENT_LIMITS['per_story']:
+                return self.reply(route, 409, {'error': 'comments_limit'}, no_store)
+            created = self.now_iso()
+            stored[raw['id']] = {'schema': 'familyTree/story-comment@1', 'id': raw['id'], 'storyId': story_id, 'authorUid': uid,
+                                 'language': raw['language'], 'body': body, 'createdAt': created, 'version': 1}
+            return self.reply(route, 201, {'comment': self.comment_view(uid, stored[raw['id']]), 'commentCount': len(stored)}, no_store)
+        # DELETE
+        if story is None:
+            return self.reply(route, 404, {'error': 'story_not_found'}, no_store)
+        existing = stored.get(comment_id)
+        if existing is None:
+            return self.reply(route, 404, {'error': 'comment_not_found'}, no_store)
+        if not admin:
+            if not linked:
+                return self.reply(route, 403, {'error': 'not_linked'}, no_store)
+            if existing['authorUid'] != uid:
+                return self.reply(route, 403, {'error': 'forbidden'}, no_store)
+        del stored[comment_id]
+        return self.reply(route, 200, {'commentCount': len(stored)}, no_store)
 
     def answer_stories(self, route, request, uid, relative, query):
         no_store = {'cache-control': 'no-store'}
         if not self.stories_enabled:
             return self.reply(route, 404, {'error': 'not_found'}, no_store)
+        sub = re.fullmatch(r'stories/([^/]+)/comments(?:/([^/]+))?', relative)
+        if sub:  # STORY-037
+            return self.answer_comments(route, request, uid, sub.group(1), sub.group(2))
         if request.method in ('POST', 'PUT', 'DELETE'):
             return self.write_story(route, request, uid, relative, query)
         if request.method != 'GET':
@@ -683,6 +779,7 @@ class FamilyMock:
         if previous['version'] != int(version):
             return self.reply(route, 409, {'error': 'version_conflict'}, no_store)
         del self.stories[story_id]
+        self.comments.pop(story_id, None)  # the comments go with the story (STORY-037)
         self.drop_objects(f'{FINAL}/{story_id}/')  # the objects of the photos go with the story
         self.tombstones[story_id] = previous['authorUid']
         return self.reply(route, 204, b'', no_store)

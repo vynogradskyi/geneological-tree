@@ -22,5 +22,6 @@ echo "== Запись семейной истории: создание, чер�
 echo "== Photos of a family story: upload, limits, gallery, clean-up, sign-out (STORY-034)"; "$PY" tests/test_story_photos_e2e.py
 echo "== Marks @ in the text of a family story: suggestions, button, objects, participants, draft, phones (STORY-035)"; "$PY" tests/test_story_mentions_e2e.py
 echo "== Tab «Family stories» with the people filter: switch, cards, filter, address, add, guest, sign-out, errors, languages, keyboard (STORY-036)"; "$PY" tests/test_stories_tab_e2e.py
+echo "== Comments on a family story: list, form, errors and retry, delete, text only, counters, no link, guest, sign-out, languages, widths, keyboard (STORY-037)"; "$PY" tests/test_story_comments_e2e.py
 git diff --check
 echo "Все проверки пройдены."

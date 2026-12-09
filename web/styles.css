@@ -298,3 +298,51 @@ body.view-stories #viewport,body.view-stories #desktop-search,body.view-stories 
 .mobile-view .stories-add-wrap .story-write-slot{pointer-events:auto}
 .mobile-view .stories-add-wrap .story-add{min-height:48px;padding:10px 22px;border-radius:24px;font-size:16px;box-shadow:0 3px 20px #17351e40}
 .mobile-view .stories-tab-sub{display:none}
+
+/* Comments on a family story (STORY-037, design-rules «Комментарии»): the counter of a row, the list, the form. */
+.story-row-counts{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-top:2px;font-size:13px;color:var(--muted)}
+.story-count{display:inline-flex;align-items:center;gap:5px}
+.story-count-icon{width:18px;height:18px;flex:none}
+.story-comments{border-top:1px solid var(--border);padding-top:18px;margin-top:8px;scroll-margin-bottom:24px}
+.comments-title{margin:0 0 10px;font-size:18px;line-height:1.3;overflow-wrap:anywhere}
+.comment-list{list-style:none;margin:0;padding:0}
+.comment{padding:12px 0}
+.comment+.comment{border-top:1px solid #edf0ea}
+.comment-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-width:0}
+.comment-head .mini-card{max-width:100%}
+.comment-date{font-size:12px;color:var(--muted)}
+.comment-you{font-size:11px;background:#e8efe5;color:#406044;padding:2px 6px;border-radius:4px}
+.comment-delete{margin-left:auto;min-height:44px;min-width:44px;padding:6px 12px;font-size:13px;color:#863c2d;border-color:#d9b8ae}
+.comment-text{margin:4px 0 0;font-size:15px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}
+.comment-confirm,.comment-delete-error{margin:10px 0 0;padding:10px 12px;border-left:3px solid #b14a33;background:#fff1e9;font-size:14px;line-height:1.5;color:#863c2d}
+.comment-confirm p{margin:0 0 8px}
+.comment-confirm-actions{display:flex;flex-wrap:wrap;gap:8px}
+.comment-confirm-actions button,.comment-retry,.comments-retry{min-height:44px}
+.comment-confirm-danger{background:#9b3b2b;border-color:#9b3b2b;color:#fff;font-weight:700}
+.comment-confirm-danger:hover:not(:disabled){background:#863c2d}
+.comment-confirm[hidden],.comment-delete-error[hidden],.comment-field-error[hidden],.comment-failure[hidden],.comment-counter[hidden]{display:none}
+.comments-empty{margin:0 0 12px;color:var(--muted);font-size:14px}
+.comments-error{margin:0 0 12px;padding:12px 14px;border-left:3px solid #b14a33;background:#fff1e9;font-size:14px;line-height:1.5}
+.comments-error p{margin:0 0 8px}
+.comment-skeletons{display:flex;flex-direction:column;gap:6px}
+.comment-skeleton{display:flex;flex-direction:column;gap:7px;padding:12px 0}
+.comment-skeleton .skeleton-line{display:block;height:12px;border-radius:4px;margin-inline:0}
+.comment-skeleton-meta{width:35%}
+.comment-skeleton-text{width:100%}
+.comment-skeleton-text.short{width:70%}
+.comment-form{display:flex;flex-direction:column;gap:6px;margin:10px 0 18px;min-width:0;scroll-margin-bottom:24px}
+.comment-label{font-size:13px;font-weight:700;color:var(--muted)}
+.comment-input{display:block;width:100%;min-height:92px;max-height:50vh;padding:10px 12px;border:1px solid #cfdacb;border-radius:7px;background:#fff;font:inherit;font-size:16px;line-height:1.5;resize:vertical;white-space:pre-wrap;overflow-wrap:anywhere}
+.comment-input:focus-visible{outline:3px solid #c08b32;outline-offset:2px}
+.comment-input[aria-invalid="true"]{border-color:#b14a33;box-shadow:0 0 0 2px #b14a3322}
+.comment-field-error{margin:0;font-size:14px;line-height:1.45;color:#863c2d}
+.comment-failure{padding:10px 12px;border-left:3px solid #b14a33;background:#fff1e9;font-size:14px;line-height:1.5;color:#863c2d}
+.comment-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px}
+.comment-hint{flex:1 1 220px;min-width:0;font-size:13px;line-height:1.45;color:var(--muted)}
+.comment-counter{font-size:13px;color:var(--muted);white-space:nowrap}
+.comment-counter.over{color:#863c2d;font-weight:700}
+.comment-send{min-height:44px;min-width:44px;padding:8px 20px}
+.comment-form-slot[hidden]{display:none}
+.comment-form-slot:has(.self-link-notice){margin:10px 0 0}
+.person-dialog{scroll-padding-top:64px;scroll-padding-bottom:24px}
+@media(max-height:480px){.comment-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.comment-input{height:60px;min-height:60px}.person-dialog{scroll-padding-top:60px;scroll-padding-bottom:8px}.comment-form{margin-bottom:8px}.mobile-view .person-dialog:has(.comment-input:focus){scroll-padding-top:8px}.mobile-view .person-dialog:has(.comment-input:focus) .dialog-bar{position:static}}

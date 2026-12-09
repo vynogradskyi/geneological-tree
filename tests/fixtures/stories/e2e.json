@@ -1,6 +1,6 @@
 {
   "schema": "familyTree/story-e2e@1",
-  "description": "Synthetic stories for the browser tests of STORY-032 (tests/family_mock.py, tests/test_e2e.py): invented texts only, people of tests/fixtures/e2e. Stored form ($defs/story) with authorUid of the mock accounts; u-gone is linked to the person_0099 that is not in the tree (an author without a card), person_0099 in a story is a removed person. person_0012 has one whose title and text equal interface texts (Rodzina, Historia i uwagi); person_0003 has 5 stories, person_0005 3, person_0007 1 (a story shared with person_0005), person_0011 none.",
+  "description": "Synthetic stories for the browser tests of STORY-032 (tests/family_mock.py, tests/test_e2e.py): invented texts only, people of tests/fixtures/e2e. Stored form ($defs/story) with authorUid of the mock accounts; u-gone is linked to the person_0099 that is not in the tree (an author without a card), person_0099 in a story is a removed person. person_0012 has one whose title and text equal interface texts (Rodzina, Historia i uwagi); person_0003 has 5 stories, person_0005 3, person_0007 1 (a story shared with person_0005), person_0011 none. STORY-037: `comments` (stored form of $defs/comment with authorUid): the story e2eStory000000000005 has three comments of different authors (u-admin, u-member, and u-gone whose card left the tree), e2eStory000000000003 has one of the unlinked u-member2 with markup, line breaks and a word of 80 characters; the other stories have none.",
   "stories": [
     {
       "schema": "familyTree/story@1",
@@ -484,6 +484,40 @@
       "updatedAt": "2026-11-11T10:00:00.000Z",
       "updatedBy": "u-member",
       "version": 1
+    }
+  ],
+  "comments": [
+    {
+      "id": "e2eComment0000000001",
+      "storyId": "e2eStory000000000005",
+      "authorUid": "u-admin",
+      "language": "pl",
+      "body": "Pamiętam ten wyjazd nad morze.\nByło pięknie.",
+      "createdAt": "2026-11-05T10:00:00.000Z"
+    },
+    {
+      "id": "e2eComment0000000002",
+      "storyId": "e2eStory000000000005",
+      "authorUid": "u-member",
+      "language": "pl",
+      "body": "Dziękuję! Zdjęcia znajdę w pudle.",
+      "createdAt": "2026-11-05T11:30:00.000Z"
+    },
+    {
+      "id": "e2eComment0000000003",
+      "storyId": "e2eStory000000000005",
+      "authorUid": "u-gone",
+      "language": "uk",
+      "body": "Це було чудове літо.",
+      "createdAt": "2026-11-06T09:15:00.000Z"
+    },
+    {
+      "id": "e2eComment0000000004",
+      "storyId": "e2eStory000000000003",
+      "authorUid": "u-member2",
+      "language": "uk",
+      "body": "Привіт!\n<img src=x onerror=\"window.__xss=1\"><script>window.__xss=1</script>\nabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij",
+      "createdAt": "2026-11-04T08:00:00.000Z"
     }
   ]
 }

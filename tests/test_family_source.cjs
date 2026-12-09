@@ -198,7 +198,7 @@ function sessionOf(fake,{flag=false,fetchStatus=200,body=config}={}){
   same(found.map(story=>story.id),mine.map(story=>story.id));
   same(log.map(item=>item.url),[first,first+'&cursor=c2']);
   for(const item of log){assert.equal(item.init.headers.Authorization,'Bearer tok');assert.equal(item.init.cache,'no-store');assert.equal(item.init.credentials,'omit');assert.equal(item.init.headers['If-None-Match'],undefined);}
-  same(Object.keys(found[0]).sort(),['authorPersonId','body','canEdit','createdAt','id','language','participants','photos','title','version']);  // no UID of the author; the version is what a change is based on (STORY-033)
+  same(Object.keys(found[0]).sort(),['authorPersonId','body','canEdit','commentCount','createdAt','id','language','participants','photos','title','version']);  // no UID of the author; the version is what a change is based on (STORY-033)
   assert.equal(found.find(story=>story.title==='Wakacje z wnuczką').body.find(s=>s.type==='mention').text,'wnuczka Zosia');
   for(const [status,type] of [[401,'auth'],[403,'forbidden'],[404,'notfound'],[429,'rate'],[503,'server']])await rejects(transportOf(()=>reply(status,{})).transport.stories('person_0003'),type);
   await rejects(transportOf(()=>{throw new TypeError('Failed to fetch');}).transport.stories('person_0003'),'network');
@@ -277,9 +277,10 @@ function sessionOf(fake,{flag=false,fetchStatus=200,body=config}={}){
    assert.equal(none.log.length,0);
   }
   {  // a request that does not answer in time is a failure of the network; limitTo shortens the limit
-   const slow=transportOf(()=>new Promise(()=>{}),{timeout:20});
+   const never=(url,init)=>new Promise((resolve,reject)=>init.signal.addEventListener('abort',()=>reject(new Error('aborted'))));  // a request that does not answer; the time limit aborts it, as fetch does
+   const slow=transportOf(never,{timeout:20});
    await rejects(slow.transport.createStory(body),'network');
-   const quick=transportOf(()=>new Promise(()=>{}),{timeout:60000});quick.transport.limitTo(20);await rejects(quick.transport.createStory(body),'network');
+   const quick=transportOf(never,{timeout:60000});quick.transport.limitTo(20);await rejects(quick.transport.createStory(body),'network');
   }
   {  // the adapter: writes are never cached or shared, a guest has none, an answer after the session was closed is stale
    let asked=0;const family=new S.GenealogySource(transportOf(()=>{asked++;return reply(201,{story:view});}).transport,{decode:async()=>{},createUrl:()=>'blob:x',revokeUrl(){}});
@@ -292,6 +293,73 @@ function sessionOf(fake,{flag=false,fetchStatus=200,body=config}={}){
    let meAsked=0;const me={schema:'familyTree/me@1',personId:'person_0003',linkSource:'admin',isAdmin:false,canEditTree:false,stories:true};
    const checked=new S.GenealogySource(transportOf(apiHandler({[`https://api.example${P}/me`]:()=>{meAsked++;return reply(200,me);}})).transport,{decode:async()=>{},createUrl:()=>'blob:x',revokeUrl(){}});
    await checked.me();await checked.recheckAccount();await checked.recheckAccount();assert.equal(meAsked,3);await checked.me();assert.equal(meAsked,3);
+  }
+ }
+ {  // the comments of a story (STORY-037): GET / POST / DELETE, the answers checked field by field, every failure a typed SourceError
+  const stored=JSON.parse(read('tests/fixtures/stories/e2e.json')),story=stored.stories.find(item=>item.id==='e2eStory000000000005'),id=story.id,base=`https://api.example${P}/stories/${id}/comments`;
+  const view=item=>({schema:'familyTree/story-comment@1',id:item.id,storyId:item.storyId,language:item.language,body:item.body,createdAt:item.createdAt,authorPersonId:item.authorUid==='u-gone'?null:'person_0003',mine:item.authorUid==='u-member',canDelete:item.authorUid==='u-member'});
+  const mine=stored.comments.filter(item=>item.storyId===id).map(view);
+  {  // GET: oldest first even if the answer is not, the token, no cache; nothing but the fields the screen reads is kept
+   const {transport,log}=transportOf(()=>reply(200,{comments:[...mine].reverse()}));
+   const found=await transport.comments(id);
+   same(found.map(item=>item.id),mine.map(item=>item.id));assert.equal(log[0].url,base);assert.equal(log[0].init.method,undefined);
+   assert.equal(log[0].init.headers.Authorization,'Bearer tok');assert.equal(log[0].init.cache,'no-store');assert.equal(log[0].init.credentials,'omit');assert.equal(log[0].init.headers['If-None-Match'],undefined);
+   same(Object.keys(found[0]).sort(),['authorPersonId','body','canDelete','createdAt','id','language','mine','storyId']);assert.equal(found[2].authorPersonId,null);
+   assert.equal(Object.isFrozen(found[0]),true);
+   await transport.comments(id);assert.equal(log.length,2);assert.equal(log[1].init.headers['If-None-Match'],undefined);  // never cached, no ETag
+  }
+  {  // POST: exactly {id, language, body}; the answer is the comment and the number of comments now
+   const sent={id:'AbCdEfGhIjKlMnOpQrSt',language:'uk',body:'Дякую!\nДо зустрічі'};
+   const answer={comment:{...mine[0],id:sent.id,body:sent.body,language:'uk'},commentCount:4};
+   const {transport,log}=transportOf(()=>reply(201,answer));
+   const saved=await transport.createComment(id,sent);
+   assert.equal(saved.comment.id,sent.id);assert.equal(saved.commentCount,4);assert.equal(log[0].url,base);assert.equal(log[0].init.method,'POST');
+   assert.equal(log[0].init.headers['Content-Type'],'application/json');same(JSON.parse(log[0].init.body),sent);assert.equal(log[0].init.cache,'no-store');
+   assert.equal((await transportOf(()=>reply(200,answer)).transport.createComment(id,sent)).commentCount,4);  // the repeat of the same comment: 200
+   const none=transportOf(()=>{throw new Error('no request');});
+   for(const bad of [null,{},{...sent,extra:1},{id:'short',language:'pl',body:'x'},{language:'pl',body:'x'}])await rejects(none.transport.createComment(id,bad),'validation');
+   await rejects(none.transport.createComment('short',sent),'notfound');await rejects(none.transport.comments('../me'),'notfound');assert.equal(none.log.length,0);
+  }
+  {  // DELETE: the address of the comment, the number of comments now; a repeat is 404 comment_not_found
+   const {transport,log}=transportOf(()=>reply(200,{commentCount:2}));
+   same(await transport.deleteComment(id,mine[1].id),{commentCount:2});assert.equal(log[0].url,`${base}/${mine[1].id}`);assert.equal(log[0].init.method,'DELETE');assert.equal(log[0].init.body,undefined);
+   const error=await rejects(transportOf(()=>reply(404,{error:'comment_not_found'})).transport.deleteComment(id,mine[1].id),'notfound');assert.equal(error.code,'comment_not_found');
+   await rejects(transportOf(()=>{throw new Error('no request');}).transport.deleteComment(id,'short'),'notfound');
+  }
+  {  // every failure is a typed SourceError with the code of the server
+   const request={id:'AbCdEfGhIjKlMnOpQrSt',language:'pl',body:'x'};
+   const failing=(status,answer)=>transportOf(()=>reply(status,answer)).transport.createComment(id,request);
+   let error=await rejects(failing(400,{error:'validation',code:'text_invalid'}),'validation');assert.equal(error.code,'text_invalid');
+   error=await rejects(failing(403,{error:'not_linked'}),'forbidden');assert.equal(error.code,'not_linked');
+   error=await rejects(failing(403,{error:'forbidden'}),'forbidden');assert.equal(error.code,'forbidden');
+   error=await rejects(failing(404,{error:'story_not_found'}),'notfound');assert.equal(error.code,'story_not_found');
+   error=await rejects(failing(409,{error:'comment_exists'}),'conflict');assert.equal(error.code,'comment_exists');
+   error=await rejects(failing(409,{error:'comments_limit'}),'conflict');assert.equal(error.code,'comments_limit');
+   await rejects(failing(413,{error:'request_too_large'}),'toolarge');await rejects(failing(429,{error:'rate_limited'}),'rate');await rejects(failing(401,{}),'auth');
+   for(const status of [500,503])await rejects(failing(status,{error:'unavailable'}),'server');
+   await rejects(transportOf(()=>{throw new TypeError('Failed to fetch');}).transport.comments(id),'network');
+   for(const status of [403,404,429,503])await rejects(transportOf(()=>reply(status,{})).transport.comments(id),status===403?'forbidden':status===404?'notfound':status===429?'rate':'server');
+   // answers that are not what they say are corrupt: never drawn
+   const ok=mine[0];
+   for(const bad of [{...ok,schema:'x'},{...ok,id:'short'},{...ok,storyId:'e2eStory000000000003'},{...ok,language:'de'},{...ok,body:''},{...ok,body:'x'.repeat(2001)},{...ok,createdAt:'yesterday'},
+     {...ok,authorPersonId:'Anna'},{...ok,mine:'yes'},{...ok,canDelete:undefined}])await rejects(transportOf(()=>reply(200,{comments:[bad]})).transport.comments(id),'corrupt');
+   await rejects(transportOf(()=>reply(200,{comments:{}})).transport.comments(id),'corrupt');await rejects(transportOf(()=>reply(200,'not json')).transport.comments(id),'corrupt');
+   await rejects(transportOf(()=>reply(200,{comments:Array.from({length:201},(_,index)=>({...ok,id:String(index).padStart(20,'c')}))})).transport.comments(id),'corrupt');
+   for(const bad of [{comment:ok},{comment:ok,commentCount:-1},{comment:ok,commentCount:1.5},{comment:ok,commentCount:'2'},{commentCount:2},{comment:{...ok,body:''},commentCount:1}])await rejects(transportOf(()=>reply(201,bad)).transport.createComment(id,request),'corrupt');
+   for(const bad of [{},{commentCount:-1},{commentCount:0.5},{commentCount:null}])await rejects(transportOf(()=>reply(200,bad)).transport.deleteComment(id,ok.id),'corrupt');
+  }
+  {  // commentCount of a story view: missing is 0 (a platform before this story), a negative or fractional one is corrupt
+   const {authorUid,updatedBy,...rest}=story,base2={...rest,authorPersonId:'person_0003',canEdit:false};
+   assert.equal(Family.story(base2).commentCount,0);assert.equal(Family.story({...base2,commentCount:7}).commentCount,7);assert.equal(Family.story({...base2,commentCount:0}).commentCount,0);
+   for(const bad of [-1,1.5,'3',null,Infinity,NaN])assert.throws(()=>Family.story({...base2,commentCount:bad}),error=>error.type==='corrupt');
+  }
+  {  // the adapter: never cached, a guest has none, an answer after the session was closed is stale
+   let asked=0;const family=new S.GenealogySource(transportOf(()=>{asked++;return reply(200,{comments:mine});}).transport,{decode:async()=>{},createUrl:()=>'blob:x',revokeUrl(){}});
+   await family.comments(id);await family.comments(id);assert.equal(asked,2);
+   const guest=new S.GenealogySource(new S.StaticSource({fetchImpl:async()=>{throw new Error('no request');}}));
+   for(const call of [()=>guest.comments(id),()=>guest.createComment(id,{}),()=>guest.deleteComment(id,'AbCdEfGhIjKlMnOpQrSt')])await rejects(call(),'notfound');
+   let release;const held=new S.GenealogySource({comments:()=>new Promise(resolve=>{release=resolve;})});
+   const late=held.comments(id);held.reset();release([]);const stale=await rejects(late,'network');assert.equal(stale.stale,true);
   }
  }
  {  // the texts of web/family-stories.js: a mention shows its own text, else the name of the card now, else the saved name
