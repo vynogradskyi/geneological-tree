@@ -6,7 +6,7 @@
   var body = document.body, remove = function () { body.classList.remove('guest-view'); };
   var signedBefore = false;
   try { signedBefore = localStorage.getItem('familyTree.signedIn') === '1'; } catch (error) { /* storage blocked: a guest */ }
-  if (location.protocol === 'file:' || signedBefore) return;
+  if (signedBefore) return;  // the offline package (file://) is a guest view too since STORY-040
   body.classList.add('guest-view');
   window.addEventListener('error', function (event) {
     if (/\/web\/[^/]+\.js/.test(event.filename || '')) remove();

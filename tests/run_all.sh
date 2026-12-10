@@ -11,6 +11,7 @@ echo "== Контракт чтения API семьи familyTree/view@1 (STORY-0
 echo "== Эталон записи и общий контракт write-cases (STORY-024)"; "$PY" tests/test_write_model.py
 echo "== Сборка для Firebase"; "$PY" tests/test_hosted_build.py
 echo "== Снимок сайта из выгрузки Firestore = из Data/ (STORY-024)"; "$PY" tests/test_snapshot_source.py
+echo "== Reduced guest snapshot: allow-list, markers of removed fields, exact file set, notes with a date, portraits, hosted CI v4 (STORY-040)"; "$PY" tests/test_guest_snapshot_reduced.py
 echo "== Контракт семейных историй (STORY-029)"; "$PY" tests/test_story_model.py
 echo "== Истории не попадают в снимок, file://-пакет и Git (STORY-029)"; "$PY" tests/test_story_privacy.py
 echo "== Import of the story drafts: plan, dry run, stop on mismatch, repeat (STORY-028)"; "$PY" tests/test_story_import.py
@@ -25,6 +26,7 @@ echo "== Marks @ in the text of a family story: suggestions, button, objects, pa
 echo "== Tab «Family stories» with the people filter: switch, cards, filter, address, add, guest, sign-out, errors, languages, keyboard (STORY-036)"; "$PY" tests/test_stories_tab_e2e.py
 echo "== Comments on a family story: list, form, errors and retry, delete, text only, counters, no link, guest, sign-out, languages, widths, keyboard (STORY-037)"; "$PY" tests/test_story_comments_e2e.py
 echo "== Likes on a family story: heart, errors, quick presses, one like per person, line and list of the likers, counters, no link, guest, sign-out, languages, widths, keyboard (STORY-038)"; "$PY" tests/test_story_likes_e2e.py
+echo "== Reduced guest snapshot in the browser: same view as the full one, years rules, request log, family mode, file:// package (STORY-040)"; "$PY" tests/test_guest_reduced_e2e.py
 echo "== Guest view: shield cards, painted paper, vines, zoom, keyboard, tooltip, fonts, contrast (STORY-039)"; "$PY" tests/test_guest_view_e2e.py
 git diff --check
 echo "Все проверки пройдены."

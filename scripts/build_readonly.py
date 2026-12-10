@@ -1,18 +1,21 @@
 """Build the read-only site into output/hosting (plus a ZIP of it). Nothing enters Git.
 
+The site, the ZIP and the `file://` package carry one reduced payload, the guest snapshot v4 (STORY-040, see
+scripts/static_snapshot.py): no Details, no full dates, no original portraits, no data/tree*.json. The owner's complete private copy is the
+Firestore export (and Data/), never the site folder.
+
 Source of the records: Data/ while it is the source of truth; after the switch to Firestore (STORY-024) only a
 Firestore export bundle (`npm run family:export` in platform), passed as `bundle`. Photos come from Data/Photos
 until they move to Cloud Storage (STORY-023); the review journal (open questions, photo credits) from Data/Project.
 """
 from datetime import datetime
-from pathlib import Path, PurePosixPath
-import shutil
+from pathlib import Path
 import tempfile
 import zipfile
 
 import family_store
 import firestore_model
-from build_html import build_payload, write_payload
+from build_html import build_payload
 import static_snapshot
 from readonly_assets import prepare_viewer, write_manifest
 
@@ -45,27 +48,19 @@ def build_snapshot(root=ROOT, bundle=None, allow_emulator=False):
     else:
         data, translations, version, documents = snapshot_records(root, bundle, allow_emulator)
         payload = build_payload(root, data, translations=translations)
+    if documents is None:  # the same documents Firestore would hold for these records
+        documents = firestore_model.to_documents(payload['data'], payload['translations'], family_store.load_review(root))
+    # The reduced guest files first, in memory: a field that is not allowed or a date in a year note stops the build here,
+    # before any folder is made (STORY-040). The full payload is never written to the site.
+    view_files = static_snapshot.build(documents, payload, config=static_snapshot.web_config(root))
     output = root / 'output/hosting'
     output.mkdir(parents=True, exist_ok=True)
     release = Path(tempfile.mkdtemp(
         prefix=datetime.now().strftime('familytree-%Y%m%d-%H%M%S-'), dir=output))
     site = release / 'site'
     prepare_viewer(root, site)
-    write_payload(site, payload)
-    if documents is None:  # the same documents Firestore would hold for these records
-        documents = firestore_model.to_documents(payload['data'], payload['translations'], family_store.load_review(root))
-    view_files, originals = static_snapshot.build(documents, payload, schema=static_snapshot.schema(root),
-                                                      config=static_snapshot.web_config(root))
     static_snapshot.write(site, view_files)
-    photos = {p['photo'] for p in payload['data']['people'] if p['photo']}
-    for photo in sorted(photos):
-        source = family_store.photo_file(root, photo).resolve()
-        if not source.is_relative_to((root / family_store.PHOTOS).resolve()):
-            raise ValueError('Photo points outside Data/Photos')
-        destination = site / PurePosixPath(photo)
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(source, destination)
-    write_manifest(site, photos, view_files)
+    write_manifest(site, (), view_files, version=static_snapshot.MANIFEST_VERSION)
     archive = release / 'familytree-readonly.zip'
     with zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED) as zipped:
         for path in sorted(site.rglob('*')):

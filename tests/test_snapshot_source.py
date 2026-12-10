@@ -55,7 +55,7 @@ class SnapshotFromFirestoreTest(unittest.TestCase):  # TC-STORY-024-05
             raw = path.read_bytes()
             if name.endswith('.json') or name == DATA_FILE:
                 text = raw.decode()
-                value = json.loads(text.removeprefix('window.GENEALOGY = ').rstrip().removesuffix(';'))
+                value = json.loads(text.removeprefix('window.GENEALOGY_GUEST = ').removeprefix('window.GENEALOGY = ').rstrip().removesuffix(';'))
                 if isinstance(value, dict):
                     value.pop('updatedOn', None)
                     if 'files' in value:  # the manifest hashes the JSON bytes; compared through the files themselves
@@ -86,8 +86,8 @@ class SnapshotFromFirestoreTest(unittest.TestCase):  # TC-STORY-024-05
         with self.assertRaises(SystemExit):  # an emulator export never builds the family site by default
             build_readonly(self.root, self.bundle)
 
-    def test_TC_STORY_021_08_guest_snapshot_v3_holds_the_api_views_and_a_manifest_with_every_hash(self):
-        """The files of data/view are what the family API sends; the manifest (format 3) hashes every data and media file."""
+    def test_TC_STORY_021_08_guest_snapshot_v4_holds_the_reduced_api_views_and_a_manifest_with_every_hash(self):
+        """STORY-040: the files of data/view are the API views reduced to the guest card; the manifest (format 4) hashes every file."""
         import firestore_model
         import family_store
         import static_snapshot
@@ -96,25 +96,43 @@ class SnapshotFromFirestoreTest(unittest.TestCase):  # TC-STORY-024-05
         from readonly_assets import MANIFEST
         site, _, payload = build_readonly(self.root)
         manifest = json.loads((site / MANIFEST).read_text())
-        self.assertEqual(manifest['version'], 3)
+        self.assertEqual(manifest['version'], 4)
         documents = firestore_model.to_documents(payload['data'], payload['translations'], family_store.load_review(self.root))
         views = view_model.all_views(documents)
         expected = json.loads((ROOT / 'tests/fixtures/firestore/expected-view.json').read_text())['views']
-        for api_path, view in views.items():
-            name = static_snapshot.view_path(api_path)
-            self.assertEqual((site / name).read_bytes(), static_snapshot.dumps(view), name)
-            self.assertEqual(json.loads((site / name).read_text()), expected[api_path], 'the contract fixture of the API')
+        P = view_model.API_PREFIX
+        self.assertEqual({k for k in views if '/details' in k}, {k for k in expected if '/details' in k})  # the API still has Details
+        # The guest views are the API views cut to the allow-list (written out here independently of the builder).
+        keep = ('firstName', 'lastName', 'birthYear', 'deathYear', 'isLiving', 'birthDateNote', 'deathDateNote')
+        def card(source):
+            result = {k: source[k] for k in keep if source.get(k) not in (None, '', [], {})}
+            if (source.get('birthPlace') or {}).get('city'):
+                result['birthPlace'] = {'city': source['birthPlace']['city']}
+            return result
+        tree = json.loads((site / f'{static_snapshot.VIEW_DIR}/tree.json').read_text())
+        api_tree = expected[f'{P}/tree']
+        self.assertEqual(tree['people'], {pid: {k: p[k] for k in ('Mommy', 'Daddy', 'siblings', 'hasPortrait') if k in p} for pid, p in api_tree['people'].items()})
+        self.assertEqual(tree['relationships'], [{k: r[k] for k in ('id', 'type', 'personIds', 'status', 'previousRelationshipId') if k in r} for r in api_tree['relationships']])
+        for lang in ('pl', 'ru', 'en', 'uk'):
+            guest = json.loads((site / f'{static_snapshot.VIEW_DIR}/people.{lang}.json').read_text())
+            api = expected[f'{P}/people?lang={lang}']['people']
+            self.assertEqual(set(guest['people']), set(api))
+            for pid, person in guest['people'].items():
+                self.assertEqual({k: v for k, v in person.items() if k not in ('id', 'translation')}, card(api[pid]), (lang, pid))
+                self.assertEqual(person['id'], pid)
         meta = json.loads((site / static_snapshot.META).read_text())
+        self.assertEqual(meta['schema'], 'familyTree/guest-snapshot@2')
         self.assertEqual(meta['treeVersion'], views[f'{view_model.API_PREFIX}/tree']['version'])
         self.assertEqual(meta['documentsVersion'], firestore_model.documents_version(documents))
         self.assertEqual(set(meta['portraits']), {'person_0001'})
         portrait = meta['portraits']['person_0001']
-        self.assertEqual(portrait['original'], 'photos/person_0001.png')
+        self.assertEqual(set(portrait), {'thumb', 'width', 'height'})  # no original (D3)
         self.assertTrue((site / portrait['thumb']).is_file() and portrait['thumb'] in manifest['files'])
         for name, digest in manifest['files'].items():  # every file of the manifest is there and matches its hash
             self.assertEqual(hashlib.sha256((site / name).read_bytes()).hexdigest(), digest, name)
         on_disk = {p.relative_to(site).as_posix() for folder in ('data', 'photos') for p in (site / folder).rglob('*') if p.is_file()}
         self.assertEqual(on_disk | {DATA_FILE}, set(manifest['files']), 'nothing of the data or media is outside the manifest')
+        self.assertFalse(any(n.startswith('data/view/details/') or n.startswith('data/tree') or n == 'photos/person_0001.png' for n in on_disk))
         self.assertLessEqual(len(manifest['files']), static_snapshot.MAX_FILES)
 
     def test_after_switch_only_explicit_bundle_and_no_deploy_without_command(self):
@@ -147,7 +165,8 @@ class SnapshotFromFirestoreTest(unittest.TestCase):  # TC-STORY-024-05
                     publish_family.main(argv, self.root)
             publish_family.main(['--build-only', '--bundle', str(self.bundle), '--allow-emulator'], self.root)
             deploy.assert_not_called()
-            self.assertTrue((self.root / 'output/firebase/site/data/tree.json').is_file())
+            self.assertTrue((self.root / 'output/firebase/site/data/view/tree.json').is_file())
+            self.assertFalse((self.root / 'output/firebase/site/data/tree.json').exists())  # STORY-040: one reduced payload
             self.assertFalse((self.root / publish_family.PUBLISHED).exists())
             cloud = json.loads(self.bundle.read_text())
             cloud['source']['emulator'] = False

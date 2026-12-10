@@ -486,7 +486,7 @@ class Comments(test_e2e.FamilyCase):
         ui.page.evaluate('window.GENEALOGY_TEST_HOOKS.accountReady()')
 
     def test_TC_STORY_037_07_a_guest_has_no_comments_and_makes_no_request(self):
-        ui = self.family().open()
+        ui = self.family(base=test_e2e.URL_FAMILY_V3).open()  # the older guest page opens Details from the site (snapshot v3 of before STORY-040)
         ui.open_details(ME)
         self.assertEqual(ui.page.locator('.story-comments, [data-stories-section]').count(), 0)
         ui.page.select_option('#person-language-select', 'en')

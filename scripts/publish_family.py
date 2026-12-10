@@ -37,7 +37,7 @@ def build_translation_update(root=ROOT, fetch=download):
     root=Path(root);site=root/'output/firebase/translations-candidate'
     build_hosted(SOURCE,site,root,fetch)
     if json.loads((site/MANIFEST).read_text()).get('version')!=2:
-        raise ValueError('The live site holds the guest snapshot v3 (data/view): publish it whole from a Firestore export '
+        raise ValueError('The live site holds the guest snapshot v3 or v4 (data/view): publish it whole from a Firestore export '
                          '(--bundle); --translations-only changes only the offline snapshot v2.')
     payload=read_json_payload(site);before=copy.deepcopy(payload['data'])
     people={p['id']:p for p in payload['data']['people']}

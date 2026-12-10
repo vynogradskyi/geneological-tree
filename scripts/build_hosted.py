@@ -26,8 +26,12 @@ PHOTO_PATH = re.compile(r'photos/[A-Za-z0-9_.-]+\.(?:png|jpg|jpeg|webp|gif)', re
 THUMB_PATH = re.compile(r'photos/thumb/[0-9a-f]{12}\.jpg')
 VIEW_PATH = re.compile(r'data/view/(?:meta|tree|config|people\.(?:pl|ru|en|uk))\.json'
                        r'|data/view/details/(?:pl|ru|en|uk)/person_[0-9]{4,}\.json')
-MAX_FILES = {2: 2000, 3: static_snapshot.MAX_FILES}
-SUPPORTED = (2, 3)  # 2: offline snapshot and data/tree*.json; 3: the same plus the guest snapshot data/view
+GUEST_PATH = re.compile(r'data/view/(?:meta|tree|config|people\.(?:pl|ru|en|uk))\.json')  # version 4: no Details, no tree*.json
+MAX_FILES = {2: 2000, 3: static_snapshot.MAX_FILES, 4: static_snapshot.MAX_FILES}
+# 2: offline snapshot and data/tree*.json; 3: the same plus the guest snapshot v3 data/view with Details (what the live site
+# had before STORY-040: the new code must build with it, so code can ship before the data); 4: the reduced guest snapshot
+# (contract familyTree/guest-snapshot@2): web/family-data.js, data/view/{meta,tree,people.*,config}.json, photos/thumb/*.
+SUPPORTED = (2, 3, 4)
 
 
 def download(url):
@@ -57,9 +61,13 @@ def build_hosted(source, output, root=ROOT, fetch=download):
     if len(files) > MAX_FILES[version]:
         raise ValueError('Too many hosted files')
     for name, digest in files.items():
-        allowed = (PHOTO_PATH.fullmatch(name) or version == 3 and (VIEW_PATH.fullmatch(name) or THUMB_PATH.fullmatch(name)))
-        if name != DATA_FILE and name not in JSON_FILES and not allowed:
-            raise ValueError('Unexpected path in hosted data manifest')
+        if version == 4:
+            if name != DATA_FILE and not GUEST_PATH.fullmatch(name) and not THUMB_PATH.fullmatch(name):
+                raise ValueError('Unexpected path in hosted data manifest')
+        else:
+            allowed = (PHOTO_PATH.fullmatch(name) or version == 3 and (VIEW_PATH.fullmatch(name) or THUMB_PATH.fullmatch(name)))
+            if name != DATA_FILE and name not in JSON_FILES and not allowed:
+                raise ValueError('Unexpected path in hosted data manifest')
         if not isinstance(digest, str) or not re.fullmatch('[0-9a-f]{64}', digest):
             raise ValueError('Invalid hosted SHA-256')
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -78,6 +86,15 @@ def build_hosted(source, output, root=ROOT, fetch=download):
                 destination = site / name
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 destination.write_bytes(content)
+        if version == 4:
+            people, thumbs = verify_guest_snapshot(site, files)
+            (site / MANIFEST).write_bytes(manifest_bytes)
+            if output.exists():
+                if output.is_symlink():
+                    raise ValueError('Output must not be a symlink')
+                shutil.rmtree(output)
+            shutil.move(str(site), output)
+            return people, thumbs
         snapshot = (site / DATA_FILE).read_text()
         prefix, suffix = 'window.GENEALOGY = ', ';\n'
         if not snapshot.startswith(prefix) or not snapshot.endswith(suffix):
@@ -129,6 +146,49 @@ def jpeg_size(content):
 
 
 HEX64 = re.compile('[0-9a-f]{64}')
+LEGACY_SNAPSHOT_SCHEMA = 'familyTree/guest-snapshot@1'  # version 3 manifests
+
+
+def verify_guest_snapshot(site, files):
+    """The reduced guest snapshot v4 of a downloaded site: the allow-list of every file (scripts/static_snapshot.py), the exact
+    file set of the manifest, the offline file equal to the views, the people, the portraits and the versions agreeing.
+    Returns (number of people, number of portraits). Raises ValueError (GuestSnapshotError is one)."""
+    data = {name: (site / name).read_bytes() for name in files}
+    meta = static_snapshot.verify_files(data)  # also: the file set equals the manifest, the config, one name per thumbnail
+    tree = json.loads(data[f'{static_snapshot.VIEW_DIR}/tree.json'])
+    people = tree['personOrder']
+    if not people or len(set(people)) != len(people) or set(tree['people']) != set(people) or tree['rootPersonId'] not in people:
+        raise ValueError('Guest snapshot tree does not list its people consistently')
+    if meta['isExample']:
+        raise ValueError('Refusing to replace the real site with an example')
+    if meta['treeVersion'] != tree['version'] or meta['family']['people'] != len(people) or meta['family']['languages'] != tree['languages'] \
+            or (meta['family']['treeId'], meta['family']['rootPersonId']) != (tree['treeId'], tree['rootPersonId']):
+        raise ValueError('Guest snapshot meta does not match the tree')
+    versions = [meta['treeVersion'], meta['documentsVersion']]
+    for lang in family_store.LANGUAGES:
+        cards = json.loads(data[f'{static_snapshot.VIEW_DIR}/people.{lang}.json'])
+        if cards['language'] != lang or set(cards['people']) != set(people) or cards['treeId'] != tree['treeId']:
+            raise ValueError('Guest snapshot cards do not match the people')
+        versions.append(cards['version'])
+    if not all(isinstance(v, str) and HEX64.fullmatch(v) for v in versions):
+        raise ValueError('Guest snapshot versions are inconsistent')
+    portraits = meta['portraits']
+    if set(portraits) != {pid for pid, person in tree['people'].items() if person['hasPortrait']}:
+        raise ValueError('Guest snapshot portraits do not match the people')
+    for portrait in portraits.values():
+        content = data[portrait['thumb']]
+        if portrait['thumb'] != static_snapshot.thumb_name(content):
+            raise ValueError('Guest snapshot thumbnail name does not match its content')
+        if (portrait['width'], portrait['height']) != jpeg_size(content):
+            raise ValueError('Guest snapshot thumbnail size does not match meta')
+    return len(people), len(portraits)
+
+
+def legacy_view_names(person_ids):
+    """The data/view files of a guest snapshot v3: tree, cards and Details of every person in every language."""
+    view = static_snapshot.VIEW_DIR
+    return {f'{view}/tree.json', *(f'{view}/people.{lang}.json' for lang in family_store.LANGUAGES),
+            *(f'{view}/details/{lang}/{pid}.json' for lang in family_store.LANGUAGES for pid in person_ids)}
 
 
 def verify_view_snapshot(site, root, payload, photos, files):
@@ -138,7 +198,7 @@ def verify_view_snapshot(site, root, payload, photos, files):
     if static_snapshot.META not in files or f'{static_snapshot.VIEW_DIR}/tree.json' not in files:
         raise ValueError('Guest snapshot file is missing from the manifest')
     meta = json.loads((site / static_snapshot.META).read_text())
-    if meta.get('schema') != static_snapshot.SNAPSHOT_SCHEMA:
+    if meta.get('schema') != LEGACY_SNAPSHOT_SCHEMA:
         raise ValueError('Unsupported guest snapshot')
     view = lambda name: json.loads((site / name).read_text())
     tree = view(f'{static_snapshot.VIEW_DIR}/tree.json')
@@ -147,7 +207,7 @@ def verify_view_snapshot(site, root, payload, photos, files):
         raise ValueError('Guest snapshot does not match the offline snapshot (people)')
     if meta['treeVersion'] != tree['version'] or meta['isExample'] or meta['family']['people'] != len(people):
         raise ValueError('Guest snapshot meta does not match the tree')
-    names = static_snapshot.view_file_names(people)
+    names = legacy_view_names(people)
     names |= {static_snapshot.META}
     if static_snapshot.CONFIG in files:
         names.add(static_snapshot.CONFIG)

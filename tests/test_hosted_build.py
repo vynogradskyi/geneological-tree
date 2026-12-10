@@ -170,7 +170,8 @@ class HostedBuildTest(unittest.TestCase):
 
 
 class HostedGuestSnapshotTest(unittest.TestCase):
-    """STORY-021 (criterion 8, TC-STORY-021-08): the manifest of format 3 carries the guest snapshot; every file is checked."""
+    """STORY-021 (criterion 8, TC-STORY-021-08): the manifest of format 3 carries the guest snapshot; every file is checked.
+    Format 3 is what the live site had before STORY-040: the CI must still build with it (TC-STORY-040-12), see tests/legacy_v3.py."""
 
     @classmethod
     def setUpClass(cls):
@@ -179,7 +180,7 @@ class HostedGuestSnapshotTest(unittest.TestCase):
         from readonly_assets import write_manifest
         cls.source = tempfile.TemporaryDirectory(dir=ROOT / 'tmp')
         site = Path(cls.source.name)
-        build_site(site, all_portraits=True)
+        build_site(site, all_portraits=True, legacy_v3=True)
         names = sorted(p.relative_to(site).as_posix() for folder in ('data/view', 'photos/thumb') for p in (site / folder).rglob('*') if p.is_file())
         photos = {p.relative_to(site).as_posix() for p in (site / 'photos').glob('*.png')}
         write_manifest(site, photos, names)
@@ -280,7 +281,7 @@ class HostedGuestSnapshotTest(unittest.TestCase):
         self.manifest = manifest_2
         with self.assertRaisesRegex(ValueError, 'Unexpected path'):
             self.build()
-        self.manifest['version'] = 4
+        self.manifest['version'] = 5  # an unknown future format (4 is the reduced snapshot, see HostedGuestSnapshotV4Test)
         with self.assertRaisesRegex(ValueError, 'No supported'):
             self.build()
         self.manifest['version'] = 3

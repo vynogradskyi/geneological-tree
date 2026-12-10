@@ -773,7 +773,7 @@ class Isolation(Editor):
         self.assertEqual(self.writes(ui)[0]['kind'], 'api')
 
     def test_TC_STORY_033_05_a_guest_has_no_editor_no_draft_and_makes_no_request(self):
-        ui = self.family()
+        ui = self.family(base=test_e2e.URL_FAMILY_V3)  # the older guest page opens Details from the site (snapshot v3 of before STORY-040)
         ui.page.goto(ui.base + 'locales/pl.json')
         ui.page.evaluate('() => localStorage.setItem("familyTree.storyDraft.u-member", JSON.stringify({v: 1, title: "Ślad", text: "tekst", participants: [], savedAt: "2026-12-08T10:00:00.000Z"}))')
         ui.open()

@@ -467,7 +467,7 @@ class Likes(test_e2e.FamilyCase):
 
     # ---- TC-STORY-038-06 (criterion 10) ------------------------------------------------------------------------------------
     def test_TC_STORY_038_06_a_guest_and_a_switched_off_flag_make_no_request_and_show_nothing(self):
-        ui = self.family().open()
+        ui = self.family(base=test_e2e.URL_FAMILY_V3).open()  # the older guest page opens Details from the site (snapshot v3 of before STORY-040)
         ui.open_details(ME)
         self.assertEqual(ui.mock.log, [])
         self.assertEqual(ui.page.locator('.story-likes, .story-like, .likers-btn, .story-count-likes').count(), 0)

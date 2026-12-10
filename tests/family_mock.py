@@ -137,11 +137,15 @@ def sha256(raw):
 
 
 class FamilyMock:
-    def __init__(self, site, site_url):
+    def __init__(self, site, site_url, fixture=None):
+        """site: the folder the site is served from; fixture: a folder of the snapshot v3 (tests/legacy_v3.py) of the same synthetic tree,
+        the API of the family: its views carry Details, the full dates and the originals that the reduced guest snapshot of the
+        site (STORY-040) does not have. Without a fixture the site itself is taken (a site of the older format)."""
         self.site, self.site_url = Path(site), site_url.rstrip('/')
+        self.fixture = Path(fixture or site)
         self.origin = urlsplit(site_url).scheme + '://' + urlsplit(site_url).netloc
         self.views = {}
-        view_dir = self.site / 'data/view'
+        view_dir = self.fixture / 'data/view'
         for path in view_dir.rglob('*.json'):
             if path.name not in ('meta.json', 'config.json'):
                 self.views[path.relative_to(view_dir).as_posix()] = path.read_bytes()
@@ -153,7 +157,7 @@ class FamilyMock:
         self.meta = json.loads((view_dir / 'meta.json').read_text())
         self.objects, self.documents = {}, {}
         for pid, portrait in self.meta['portraits'].items():
-            thumb, original = (self.site / portrait['thumb']).read_bytes(), (self.site / portrait['original']).read_bytes()
+            thumb, original = (self.fixture / portrait['thumb']).read_bytes(), (self.fixture / portrait['original']).read_bytes()
             base = f'apps/familyTree/photos/{sha256(original)}'
             thumb_object, original_object = f'{base}/thumb-fit360x480-q87.jpg', f'{base}/original.png'
             self.objects[thumb_object], self.objects[original_object] = thumb, original
