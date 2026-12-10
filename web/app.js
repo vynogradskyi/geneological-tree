@@ -27,8 +27,9 @@
   // A restored family session (STORY-027 Q3): GENEALOGY_READY resolves to this object for the life of the tab, so it must
   // not keep the source, the session, the tree or the cards of the family after a sign-out (STORY-030 criterion 9).
   if(seed?.family)for(const key of Object.keys(seed))if(key!=='static'&&key!=='family')delete seed[key];
-  /* The guest view (STORY-039): the public tree for a guest of the static snapshot (web/guest-view.js). The family site after
-     the sign-in, the offline package and the local editor keep the page below as it is. classicGuest: the browser tests of the
+  /* The guest view (STORY-039): the public tree for a guest of the static snapshot (web/guest-view.js) and, since STORY-040, of the
+     offline package opened from a disk (the same views, from web/family-data.js). The family site after the sign-in and the local
+     editor keep the page below as it is. classicGuest: the browser tests of the
      older guest page set this flag before the page starts (tests/test_e2e.py); the site never defines it. */
   const classicGuest=window.GENEALOGY_CLASSIC_GUEST===true;
   const guest=()=>!!snapshot&&!snapshot.family&&!classicGuest;

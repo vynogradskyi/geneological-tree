@@ -31,12 +31,13 @@ def prepare_viewer(root, site):
         shutil.copyfile(root / asset, destination)
 
 
-def write_manifest(site, photos, view_files=()):
-    """Manifest of the data and media of the site: version 2 (offline snapshot, data/tree*.json, originals) or, with
-    the files of the guest snapshot (scripts/static_snapshot.py), version 3 that contains version 2 as well."""
+def write_manifest(site, photos, view_files=(), version=None):
+    """Manifest of the data and media of the site. Version 4 (STORY-040, contract familyTree/guest-snapshot@2): only the
+    files of the reduced guest snapshot (scripts/static_snapshot.py: web/family-data.js, data/view/*, photos/thumb/*).
+    Versions 2 (offline snapshot, data/tree*.json, originals) and 3 (version 2 plus the guest snapshot v3 with Details)
+    are the formats the live site had before; only tests write them now."""
     site = Path(site)
-    manifest = {'version': 3 if view_files else 2, 'files': {
-        name: hashlib.sha256((site / name).read_bytes()).hexdigest()
-        for name in sorted({DATA_FILE, *JSON_FILES, *photos, *view_files})
-    }}
+    version = version or (3 if view_files else 2)
+    names = {DATA_FILE, *view_files} if version == 4 else {DATA_FILE, *JSON_FILES, *photos, *view_files}
+    manifest = {'version': version, 'files': {name: hashlib.sha256((site / name).read_bytes()).hexdigest() for name in sorted(names)}}
     (site / MANIFEST).write_text(json.dumps(manifest, indent=2) + '\n')

@@ -1,6 +1,9 @@
 /* Which data the page shows (STORY-021).
-     file://                             the generated offline snapshot web/family-data.js (legacy)
-     http(s), data/view/meta.json found  the guest snapshot v3: static views, loaded in stages (tree → cards → Details)
+     file://                             the offline package: web/family-data.js holds the reduced guest snapshot (STORY-040,
+                                         window.GENEALOGY_GUEST), read like the static views; a full legacy snapshot
+                                         (window.GENEALOGY, the local copy of the owner) is still understood
+     http(s), data/view/meta.json found  the guest snapshot: static views, loaded in stages (tree → cards; Details only in the
+                                         family mode, from the API)
      http(s), no data/view/meta.json     the site of the older format: data/tree.json and data/tree.{lang}.json (legacy)
    The family mode (STORY-027) is entered here only by a browser where somebody has signed in before (the flag
    familyTree.signedIn, decision Q3): the SDK and the session are restored, and the tree comes from the API of the
@@ -31,6 +34,13 @@ window.GENEALOGY_READY = (async () => {
       if (error.type === 'notfound') { source.dispose(); return null; }  // a site without the guest snapshot
       throw error;
     }
+  }
+  /* The package opened from a disk: the same state as the site's snapshot, from the views inside the script. */
+  function embedded(data) {
+    const source = window.GenealogyDataSource.create('embedded', {data}), language = savedLanguage();
+    const meta = source.meta(), tree = source.tree(), people = source.people(language);
+    for (const request of [meta, tree, people]) request.catch(() => {});  // the page reports a failure itself
+    return Promise.all([meta, tree]).then(([metaValue, treeValue]) => ({static: true, source, meta: metaValue, tree: treeValue, language, people}));
   }
   const flagSet = () => { try { return localStorage.getItem(window.GenealogyFamilySession.FLAG) === '1'; } catch { return false; } };
   window.GenealogyGuestSnapshot = snapshot;  // the page returns to the guest snapshot through this (sign-out)
@@ -89,7 +99,16 @@ window.GENEALOGY_READY = (async () => {
     }
   }
   return new Promise((resolve, reject) => {
-    function load(path, fallback) { const script = document.createElement('script'); script.src = path; script.onload = () => window.GENEALOGY?.data ? resolve(window.GENEALOGY) : fallback(); script.onerror = fallback; document.head.append(script); }
+    function load(path, fallback) {
+      const script = document.createElement('script');
+      script.src = path;
+      script.onload = () => {
+        if (window.GENEALOGY_GUEST?.tree) { resolve(embedded(window.GENEALOGY_GUEST)); return; }
+        if (window.GENEALOGY?.data) resolve(window.GENEALOGY); else fallback();
+      };
+      script.onerror = fallback;
+      document.head.append(script);
+    }
     load('web/family-data.js', () => load('web/example-data.js', () => reject(Error('Nie udało się odczytać danych przykładowych.'))));
   });
 })();

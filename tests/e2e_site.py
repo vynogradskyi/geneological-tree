@@ -19,11 +19,15 @@ import threading
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / 'tests/fixtures/e2e'
 sys.path.insert(0, str(ROOT / 'scripts'))
+sys.path.insert(0, str(ROOT / 'tests'))
 
 
-def build_site(target, view=True, all_portraits=False, config=None, edit=None):
-    """Create a published-like site in `target` from the synthetic fixture: the offline snapshot and data/tree*.json
-    (format v2) and, unless view=False, the guest snapshot data/view (format v3, scripts/static_snapshot.py). all_portraits: every person has a portrait (skeleton tests); config: the public web configuration of the family mode (data/view/config.json); edit: a function that changes the synthetic records in the temporary copy (data_root) before the site is built."""
+def build_site(target, view=True, all_portraits=False, config=None, edit=None, legacy_v3=False):
+    """Create a published-like site in `target` from the synthetic fixture. By default the production format (STORY-040): the
+    reduced guest snapshot v4 (data/view/*, photos/thumb/*, web/family-data.js) and nothing else. view=False: the older site of
+    format v2 (offline snapshot and data/tree*.json only); legacy_v3=True: the snapshot v3 of before STORY-040 (tests/legacy_v3.py).
+    all_portraits: every person has a portrait (skeleton tests); config: the public web configuration of the family mode
+    (data/view/config.json); edit: a function that changes the synthetic records in the temporary copy (data_root) before the site is built."""
     from PIL import Image
     import family_store
     from readonly_assets import prepare_viewer
@@ -52,12 +56,17 @@ def build_site(target, view=True, all_portraits=False, config=None, edit=None):
                 image.save(family_store.photo_file(data_root, person['photo']))
         payload = build_payload(root=data_root)
         prepare_viewer(ROOT, target)
-        write_payload(target, payload)
-        if view:
-            documents = firestore_model.to_documents(payload['data'], payload['translations'],
-                                                     family_store.load_review(data_root))
-            static_snapshot.write(target, static_snapshot.build(documents, payload, config=config)[0])
-        shutil.copytree(data_root / family_store.PHOTOS, target / 'photos', dirs_exist_ok=True)
+        documents = firestore_model.to_documents(payload['data'], payload['translations'],
+                                                 family_store.load_review(data_root)) if view else None
+        if view and not legacy_v3:
+            # The production format (STORY-040): only the reduced guest files; no data/tree*.json, no originals.
+            static_snapshot.write(target, static_snapshot.build(documents, payload, config=config))
+        else:
+            write_payload(target, payload)
+            if view:
+                import legacy_v3 as legacy
+                static_snapshot.write(target, legacy.build(documents, payload, config=config)[0])
+            shutil.copytree(data_root / family_store.PHOTOS, target / 'photos', dirs_exist_ok=True)
     return data
 
 

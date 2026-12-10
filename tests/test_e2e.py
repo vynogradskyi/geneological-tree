@@ -40,23 +40,30 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 PREFIX = family_mock.PREFIX
 SITE = URL = PLAYWRIGHT = BROWSER = DATA = None
 SITE_ALL = URL_ALL = SITE_LEGACY = URL_LEGACY = None  # every person with a portrait; the older format (no data/view)
+SITE_FAMILY_V3 = URL_FAMILY_V3 = None  # the family site of before STORY-040 (Details on the site): the older guest page that opens Details as a guest
+SITE_API = None  # the API of the family: the snapshot v3 of the same tree (Details, full dates, originals), never served as a site
 SITE_FAMILY = URL_FAMILY = None  # every person with a portrait and the web configuration of the family mode (STORY-027)
 _contexts = []
 
 
 def setUpModule():
-    global SITE, URL, PLAYWRIGHT, BROWSER, DATA, _server, SITE_ALL, URL_ALL, SITE_LEGACY, URL_LEGACY, _servers, SITE_FAMILY, URL_FAMILY
+    global SITE, URL, PLAYWRIGHT, BROWSER, DATA, _server, SITE_ALL, URL_ALL, SITE_LEGACY, URL_LEGACY, _servers, SITE_FAMILY, URL_FAMILY, SITE_API, SITE_FAMILY_V3, URL_FAMILY_V3
     SITE = tempfile.TemporaryDirectory(prefix='e2e-site-')
-    DATA = build_site(SITE.name)
+    # The older guest page (GENEALOGY_CLASSIC_GUEST) and the Details dialog it shares with the family mode are tested against the
+    # snapshot v3 of before STORY-040 (tests/legacy_v3.py: Details and originals on the site); the published format is v4
+    # (tests/test_guest_view_e2e.py, tests/test_guest_reduced_e2e.py), the family mode below runs on it.
+    DATA = build_site(SITE.name, legacy_v3=True)
     _server = serve(SITE.name)
     URL = _server.__enter__()
     SITE_ALL, SITE_LEGACY = (tempfile.TemporaryDirectory(prefix='e2e-site-') for _ in range(2))
-    build_site(SITE_ALL.name, all_portraits=True)
+    build_site(SITE_ALL.name, all_portraits=True, legacy_v3=True)
     build_site(SITE_LEGACY.name, view=False)
-    SITE_FAMILY = tempfile.TemporaryDirectory(prefix='e2e-site-')
-    build_site(SITE_FAMILY.name, all_portraits=True, config=family_mock.CONFIG)
-    _servers = [serve(SITE_ALL.name), serve(SITE_LEGACY.name), serve(SITE_FAMILY.name)]
-    URL_ALL, URL_LEGACY, URL_FAMILY = (server.__enter__() for server in _servers)
+    SITE_FAMILY, SITE_API, SITE_FAMILY_V3 = (tempfile.TemporaryDirectory(prefix='e2e-site-') for _ in range(3))
+    build_site(SITE_FAMILY.name, all_portraits=True, config=family_mock.CONFIG)  # the published format (STORY-040): the reduced guest snapshot
+    build_site(SITE_API.name, all_portraits=True, legacy_v3=True)
+    build_site(SITE_FAMILY_V3.name, all_portraits=True, config=family_mock.CONFIG, legacy_v3=True)
+    _servers = [serve(SITE_ALL.name), serve(SITE_LEGACY.name), serve(SITE_FAMILY.name), serve(SITE_FAMILY_V3.name)]
+    URL_ALL, URL_LEGACY, URL_FAMILY, URL_FAMILY_V3 = (server.__enter__() for server in _servers)
     PLAYWRIGHT = sync_playwright().start()
     headless = not os.environ.get('E2E_HEADED')
     args = ['--disable-background-networking', '--no-first-run']
@@ -84,7 +91,7 @@ def tearDownModule():
     PLAYWRIGHT.stop()
     for server in (_server, *_servers):
         server.__exit__(None, None, None)
-    for site in (SITE, SITE_ALL, SITE_LEGACY, SITE_FAMILY):
+    for site in (SITE, SITE_ALL, SITE_LEGACY, SITE_FAMILY, SITE_API, SITE_FAMILY_V3):
         site.cleanup()
 
 
@@ -1465,7 +1472,7 @@ class FamilyPage(Page):
     def __init__(self, *args, **kwargs):
         kwargs.setdefault('base', URL_FAMILY)
         super().__init__(*args, **kwargs)
-        self.mock = FamilyMock(SITE_FAMILY.name, self.base).install(self.context)
+        self.mock = FamilyMock(SITE_FAMILY.name, self.base, SITE_API.name).install(self.context)
         self.requests = []  # every request of the page: (url, method)
         self.page.on('request', lambda request: self.requests.append(request.url))
         self.allowed = []  # parts of the console errors this test provokes on purpose (HTTP 403, 503 ...)
@@ -1525,7 +1532,7 @@ class FamilyCase(unittest.TestCase):
 
 class FamilyGuest(FamilyCase):
     def test_TC_STORY_027_01_guest_makes_no_request_to_firebase_storage_or_api(self):
-        ui = self.family().open()
+        ui = self.family(base=URL_FAMILY_V3).open()  # the older guest page, which opens Details from the site (v3)
         ui.open_details(ROOT_ID)
         ui.page.click('#enlarge-portrait')
         ui.page.click('#close-photo')
@@ -3043,7 +3050,7 @@ class SelfLink(FamilyCase):
                 self.tearDown()
 
     def test_TC_STORY_031_06_guest_sees_nothing_and_asks_nothing(self):
-        ui = self.family().open()
+        ui = self.family(base=URL_FAMILY_V3).open()
         ui.mock.stories_enabled = True
         ui.open_details(ROOT_ID)
         ui.page.wait_for_timeout(200)
@@ -3240,7 +3247,7 @@ class FamilyStories(FamilyCase):
                 self.ui = None
 
     def test_the_guest_keeps_life_before_family(self):
-        ui = self.family().open()
+        ui = self.family(base=URL_FAMILY_V3).open()
         ui.open_details(P5)
         order = ui.page.eval_on_selector_all('#person-details > section', 'els => els.map(e => e.className)')
         self.assertLess(next(i for i, n in enumerate(order) if 'life-section' in n), next(i for i, n in enumerate(order) if 'family-section' in n))
@@ -3489,7 +3496,7 @@ class FamilyStories(FamilyCase):
 
     # TC-STORY-032-08 (criteria 12, 13)
     def test_TC_STORY_032_08_the_guest_sees_nothing_and_asks_nothing(self):
-        ui = self.family()
+        ui = self.family(base=URL_FAMILY_V3)
         ui.mock.stories_enabled = True
         ui.open()
         for person in (P5, ROOT_ID):

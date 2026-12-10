@@ -557,7 +557,7 @@ class Privacy(Photos):
         self.assertTrue(ui.mock.requests('storage', 'storyPhotos'))  # it was read while signed in
 
     def test_TC_STORY_034_07_a_guest_makes_no_request_for_photos_and_sees_none(self):
-        ui = self.family().seed(None, flagged=False)
+        ui = self.family(base=test_e2e.URL_FAMILY_V3).seed(None, flagged=False)  # the older guest page opens Details from the site (snapshot v3 of before STORY-040)
         ui.mock.stories_enabled = True
         ui.open()
         ui.page.wait_for_selector('.person-node')

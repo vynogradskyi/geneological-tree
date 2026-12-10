@@ -575,7 +575,7 @@ class GuestAndSessions(Tab):
     def test_TC_STORY_036_06_a_guest_with_the_address_sees_the_ordinary_tree_and_asks_nothing(self):
         for hash_ in ('#stories?people=person_0003', '#stories'):
             with self.subTest(hash=hash_):
-                ui = self.family()
+                ui = self.family(base=test_e2e.URL_FAMILY_V3)  # the older guest page opens Details from the site (snapshot v3 of before STORY-040)
                 ui.open(hash_)
                 self.assertEqual(ui.page.locator('#view-switch, #menu-view-switch, #stories-tab, [data-stories-section], .view-switch').count(), 0)
                 self.assertFalse(ui.page.evaluate('document.body.classList.contains("view-stories")'))

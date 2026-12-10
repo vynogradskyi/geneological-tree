@@ -1,12 +1,14 @@
 /* Data sources of the viewer (STORY-021). One client adapter, one format: the views of the family API
-   (contract familyTree/view@1) are what both the guest snapshot (data/view/*, StaticSource) and, in the family mode
-   (STORY-027), the API return.
+   (contract familyTree/view@1) are what the API returns in the family mode (STORY-027); the guest snapshot (data/view/*,
+   StaticSource, or the same views inside web/family-data.js, EmbeddedSource) holds the reduced views of the guest
+   (STORY-040, contract familyTree/guest-snapshot@2): the same shape with only the fields the guest card shows.
 
    A transport (StaticSource here; the API transport of the family mode implements the same methods) offers
-     meta()                    snapshot facts: presentation, credits, portraits {id: {thumb, original, width, height}}
+     meta()                    snapshot facts: presentation, credits, portraits {id: {thumb, width, height}} (the family
+                               mode adds `original`: its portraits come from the API)
      tree()                    view `tree`: links, marriages, portrait flags, no texts about people
      people(lang)              view `people`: cards of everybody in one language
-     details(id, lang)         view `details`: Details of one person
+     details(id, lang)         view `details`: Details of one person (family mode only: the guest snapshot has none)
      me()                      (family mode only) the account in the tree: familyTree/me@1, STORY-030
      linkSelf(personId)        (family mode only) the self-link of an unlinked account: familyTree/me@1, STORY-031
      stories(personId)         (family mode only) every story of a person, newest first: familyTree/story@1, STORY-032
@@ -67,6 +69,30 @@ window.GenealogyDataSource = (() => {
     details(id, lang) { return this.json(`details/${lang}/${id}.json`); }
     async thumbBlob(portrait) { return (await request(this.fetchImpl, this.site + portrait.thumb)).blob(); }
     originalUrl(portrait) { return this.site + portrait.original; }
+  }
+
+  /* The guest snapshot of the offline package opened from a disk (STORY-040): `file://` cannot fetch, so the same views sit in
+     one script, web/family-data.js (window.GENEALOGY_GUEST = {meta, tree, people: {lang: view}, thumbs: {thumb: data URI}}),
+     made by scripts/static_snapshot.py guest_data_js. The methods are those of StaticSource; there are no Details and no
+     original portraits in the package, so those two ask for what is not there (notfound). */
+  class EmbeddedSource {
+    constructor({data} = {}) { this.data = data; }
+    answer(value, what) {
+      return value === undefined ? Promise.reject(new SourceError('notfound', `Not in the package: ${what}`)) : Promise.resolve(structuredClone(value));
+    }
+    meta() { return this.answer(this.data?.meta, 'meta'); }
+    tree() { return this.answer(this.data?.tree, 'tree'); }
+    people(lang) { return this.answer(this.data?.people?.[lang], `people ${lang}`); }
+    details() { return Promise.reject(new SourceError('notfound', 'The package has no Details')); }
+    async thumbBlob(portrait) {
+      const uri = this.data?.thumbs?.[portrait.thumb], comma = typeof uri === 'string' ? uri.indexOf(',') : -1;
+      if (comma < 0 || !uri.startsWith('data:image/jpeg;base64,')) throw new SourceError('notfound', `Not in the package: ${portrait.thumb}`);
+      let bytes;
+      try { bytes = Uint8Array.from(atob(uri.slice(comma + 1)), char => char.charCodeAt(0)); }
+      catch (error) { throw new SourceError('corrupt', `Broken thumbnail: ${portrait.thumb}`, {cause: error}); }
+      return new Blob([bytes], {type: 'image/jpeg'});
+    }
+    originalUrl() { throw new SourceError('notfound', 'The package has no original portraits'); }
   }
 
   const browserDecode = blob => new Promise((resolve, reject) => {
@@ -250,11 +276,12 @@ window.GenealogyDataSource = (() => {
 
   /* Modes of the page: 'static' is the guest snapshot. The family mode of STORY-027 registers 'family' here (an
      adapter over the API transport); the loader never selects it for a guest. */
-  const modes = new Map([['static', options => new GenealogySource(new StaticSource(options))]]);
+  const modes = new Map([['static', options => new GenealogySource(new StaticSource(options))],
+    ['embedded', options => new GenealogySource(new EmbeddedSource(options))]]);
   const register = (name, factory) => modes.set(name, factory);
   const create = (name, options) => {
     if (!modes.has(name)) throw new SourceError('notfound', `Unknown source: ${name}`);
     return modes.get(name)(options);
   };
-  return {SourceError, StaticSource, GenealogySource, TYPES, register, create};
+  return {SourceError, StaticSource, EmbeddedSource, GenealogySource, TYPES, register, create};
 })();
