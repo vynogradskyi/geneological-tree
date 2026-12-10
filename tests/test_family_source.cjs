@@ -50,6 +50,20 @@ function sessionOf(fake,{flag=false,fetchStatus=200,body=config}={}){
   await session.signOut();
   assert.equal(storage.getItem(Session.FLAG),null);assert.equal(session.user,null);assert.equal(fake.calls.filter(call=>call==='signOut').length,1);
  }
+ {  // BUG-009: prepare() loads the configuration and the SDK once; signInNow() calls the SDK in the same task, before any wait
+  const fake=fakeSdk(),{session,log}=sessionOf(fake);
+  assert.equal(session.ready,false);assert.deepEqual(log,[]);
+  await rejects(session.signInNow(),'notready',Session.SessionError);assert(!fake.calls.includes('signIn'));
+  await Promise.all([session.prepare(),session.prepare()]);
+  assert.equal(session.ready,true);assert.deepEqual(log,['cfg.json']);assert.equal(fake.calls.filter(call=>call.startsWith('connect')).length,1);
+  const pending=session.signInNow();  // no await between the call and the check: the SDK has been called synchronously
+  assert.deepEqual(fake.calls.filter(call=>call==='signIn'),['signIn']);
+  assert.equal((await pending).uid,'u1');
+ }
+ {  // BUG-009: a failed preload leaves the session not ready and gives the typed error (the retry on the next intent is in the browser test)
+  const fake=fakeSdk(),{session}=sessionOf(fake,{fetchStatus:503});
+  await rejects(session.prepare(),'config',Session.SessionError);assert.equal(session.ready,false);
+ }
  {  // the SDK script is loaded only when the stub is absent
   delete W.GenealogyFirebase;const fake=fakeSdk(),holder={};
   const storage=memory(),log=[];

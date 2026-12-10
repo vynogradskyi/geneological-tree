@@ -111,6 +111,7 @@ SDK_STUB = """
       onChange(callback) { listeners.push(callback); setTimeout(() => callback(current), state.restoreDelay || 0); return () => {}; },
       async signIn() {
         state.signIns = (state.signIns || 0) + 1;
+        state.signInEvent = window.event && window.event.type;  // BUG-009: set only while a click listener is running; after an await or a timer it is undefined
         const choice = state.next || 'member';
         if (choice === 'cancel') throw Object.assign(new Error('closed'), {code: 'auth/popup-closed-by-user'});
         if (choice === 'blocked') throw Object.assign(new Error('blocked'), {code: 'auth/popup-blocked'});

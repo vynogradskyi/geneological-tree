@@ -100,6 +100,7 @@ class Page:
 
     def __init__(self, viewport=DESKTOP, mobile=False, context=None, base=None, classic=True):
         self.base = base or URL
+        self.classic = classic
         self.context = context or BROWSER.new_context(viewport=viewport, is_mobile=mobile, has_touch=mobile,
                                                       accept_downloads=True, locale='pl-PL')
         if classic:
@@ -1487,9 +1488,12 @@ class FamilyPage(Page):
     def auth(self, **values):
         self.page.evaluate('values => Object.assign(window.__fakeAuth, values)', values)
 
-    def sign_in(self, account='member'):
+    def sign_in(self, account='member', button='#family-sign-in'):
+        """BUG-009: a person shows the intent (the pointer on the button) and the preload is over when the click comes."""
         self.auth(next=account)
-        self.page.click('#family-sign-in')
+        self.page.hover(button)
+        self.page.wait_for_function('window.GENEALOGY_TEST_HOOKS.signInReady()', timeout=15000)
+        self.page.click(button)
 
     def wait_family(self):
         self.page.wait_for_function('document.body.classList.contains("family-mode") && window.GENEALOGY && window.GENEALOGY.cardsLanguage', timeout=15000)
@@ -1615,6 +1619,255 @@ class FamilySignIn(FamilyCase):
         expect(ui.card(FATHER).locator('.node-name').first).to_have_text(family_mock.DIFFERENT_NAME)
         again = [item for item in ui.mock.requests('api')][-2:]
         self.assertTrue(all('if-none-match' not in item['headers'] for item in again))  # the memory of the tab is gone with the reload
+
+
+class Gate:
+    """BUG-009: requests of the site that wait until the test lets them go (a cold load on a slow network)."""
+
+    def __init__(self, page, pattern):
+        self.held, self.closed, self.seen = [], True, 0
+        page.route(pattern, self.handle)
+
+    def handle(self, route):
+        self.seen += 1
+        if self.closed:
+            self.held.append(route)
+        else:
+            route.fallback()
+
+    def release(self):
+        self.closed = False
+        held, self.held = self.held, []
+        for route in held:
+            route.fallback()
+
+    def fail(self):
+        held, self.held = self.held, []
+        for route in held:
+            route.abort('internetdisconnected')
+
+
+PRELOAD = re.compile(r'data/view/config\.json|vendor/firebase-auth\.js|firebase|googleapis|api\.family\.test')
+SIGN_IN_BUTTONS = (('#family-sign-in', True, DESKTOP), ('#guest-sign-in', False, DESKTOP))
+READY_TEXT = {'pl': 'Gotowe. Naciśnij przycisk logowania jeszcze raz.', 'en': 'Ready. Tap the sign-in button again.',
+              'ru': 'Готово. Нажмите кнопку входа ещё раз.', 'uk': 'Готово. Натисніть кнопку входу ще раз.'}
+
+
+class FamilyIntentSignIn(FamilyCase):
+    """BUG-009: the configuration and the SDK are loaded on the intent (pointer, focus, touch) on a sign-in button, never
+    on the page load, so that the click opens the popup in its own task (Safari drops the gesture after any wait).
+    Chrome cannot reproduce the block of Safari: the tests check the cause (the stub records `window.event.type` at the first
+    line of signIn()). The check in real Safari (macOS, iOS) is manual and was not performed (TC-BUG-009-07, -08)."""
+
+    def page_of(self, classic, **kwargs):
+        """The older guest page (the header button) or the guest view of STORY-039 (the guest button), opened and drawn."""
+        ui = self.family(classic=classic, **kwargs)
+        return self.opened(ui)
+
+    def opened(self, ui):
+        if ui.classic:
+            return ui.open()
+        ui.page.goto(ui.base)
+        ui.page.wait_for_selector('.guest-card')
+        ui.page.wait_for_function('window.GENEALOGY?.cardsLanguage && document.querySelectorAll(".gc-skeleton").length === 0')
+        ui.page.wait_for_timeout(250)
+        return ui
+
+    def preload_requests(self, ui):
+        return [url for url in ui.requests if PRELOAD.search(url)]
+
+    def button_state(self, ui, selector):
+        return ui.page.evaluate("""selector => { const b = document.querySelector(selector), r = b.getBoundingClientRect();
+            return {text: b.textContent, cls: b.className, disabled: b.disabled, box: [r.x, r.y, r.width, r.height], scroll: document.documentElement.scrollWidth}; }""", selector)
+
+    def test_TC_BUG_009_01_no_request_before_the_intent(self):
+        for viewport, mobile in ((DESKTOP, False), (PHONE, True)):
+            for lang in ('pl', 'en'):
+                for classic in (True, False):
+                    with self.subTest(viewport=viewport['width'], lang=lang, classic=classic):
+                        ui = self.page_of(classic, viewport=viewport, mobile=mobile)
+                        selector = '#family-sign-in' if classic else '#guest-sign-in'
+                        if classic and mobile:
+                            ui.page.click('#open-mobile-menu')
+                        ui.page.select_option('#language-select' if classic else '#guest-language', lang)
+                        if classic and mobile:
+                            ui.page.click('#close-mobile-menu')
+                        ui.page.wait_for_function(f'window.GENEALOGY.cardsLanguage === "{lang}"')
+                        ui.page.mouse.wheel(0, 300)
+                        if classic:
+                            ui.page.locator('.person-node').first.click()
+                            ui.page.mouse.click(5, 300)
+                            if mobile:
+                                ui.page.click('#open-mobile-menu')
+                                ui.page.click('#close-mobile-menu')
+                            if mobile:
+                                self.assertNotIn(ui.page.evaluate('document.activeElement && document.activeElement.id'), ('family-sign-in', 'guest-sign-in'))
+                        else:
+                            ui.page.keyboard.press('Control+=')
+                        ui.page.wait_for_timeout(400)
+                        self.assertEqual(self.preload_requests(ui), [], 'no request before the intent')
+                        self.assertEqual(ui.mock.log, [])
+                        self.assertIsNone(ui.page.evaluate('window.__fakeAuth.loads'))
+                        self.assertFalse(ui.page.evaluate('window.GENEALOGY_TEST_HOOKS.signInReady()'))
+                        self.assertNotIn(ui.page.evaluate('document.activeElement && document.activeElement.id'), ('family-sign-in', 'guest-sign-in'))
+                        ui.close()
+                        self.ui = None
+
+    def test_TC_BUG_009_01_a_package_and_a_page_without_the_configuration_make_no_request(self):
+        ui = self.family(base=URL).open()  # no web configuration: no sign-in button, no session
+        expect(ui.page.locator('#family-sign-in')).to_be_hidden()
+        ui.page.hover('#language-select')
+        ui.page.wait_for_timeout(300)
+        self.assertEqual(self.preload_requests(ui), [])
+        self.assertEqual(ui.mock.log, [])
+
+    def test_TC_BUG_009_02_the_first_intent_preloads_once_and_changes_nothing_visible(self):
+        for classic, selector, mobile, viewport in ((True, '#family-sign-in', False, DESKTOP), (False, '#guest-sign-in', False, DESKTOP),
+                                                    (True, '#family-sign-in', True, PHONE), (False, '#guest-sign-in', True, PHONE)):
+            with self.subTest(button=selector, phone=mobile):
+                ui = self.page_of(classic, viewport=viewport, mobile=mobile)
+                if mobile and classic:
+                    ui.page.click('#open-mobile-menu')
+                before = self.button_state(ui, selector)
+                ui.page.hover(selector)
+                ui.page.focus(selector)
+                ui.page.hover(selector)
+                ui.page.mouse.move(2, 2)
+                ui.page.hover(selector)
+                ui.page.wait_for_function('window.GENEALOGY_TEST_HOOKS.signInReady()', timeout=15000)
+                ui.page.wait_for_load_state('networkidle')
+                self.assertEqual(len([u for u in ui.requests if u.endswith('data/view/config.json')]), 1)
+                self.assertEqual(len([u for u in ui.requests if u.endswith('vendor/firebase-auth.js')]), 1)
+                self.assertEqual(ui.page.evaluate('window.__fakeAuth.loads'), 1)
+                self.assertIsNone(ui.page.evaluate('window.__fakeAuth.signIns'))
+                self.assertEqual(self.button_state(ui, selector), before)
+                self.assertEqual([item['kind'] for item in ui.mock.log], ['sdk'])  # nothing for the API before the sign-in
+                ui.close()
+                self.ui = None
+
+    def test_TC_BUG_009_03_the_popup_is_opened_inside_the_click(self):
+        for classic, selector in ((True, '#family-sign-in'), (False, '#guest-sign-in')):
+            for how in ('click', 'enter', 'space'):
+                with self.subTest(button=selector, how=how):
+                    ui = self.page_of(classic)
+                    ui.auth(next='member')
+                    ui.page.hover(selector)
+                    ui.page.wait_for_function('window.GENEALOGY_TEST_HOOKS.signInReady()', timeout=15000)
+                    ui.page.wait_for_timeout(1000)  # at least 1 s after the pointer entered, the preload is over
+                    self.assertEqual(ui.page.evaluate('window.__fakeAuth.loads'), 1)
+                    if how == 'click':
+                        ui.page.click(selector)
+                    else:
+                        ui.page.focus(selector)
+                        ui.page.keyboard.press('Enter' if how == 'enter' else 'Space')
+                    ui.wait_family()
+                    self.assertEqual(ui.page.evaluate('window.__fakeAuth.signIns'), 1)
+                    self.assertEqual(ui.page.evaluate('window.__fakeAuth.signInEvent'), 'click')
+                    ui.close()
+                    self.ui = None
+
+    def cold(self, lang='pl', classic=True, **kwargs):
+        ui = self.family(classic=classic, **kwargs)
+        ui.config_gate, ui.sdk_gate = Gate(ui.page, '**/data/view/config.json'), Gate(ui.page, '**/vendor/firebase-auth.js')
+        self.opened(ui)
+        if classic:
+            ui.page.select_option('#language-select', lang)
+        else:
+            ui.page.select_option('#guest-language', lang)
+        ui.page.wait_for_function(f'window.GENEALOGY.cardsLanguage === "{lang}"')
+        return ui
+
+    def test_TC_BUG_009_04_a_click_before_the_preload_asks_for_another_tap_in_the_language(self):
+        for lang in ('pl', 'en', 'ru', 'uk'):
+            for classic, selector in ((True, '#family-sign-in'), (False, '#guest-sign-in')):
+                with self.subTest(lang=lang, button=selector):
+                    ui = self.cold(lang, classic)
+                    ui.auth(next='member')
+                    ui.page.click(selector)  # the pointer has just entered: the load is in flight
+                    ui.page.wait_for_timeout(300)
+                    self.assertIsNone(ui.page.evaluate('window.__fakeAuth.signIns'), 'no popup after a wait')
+                    expect(ui.page.locator('#family-panel')).to_be_hidden()  # nothing to say yet: the load is not over
+                    ui.config_gate.release()
+                    ui.sdk_gate.release()
+                    expect(ui.page.locator('#family-panel-text')).to_have_text(READY_TEXT[lang])
+                    expect(ui.page.locator(selector)).to_be_enabled()
+                    self.assertNotIn('…', ui.page.locator(selector).text_content())
+                    self.assertIsNone(ui.page.evaluate('window.__fakeAuth.signIns'))
+                    ui.page.click('#family-panel-ok')
+                    ui.page.click(selector)
+                    ui.wait_family()
+                    self.assertEqual(ui.page.evaluate('window.__fakeAuth.signIns'), 1)
+                    self.assertEqual(ui.page.evaluate('window.__fakeAuth.signInEvent'), 'click')
+                    ui.close()
+                    self.ui = None
+
+    def test_TC_BUG_009_04_a_failed_preload_shows_the_existing_message_and_the_next_intent_retries(self):
+        ui = self.cold('pl', True)
+        ui.allowed = ['Failed to load', 'net::']
+        ui.auth(next='member')
+        ui.page.click('#family-sign-in')
+        ui.config_gate.fail()
+        expect(ui.page.locator('#family-panel-text')).to_have_text('Brak połączenia z siecią. Sprawdź internet i spróbuj ponownie.')
+        self.assertIsNone(ui.page.evaluate('window.__fakeAuth.signIns'))
+        ui.page.click('#family-panel-ok')
+        expect(ui.page.locator('#family-sign-in')).to_be_enabled()
+        ui.config_gate.release()  # the network is back
+        ui.sdk_gate.release()
+        ui.page.hover('#family-sign-in')
+        ui.page.wait_for_function('window.GENEALOGY_TEST_HOOKS.signInReady()', timeout=15000)
+        ui.page.click('#family-sign-in')
+        ui.wait_family()
+        self.assertEqual(ui.page.evaluate('window.__fakeAuth.signIns'), 1)
+        self.assertEqual(ui.page.evaluate('window.__fakeAuth.signInEvent'), 'click')
+
+    def test_TC_BUG_009_05_touch_preloads_on_touchstart_and_keyboard_on_focus(self):
+        for classic, selector in ((True, '#family-sign-in'), (False, '#guest-sign-in')):
+            with self.subTest(touch=selector):
+                ui = self.page_of(classic, viewport=PHONE, mobile=True)
+                ui.auth(next='member')
+                if classic:
+                    ui.page.click('#open-mobile-menu')
+                self.assertEqual(self.preload_requests(ui), [])
+                ui.page.evaluate("""selector => { window.__order = []; const b = document.querySelector(selector);
+                    b.addEventListener('touchstart', () => window.__order.push('touchstart'), {capture: true});
+                    b.addEventListener('click', () => window.__order.push('click'), {capture: true}); }""", selector)
+                ui.page.locator(selector).dispatch_event('touchstart')  # the finger lands: preload begins
+                ui.page.wait_for_function('window.GENEALOGY_TEST_HOOKS.signInReady()', timeout=15000)
+                self.assertEqual(ui.page.evaluate('window.__fakeAuth.loads'), 1)
+                ui.page.locator(selector).tap()
+                ui.wait_family()
+                self.assertEqual(ui.page.evaluate('window.__fakeAuth.signInEvent'), 'click')
+                self.assertEqual(ui.page.evaluate('window.__fakeAuth.signIns'), 1)
+                self.assertFalse(ui.dialog_open('mobile-menu'))
+                ui.close()
+                self.ui = None
+        for classic, selector in ((True, '#family-sign-in'), (False, '#guest-sign-in')):
+            with self.subTest(tab=selector):
+                ui = self.page_of(classic)
+                ui.auth(next='member')
+                ui.page.focus(selector)  # what Tab does
+                self.assertTrue(ui.page.evaluate('document.activeElement.id === "%s"' % selector[1:]))
+                ui.page.wait_for_function('window.GENEALOGY_TEST_HOOKS.signInReady()', timeout=15000)
+                ui.page.keyboard.press('Enter')
+                ui.wait_family()
+                self.assertEqual(ui.page.evaluate('window.__fakeAuth.signInEvent'), 'click')
+                ui.close()
+                self.ui = None
+
+    def test_TC_BUG_009_06_cancel_and_blocked_keep_their_messages_after_a_preload(self):
+        ui = self.family().open()
+        ui.auth(next='cancel')
+        ui.page.hover('#family-sign-in')
+        ui.page.wait_for_function('window.GENEALOGY_TEST_HOOKS.signInReady()', timeout=15000)
+        ui.page.click('#family-sign-in')
+        ui.page.wait_for_function('window.__fakeAuth.signIns === 1')
+        expect(ui.page.locator('#family-sign-in')).to_be_enabled()
+        expect(ui.page.locator('#family-panel')).to_be_hidden()
+        ui.auth(next='blocked')
+        ui.page.click('#family-sign-in')
+        expect(ui.page.locator('#family-panel-text')).to_have_text('Przeglądarka zablokowała okno logowania. Zezwól na okna i spróbuj ponownie.')
+        self.assertEqual(ui.page.evaluate('window.__fakeAuth.signIns'), 2)
+        self.assertEqual(ui.page.evaluate('window.__fakeAuth.signInEvent'), 'click')
 
 
 def locale_text(lang, key):
@@ -2045,6 +2298,7 @@ class FamilyInterface(FamilyCase):
         ui.page.focus('#family-sign-in')
         self.assertTrue(ui.page.evaluate('document.activeElement.id === "family-sign-in"'))
         self.auth_next = ui.auth(next='member')
+        ui.page.wait_for_function('window.GENEALOGY_TEST_HOOKS.signInReady()', timeout=15000)  # BUG-009: the focus preloads, Enter comes after it
         ui.page.keyboard.press('Enter')
         ui.wait_family()
         expect(ui.page.locator('#family-sign-out')).to_be_visible()

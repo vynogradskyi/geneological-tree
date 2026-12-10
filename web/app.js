@@ -1122,7 +1122,7 @@
   // Observation for the browser tests only: tests/family_mock.py defines the test hooks object before the page starts;
   // nothing of the site defines it (tests/test_hosted_build.py), so the published page exposes nothing.
   const hooks=window.GENEALOGY_TEST_HOOKS;  // a plain object only: an element with that id (DOM clobbering) is not it
-  if(hooks&&typeof hooks==='object'&&!(hooks instanceof Node)&&Object.getPrototypeOf(hooks)===Object.prototype)Object.assign(hooks,{account,accountReady,mePause:ME_PAUSE,requestTimeout:milliseconds=>{testTimeout=milliseconds;source?.transport?.limitTo?.(milliseconds);}});
+  if(hooks&&typeof hooks==='object'&&!(hooks instanceof Node)&&Object.getPrototypeOf(hooks)===Object.prototype)Object.assign(hooks,{account,accountReady,mePause:ME_PAUSE,requestTimeout:milliseconds=>{testTimeout=milliseconds;source?.transport?.limitTo?.(milliseconds);},signInReady:()=>!!session?.ready});
   const signInButton=$('family-sign-in'),guestSignIn=$('guest-sign-in');
   function paintAccount(){
     $('family-account').hidden=!session;
@@ -1246,19 +1246,28 @@
     if(subscribed)return;subscribed=true;
     session.on(type=>{if(familyMode)leaveFamily(type,{signOut:type==='changed'});});  // another account: no new session is left behind
   }
+  const signInText=error=>error.type==='blocked'?'Przeglądarka zablokowała okno logowania. Zezwól na okna i spróbuj ponownie.':error.type==='network'?failureText(error):error.type==='config'?'Logowanie jest niedostępne.':'Nie udało się zalogować. Spróbuj ponownie.';
   const signIn=async()=>{
     if(transition||!session)return;
     responsive.closeMenu();  // on a phone the button is in the menu: messages must not stay under it
     transition=true;paintAccount();
     try{
-      try{await session.signIn();session.markSignedIn();}  // the SDK session is alive: the flag goes with it, a sign-out removes both
+      if(!session.ready){  // BUG-009: the popup must not open after a wait (Safari blocks it): finish the preload, ask for another tap
+        try{await session.prepare();notify('Gotowe. Naciśnij przycisk logowania jeszcze raz.');}
+        catch(error){notify(signInText(error));}
+        return;
+      }
+      try{await session.signInNow();session.markSignedIn();}  // called in this task of the click; the flag goes with the live SDK session, a sign-out removes both
       catch(error){
-        if(error.type!=='cancelled')notify(error.type==='blocked'?'Przeglądarka zablokowała okno logowania. Zezwól na okna i spróbuj ponownie.':error.type==='network'?failureText(error):error.type==='config'?'Logowanie jest niedostępne.':'Nie udało się zalogować. Spróbuj ponownie.');
+        if(error.type!=='cancelled')notify(signInText(error));
         return;
       }
       await enterFamily();
     }finally{transition=false;paintAccount();}
   };
+  // BUG-009: the configuration and the SDK are requested when somebody shows the intent to sign in, never on the page load
+  const prepareSignIn=()=>{session?.prepare?.().catch(()=>{});};
+  for(const button of [signInButton,guestSignIn])for(const type of ['pointerenter','focus','touchstart'])button.addEventListener(type,prepareSignIn,{passive:true});
   signInButton.onclick=signIn;guestSignIn.onclick=signIn;
   $('family-sign-out').onclick=()=>{responsive.closeMenu();leaveFamily(null);};
   if(session&&snapshot?.family)watchSession();

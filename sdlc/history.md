@@ -6,6 +6,7 @@ Source materials for data tasks are kept locally in `Data/Sources/<date>_<ID or 
 
 | Date | Task | What was done |
 |---|---|---|
+| 2026-12-10 | BUG-009 | Sign-in SDK preloaded on intent, pop-up opened in the click, "Ready, tap again" message |
 | 2026-12-10 | STORY-040 | Reduced guest data published (manifest v4); date notes trimmed to the year in public copy |
 | 2026-12-10 | STORY-040 | Reduced guest snapshot (allow-list, manifest v4); code released, data waits for 2 notes |
 | 2026-12-10 | STORY-039 | Guest tree as painted-paper applique with shield cards, tree only |
