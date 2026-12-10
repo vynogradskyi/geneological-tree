@@ -6,6 +6,7 @@ Source materials for data tasks are kept locally in `Data/Sources/<date>_<ID or 
 
 | Date | Task | What was done |
 |---|---|---|
+| 2026-12-10 | STORY-040 | Guest notes: day/month trimmed to the year in the public copy, build never fails on it |
 | 2026-12-10 | STORY-040 | Reduced guest snapshot (allow-list, manifest v4); code released, data waits for 2 notes |
 | 2026-12-10 | STORY-039 | Guest tree as painted-paper applique with shield cards, tree only |
 | 2026-12-09 | STORY-028 | Five story drafts imported to production via tool (tree 3e17114, platform b5687c8); flag off |

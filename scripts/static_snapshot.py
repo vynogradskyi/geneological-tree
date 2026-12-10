@@ -22,8 +22,9 @@ trailing newline) and the portraits (a separate file per portrait, named by the 
 Not published (owner decisions of 10.12.2026, D1-D5): Details files, full birth and death dates, patronymic, notes, death
 place, maiden and previous names, title, occupation, circumstances of death, region and country of the birth place,
 marriage years, open questions, the original portraits and data/tree*.json. A year note (`birthDateNote`,
-`deathDateNote`) that holds a day, a month or a full date stops the build (never published; the person ID is named, the
-text is not). The contract of the guest files is familyTree/guest-snapshot@2 (manifest version 4); their views carry
+`deathDateNote`) that holds a day, a month or a full date is trimmed to its year in the public copy, or replaced by the
+"circa" word of the language when it cannot be reduced safely; the build never stops on a note and logs person IDs and counts
+only (the database and the family mode keep the full note). The contract of the guest files is familyTree/guest-snapshot@2 (manifest version 4); their views carry
 their own schema name familyTree/guest-view@2, so no client mistakes them for the API views.
 """
 import base64
@@ -133,15 +134,15 @@ def reduce_people(view):
 
 
 # The rule for the notes of a year (`birthDateNote`, `deathDateNote`), which the guest sees next to the year. It fails closed: a note
-# passes only when it holds no day, no month and no full date, whatever the language or the way of writing. The text of a note is
-# never put into a message.
+# is kept as it is only when it holds no day, no month and no full date, whatever the language or the way of writing; otherwise
+# sanitize_note below trims it. The text of a note is never put into a message.
 #   1. Explicit forms: numbers written like a date (12.03.1920, 1920-03-12, 1920.03, 3/1920, 1 3 1920, 15.VI.1920), the names of the
 #      months in PL / RU / UK / EN, their abbreviations next to a number (12 lip 1920, lip. 1920, 12 янв.), a day (dnia 12, 12-go,
 #      12 числа, 12th).
 #   2. Whatever number is left once the harmless uses are taken away (a year of four digits, a decade "lat 50.", an age or a span "10 lat
-#      młodsza", "3 years") is a day or a month: the note stops the build.
+#      młodsza", "3 years") is a day or a month: the note is trimmed (sanitize_note).
 # "circa", "około", "przed 1917", "1936 lub 1937", "ok. 1909, 10 lat młodsza od siostry", "koniec lat 90. XX w.", "XIX wiek", "zima" pass;
-# "3-4" or "akt nr 12" stop it (the owner words the note differently).
+# "3-4" or "akt nr 12" are trimmed away (the public copy gets a "circa" word).
 _WORD = r'(?<![^\W\d_])'          # a letter does not come before ...
 _END = r'(?![^\W\d_])'            # ... and does not follow
 _MONTH_WORDS = (  # whole words only: "czerwony" or "grudge" are not months
@@ -150,6 +151,8 @@ _MONTH_WORDS = (  # whole words only: "czerwony" or "grudge" are not months
     r'январ[яьюе]|феврал[яьюе]|март(?:а|е|у)?|апрел[яьюе]|ма[яйе]|июн[яьюе]|июл[яьюе]|август(?:а|е|у)?|сентябр[яьюе]|октябр[яьюе]|ноябр[яьюе]|декабр[яьюе]|'
     r'січн[яюі]|січень|лют(?:ий|ого|ому|ім)|берез(?:ень|ня|ні)|квіт(?:ень|ня|ні)|трав(?:ень|ня|ні)|червн[яюі]|червень|липн[яюі]|липень|'
     r'серп(?:ень|ня|ні)|верес(?:ень|ня|ні)|жовт(?:ень|ня|ні)|листопад(?:а|і)?|груд(?:ень|ня|ні)|'
+    r'styczniem|kwietniem|czerwcem|lipcem|sierpniem|wrześniem|wrzesniem|październikiem|pazdziernikiem|listopadem|grudniem|majem|marcem|'   # instrumental
+    r'январ[её]м|феврал[её]м|мартом|апрел[её]м|маем|июн[её]м|июл[её]м|августом|сентябр[её]м|октябр[её]м|ноябр[её]м|декабр[её]м|'
     r'january|february|march|april|june|july|august|september|october|november|december')
 # abbreviations count only next to a number (a day or a year): "Jan" or "lis" alone are names and words
 _MONTH_ABBREVIATIONS = (r'sty|lut|mar|kwi|maj|cze|lip|sie|wrz|pa[zź]|lis|gru|янв|февр|мар|апр|июн|июл|авг|сент?|окт|нояб|дек|січ|лют|бер|квіт|'
@@ -160,6 +163,7 @@ _DATE_NOTE = re.compile(
     r'|(?<!\d)\d{4}\s*[./-]\s*(?:0?[1-9]|1[0-2])(?!\d)'                                    # 1920-03, 1920.03, 1920/3
     r'|(?<!\d)\d{1,2}\s*[./-]\s*\d{4}(?!\d)|(?<!\d)\d{1,2}\s+\d{1,2}\s+\d{4}(?!\d)'         # 03.1920, 12-1920, 1 3 1920
     r'|(?<!\d)\d{1,2}\s*[./ -]\s*' + _ROMAN_MONTH + _END + r'|' + _WORD + _ROMAN_MONTH + r'\s*[./-]?\s*\d{4}(?!\d)'   # 15.VI.1920, 3 III, VI 1920
+    r'|(?<!\d)\d{4}(?:\s*r\.?)?\s*[(,/-]\s*' + _ROMAN_MONTH + r'\)?' + _END +                            # 1920 (VI), 1920 r., VI
     r'|(?<!\d)\d{1,2}\s*-?\s*(?:go|го|ого|е|st|nd|rd|th)' + _END + r'|(?<!\d)\d{1,2}\s+(?:числа|числа|dnia)' + _END + r'|' + _WORD + r'dnia\s+\d{1,2}(?!\d)'
     r'|' + _WORD + r'(?:' + _MONTH_WORDS + r')' + _END +
     r'|(?<!\d)\d{1,2}\s*(?:' + _MONTH_ABBREVIATIONS + r')\.?' + _END + r'|' + _WORD + r'(?:' + _MONTH_ABBREVIATIONS + r')\.?\s*\d{1,4}(?!\d)', re.I)
@@ -185,36 +189,88 @@ def note_has_date(text):
     return bool(re.search(r'(?<!\d)\d{1,3}(?!\d)', _HARMLESS.sub(' ', text)))
 
 
-def check_notes(people_views):
-    """Stop (naming every person and field, never the text) when a year note of a guest card holds a date. A build rule only: the
-    CI of the hosted site checks the allow-list and the hashes of what was built, not the wording of a note."""
-    found = []
-    for view in people_views:
-        for pid, person in view['people'].items():
-            hints = person.get('translation', {}).get('pl', {})
+# The public guest build never fails on a note: a note that holds a day, a month or a full date is trimmed to the year it names
+# (the database and the family mode keep the full note). A note that cannot be reduced safely is replaced by a neutral "circa" word of
+# the language, so the card keeps its approximate mark "~". The text of a note is never put into a message: only IDs and counts.
+_SUFFIX = r'(?:st|nd|rd|th|-?go|-?го|-?ого|-?е)?'
+_MON = r'(?:' + _MONTH_WORDS + r'|(?:' + _MONTH_ABBREVIATIONS + r')\.?|' + _ROMAN_MONTH + r')'
+_TO_YEAR = tuple(re.compile(pattern, re.I) for pattern in (
+    r'(?<!\d)(?:\d{1,2}\s*[./-]\s*){1,2}(\d{4})(?!\d)',                                       # 12.03.1920, 03.1920, 12-1920
+    r'(?<!\d)(\d{4})\s*[./-]\s*(?:0?[1-9]|1[0-2])(?:\s*[./-]\s*(?:0?[1-9]|[12]\d|3[01]))?(?!\d)',  # 1920-03-12, 1920.03
+    r'(?<!\d)\d{1,2}\s+\d{1,2}\s+(\d{4})(?!\d)',  # 1 3 1920
+    r'(?<!\d)(?:dnia\s+)?\d{1,2}' + _SUFFIX + r'\s*[./ -]?\s*' + _MON + _END + r'\s*[./-]?\s*,?\s*(\d{4})(?!\d)',   # 12 marca 1920, 15.VI.1920
+    _WORD + _MON + r'\s*[./-]?\s*\d{1,2}' + _SUFFIX + r'\s*,\s*(\d{4})(?!\d)',                    # March 12, 1920
+    _WORD + _MON + r'\s*[./-]?\s*(\d{4})(?!\d)',                                                # marzec 1920, VI 1920, lip. 1920
+))
+_TO_NOTHING = tuple(re.compile(pattern, re.I) for pattern in (
+    r'(?<!\d)(?:dnia\s+)?\d{1,2}' + _SUFFIX + r'\s*[./ -]?\s*' + _MON + _END,                  # 12 marca, 3 III
+    _WORD + r'(?:' + _MONTH_WORDS + r')' + _END,                                                  # a month alone
+    _WORD + r'dnia\s+\d{1,2}(?!\d)|(?<!\d)\d{1,2}\s+числа' + _END + r'|(?<!\d)\d{1,2}\s*-?\s*(?:go|го|ого|th|st|nd|rd)' + _END,  # a bare day
+    r'(?<!\d)\d{1,2}\s*[./-]\s*\d{1,2}(?!\d)',                                                 # 12.03
+))
+CIRCA = {'pl': 'około', 'ru': 'около', 'en': 'circa', 'uk': 'близько'}
+
+
+def sanitize_note(text, lang):
+    """(note, outcome) for the guest: outcome is None (kept as it is), 'trimmed' (dates cut to the year) or 'dropped' (replaced
+    by the "circa" word of the language because the note could not be reduced safely)."""
+    if not isinstance(text, str) or not note_has_date(text):
+        return text, None
+    out = _CENTURY.sub(lambda m: m.group(0).replace(' ', '\u00a0'), text)  # keep "19th century" away from the day rules
+    for pattern in _TO_YEAR:
+        out = pattern.sub(r'\1', out)
+    for pattern in _TO_NOTHING:
+        out = pattern.sub(' ', out)
+    out = re.sub(r'\(\s*\)', ' ', out)                                                   # brackets that held only a day or a month
+    out = re.sub(r'^(?:(?:of|in|w|we|в|во|у)\s+)+(?=\d{4}(?!\d))', '', out.strip(), flags=re.I)        # a preposition left in front of the year alone
+    out = re.sub(r'(?<!\d)(\d{4})\s*[–-]\s*\1(?!\d)', r'\1', out)                          # 12.03.1920-15.03.1920
+    out = re.sub(r'\s+', ' ', out.replace('\u00a0', ' ')).strip(' ,;:-')
+    out = re.sub(r'\s+([,;:])', r'\1', out)
+    out = re.sub(r'(?<!\d)(\d{4})(\s*(?:,|;|/|lub|albo|or|i|и|или|та|або)\s*\1)+(?!\d)', r'\1', out, flags=re.I)  # 12.03.1920 or 13.03.1920
+    if re.search(r'(?<!\d)\d{4}(?!\d)', out) and not note_has_date(out):  # a note that names no year after the cut is of no use
+        return out, 'trimmed'
+    return CIRCA[lang], 'dropped'
+
+
+def sanitize_notes(view, lang, report=None):
+    """The guest view with every year note free of a day, a month or a full date (never raises on a note). report, when given, gets
+    (person ID, field, outcome) for each change: the IDs and the counts are what the build prints, never the text."""
+    for pid, person in view['people'].items():
+        hints = person.get('translation', {}).get('pl')
+        for holder, hint_lang in ((person, lang), (hints, 'pl')):
+            if holder is None:
+                continue
             for field in NOTE_FIELDS:
-                if (note_has_date(person.get(field)) or note_has_date(hints.get(field))) and f'{pid} {field}' not in found:
-                    found.append(f'{pid} {field}')
-    if found:
-        raise GuestSnapshotError('A year note holds a day, a month or a full date, so the guest snapshot is not written. Change the note '
-                                 'in the database: ' + '; '.join(found) + '.')
+                if holder.get(field) is None:
+                    continue
+                holder[field], outcome = sanitize_note(holder[field], hint_lang)
+                if outcome and report is not None and (pid, field, outcome) not in report:
+                    report.append((pid, field, outcome))
+    return view
 
 
-def reduced_views(documents):
+def notes_summary(report):
+    """One line for the build log: counts and person IDs only."""
+    if not report:
+        return 'Year notes: none had to be trimmed.'
+    kinds = {kind: sorted({f'{pid} {field}' for pid, field, k in report if k == kind}) for kind in ('trimmed', 'dropped')}
+    return 'Year notes in the public snapshot: ' + '; '.join(f'{len(v)} {kind} ({", ".join(v)})' for kind, v in kinds.items() if v) + '.'
+
+
+def reduced_views(documents, report=None):
     """{lang: people view} and the tree view of the guest snapshot, from the Firestore documents (no Details at all)."""
     tree_doc = view_model.tree_view(documents)
-    people = {lang: reduce_people(view_model.people_view(documents, lang)) for lang in LANGUAGES}
-    check_notes(people.values())
+    people = {lang: sanitize_notes(reduce_people(view_model.people_view(documents, lang)), lang, report) for lang in LANGUAGES}
     return reduce_tree(tree_doc), people
 
 
-def build(documents, payload, config=None):
+def build(documents, payload, config=None, report=None):
     """The files {name: bytes} of the guest snapshot v4 (see the module doc).
 
     documents: Firestore documents of the tree (to_documents or a checked export); payload: build_html.build_payload
     of the same records (portrait thumbnails, presentation, credits); config: the public web configuration (web_config) or
     None. Raises GuestSnapshotError before anything is written when a file would carry a field that is not allowed."""
-    tree, people = reduced_views(documents)
+    tree, people = reduced_views(documents, report)
     files = {f'{VIEW_DIR}/tree.json': dumps(tree), **{f'{VIEW_DIR}/people.{lang}.json': dumps(view) for lang, view in people.items()}}
     portraits = {}
     from PIL import Image

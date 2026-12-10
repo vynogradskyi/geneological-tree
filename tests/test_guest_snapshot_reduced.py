@@ -4,6 +4,7 @@ One synthetic bundle: every field of every person and marriage carries a unique 
 the ZIP and the offline file are searched for the markers of the removed fields (TC-STORY-040-01), the allow-list is checked
 (02, 04), the exact file set (03), the notes with a date (07), the portraits (09) and the hosted CI (12).
 """
+import contextlib
 import hashlib
 import io
 import json
@@ -337,56 +338,80 @@ class DateNoteTest(unittest.TestCase):
             from build_readonly import build_readonly
             site = build_readonly(directory)[0]
             self.assertEqual(json.loads((site / 'data/view/people.pl.json').read_text())['people']['person_0001']['birthDateNote'], 'circa')
-        dated = ('12.03.1920', '1920-03-12', '3/1920', '03.1920', 'w marcu 1920', '12 marca', '12 марта', 'у березні', 'March 3', 'mar. 1920', 'May 1920',
-                 # roman and abbreviated months, other separators, a day alone (the rule must not know only the forms of the examples)
-                 '15.VI.1920', '3 III 1920', '30 XI 1920', '23-II', 'VI 1920', '12 lip 1920', 'lip. 1920', 'sty 1920', 'paź 1920', 'gru. 1920',
-                 '12 янв.', '12 февр. 1920', '12 лист 1920', '1920.03', '1920/03', '12-1920', '1 3 1920', 'dnia 12', '12-go', '12-го', '12 числа',
-                 '12th', '15 серпня', 'листопада', 'грудня', 'w sierpniu', 'we wrześniu 1920', 'в сентябре', 'у жовтні',
-                 # a number that is neither a year, a decade nor an age: a day or a month, whatever the words around it
-                 '3-4', 'akt nr 12', '12 06', 'wyliczone: 1.03.2014 skończyłaby 115 lat')
-        for note in dated:
-            self.assertTrue(static_snapshot.note_has_date(note), note)
-            with tempfile.TemporaryDirectory(dir=ROOT / 'tmp') as directory:
-                write_root(directory, note_of=lambda pid, note=note: note if pid == 'person_0003' else 'circa')
-                from build_readonly import build_readonly
-                with self.assertRaises(static_snapshot.GuestSnapshotError) as caught:
-                    build_readonly(directory)
-                message = str(caught.exception)
-                self.assertIn('person_0003 birthDateNote', message)
-                self.assertNotIn(note, message)  # the person is named, the text is not
-                self.assertFalse((Path(directory) / 'output').exists(), 'nothing is written to the output folder')
-                # the database keeps the full note: the records still hold it
-                self.assertEqual(next(p for p in family_store.load_data(directory)['people'] if p['id'] == 'person_0003')['birthDateNote'], note)
 
-    def test_a_date_only_in_the_translation_of_a_note_stops_the_build_and_every_person_is_named(self):
-        """The note of the person in Russian only (the Polish one is plain): the build stops and names every person and field at once."""
-        for note in ('12 марта', '15 серпня', '12-1920', '1 3 1920'):
-            self.assertTrue(static_snapshot.note_has_date(note), note)
-        self.assertTrue(static_snapshot.note_has_date('3-4'), 'the rule fails closed')
-        with tempfile.TemporaryDirectory(dir=ROOT / 'tmp') as directory:
-            write_root(directory, translated_note=lambda lang, pid: '12 марта' if lang == 'ru' and pid in ('person_0002', 'person_0005') else None)
-            from build_readonly import build_readonly
-            with self.assertRaises(static_snapshot.GuestSnapshotError) as caught:
-                build_readonly(directory)
-            message = str(caught.exception)
-            self.assertIn('person_0002 birthDateNote', message)
-            self.assertIn('person_0005 birthDateNote', message)
-            self.assertNotIn('марта', message)
-            self.assertFalse((Path(directory) / 'output').exists())
+    # Notes with a day, a month or a full date, in different formats and the four languages: (note, language, public text, outcome).
+    TRIMMED = (
+        ('12.03.1920', 'pl', '1920', 'trimmed'), ('ok. 12 marca 1920', 'pl', 'ok. 1920', 'trimmed'), ('dnia 3 lipca 1911, prawdopodobnie', 'pl', '1911, prawdopodobnie', 'trimmed'),
+        ('15.VI.1920', 'pl', '1920', 'trimmed'), ('lip. 1920', 'pl', '1920', 'trimmed'), ('w marcu 1920', 'pl', '1920', 'trimmed'), ('1920.03', 'pl', '1920', 'trimmed'),
+        ('1920-03-12', 'en', '1920', 'trimmed'), ('about 1920-03-12', 'en', 'about 1920', 'trimmed'), ('March 12, 1920', 'en', '1920', 'trimmed'),
+        ('12th March 1920', 'en', '1920', 'trimmed'), ('12/03/1920', 'en', '1920', 'trimmed'), ('3/1920', 'en', '1920', 'trimmed'),
+        ('около 12 марта 1920', 'ru', 'около 1920', 'trimmed'), ('15 июня 1920 года', 'ru', '1920 года', 'trimmed'), ('12 янв. 1920', 'ru', '1920', 'trimmed'),
+        ('12 серпня 1920', 'uk', '1920', 'trimmed'), ('у березні 1920', 'uk', '1920', 'trimmed'), ('przed marcem 1920', 'pl', 'przed 1920', 'trimmed'), ('ok. 1920 (marzec)', 'pl', 'ok. 1920', 'trimmed'), ('12th of March 1920', 'en', '1920', 'trimmed'), ('12.03.1920–15.03.1920', 'pl', '1920', 'trimmed'), ('1 3 1920', 'uk', '1920', 'trimmed'),
+        ('13.09.1954 lub 13.09.1953', 'pl', '1954 lub 1953', 'trimmed'), ('12.03.1920 lub 13.03.1920', 'pl', '1920', 'trimmed'),
+    )
+    DROPPED = (('1920 (VI)', 'pl', 'około'), ('с мартом', 'ru', 'около'), ('12 marca', 'pl', 'około'), ('akt nr 12', 'pl', 'około'), ('3-4', 'pl', 'około'), ('в сентябре', 'ru', 'около'), ('у жовтні', 'uk', 'близько'),
+               ('born in March', 'en', 'circa'), ('12 числа', 'ru', 'около'), ('dnia 12', 'pl', 'około'), ('12-го', 'ru', 'около'))
+    KEPT = ('circa', 'ok. 1920', 'przed 1917', '19th century, according to family recollection; exact year unknown.', 'XIX wiek', 'koniec lat 90. XX w.',
+            '1936 lub 1937', 'около 1920–1925', 'ca 1920, 3 years older')
 
-    def test_the_note_of_another_language_or_a_death_note_with_a_date_stops_the_build_too(self):
+    def test_TC_STORY_040_07_a_note_with_a_date_is_trimmed_to_the_year_never_stops_the_build(self):
+        for note, lang, public, outcome in self.TRIMMED:
+            self.assertEqual(static_snapshot.sanitize_note(note, lang), (public, outcome), note)
+            self.assertFalse(static_snapshot.note_has_date(public), note)
+        for note, lang, public in self.DROPPED:
+            self.assertEqual(static_snapshot.sanitize_note(note, lang), (public, 'dropped'), note)  # the "circa" word keeps the mark "~"
+        for note in self.KEPT:
+            self.assertEqual(static_snapshot.sanitize_note(note, 'pl'), (note, None), note)
+        self.assertEqual(static_snapshot.sanitize_note(None, 'pl'), (None, None))
+        self.assertEqual(static_snapshot.sanitize_note('', 'pl'), ('', None))
+
+    def test_TC_STORY_040_07_the_built_snapshot_holds_the_years_only_in_four_languages_and_the_database_keeps_the_notes(self):
+        notes = {'person_0001': ('12.03.1920', '12 марта 1920', 'March 12, 1920', '12 серпня 1920'), 'person_0002': ('12 marca', '12 числа', 'March', 'у жовтні'),
+                 'person_0003': ('plain circa', 'ok. 1920', 'about 1920', 'близько 1920')}
+        index = {'pl': 0, 'ru': 1, 'en': 2, 'uk': 3}
         with tempfile.TemporaryDirectory(dir=ROOT / 'tmp') as directory:
-            write_root(directory)
-            data = family_store.load_data(directory)
-            data['people'][0]['deathDateNote'] = '3 maja'
-            family_store.information_path(directory, 'pl').write_text(family_store.dumps(data))
-            for lang in family_store.TRANSLATED:
-                document = json.loads(family_store.information_path(directory, lang).read_text())
-                document['translation']['plSha256'] = family_store.facts_digest(data)
-                family_store.information_path(directory, lang).write_text(family_store.dumps(document))
+            write_root(directory, note_of=lambda pid: notes.get(pid, ('circa',) * 4)[0], death_note_of=lambda pid: '13.09.1954 lub 13.09.1953' if pid == 'person_0004' else 'circa',
+                       translated_note=lambda lang, pid: notes.get(pid, (None,) * 4)[index[lang]])
             from build_readonly import build_readonly
-            with self.assertRaisesRegex(static_snapshot.GuestSnapshotError, f'{data["people"][0]["id"]} deathDateNote'):
-                build_readonly(directory)
+            log = io.StringIO()
+            with contextlib.redirect_stdout(log):
+                site, _, _ = build_readonly(directory)  # it does not raise
+            text = log.getvalue()
+            self.assertRegex(text, r'Year notes in the public snapshot: \d+ trimmed \(person_0001 birthDateNote')
+            self.assertIn('dropped (person_0002 birthDateNote', text)
+            for fragment in ('12.03', 'марта', 'March', 'marca', 'числа', 'жовтні', 'серпня', 'ok. 1920', '13.09'):
+                self.assertNotIn(fragment, text)  # the log names person IDs and counts, never the text of a note
+            public = {lang: json.loads((site / f'data/view/people.{lang}.json').read_text())['people'] for lang in LANGS}
+            for lang, people in public.items():
+                for pid, person in people.items():
+                    for holder in (person, person.get('translation', {}).get('pl', {})):
+                        for field in ('birthDateNote', 'deathDateNote'):
+                            self.assertFalse(static_snapshot.note_has_date(holder.get(field)), f'{lang} {pid} {field}')
+            self.assertEqual(public['pl']['person_0001']['birthDateNote'], '1920')
+            self.assertEqual(public['ru']['person_0001']['birthDateNote'], '1920')
+            self.assertEqual(public['en']['person_0001']['birthDateNote'], '1920')
+            self.assertEqual(public['uk']['person_0001']['birthDateNote'], '1920')
+            self.assertEqual(public['pl']['person_0002']['birthDateNote'], 'około')  # cannot be reduced: the mark stays, the date does not
+            self.assertEqual(public['uk']['person_0002']['birthDateNote'], 'близько')
+            self.assertEqual(public['pl']['person_0003']['birthDateNote'], 'plain circa')  # plain notes stay as they are
+            self.assertEqual(public['uk']['person_0003']['birthDateNote'], 'близько 1920')
+            self.assertEqual(public['pl']['person_0004']['deathDateNote'], '1954 lub 1953')
+            blob = (site / 'web/family-data.js').read_text() + ''.join((site / f'data/view/people.{lang}.json').read_text() for lang in LANGS)
+            for fragment in ('12.03', 'марта', 'March 12', '13.09', '12 серп'):
+                self.assertNotIn(fragment, blob)  # the offline package holds no day or month either
+            self.assertIn('person_0001', blob)
+            # the database keeps the full notes: the records are untouched
+            record = next(p for p in family_store.load_data(directory)['people'] if p['id'] == 'person_0001')
+            self.assertEqual(record['birthDateNote'], '12.03.1920')
+            self.assertEqual(next(p for p in family_store.load_data(directory)['people'] if p['id'] == 'person_0004')['deathDateNote'], '13.09.1954 lub 13.09.1953')
+
+    def test_TC_STORY_040_07_the_verified_snapshot_still_passes_the_hosted_check(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / 'tmp') as directory:
+            write_root(directory, note_of=lambda pid: '12.03.1920')
+            from build_readonly import build_readonly
+            with contextlib.redirect_stdout(io.StringIO()):
+                site, _, _ = build_readonly(directory)
+            self.assertEqual(json.loads((site / 'data/view/people.pl.json').read_text())['people']['person_0001']['birthDateNote'], '1920')
 
 
 class HostedGuestSnapshotV4Test(Bundle):
