@@ -494,5 +494,7 @@
   "Twoje konto nie jest powiązane z kartą w drzewie — polubienie nie zostało zmienione.": "Ваш обліковий запис не пов’язаний із карткою в дереві — вподобання не змінено.",
   "Serwer nie odpowiada — polubienie nie zostało zmienione.": "Сервер не відповідає — вподобання не змінено.",
   "Brak sieci — polubienia nie zostały wczytane.": "Немає мережі — вподобання не завантажено.",
-  "Nie udało się wczytać polubień. Spróbuj ponownie.": "Не вдалося завантажити вподобання. Спробуйте ще раз."
+  "Nie udało się wczytać polubień. Spróbuj ponownie.": "Не вдалося завантажити вподобання. Спробуйте ще раз.",
+  "Jestem z rodziny": "Я з родини",
+  "Przejdź do drzewa": "Перейти до дерева"
 }

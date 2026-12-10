@@ -494,5 +494,7 @@
   "Twoje konto nie jest powiązane z kartą w drzewie — polubienie nie zostało zmienione.": "Ваш аккаунт не связан с карточкой в дереве — лайк не изменён.",
   "Serwer nie odpowiada — polubienie nie zostało zmienione.": "Сервер не отвечает — лайк не изменён.",
   "Brak sieci — polubienia nie zostały wczytane.": "Нет сети — лайки не загружены.",
-  "Nie udało się wczytać polubień. Spróbuj ponownie.": "Не удалось загрузить лайки. Попробуйте ещё раз."
+  "Nie udało się wczytać polubień. Spróbuj ponownie.": "Не удалось загрузить лайки. Попробуйте ещё раз.",
+  "Jestem z rodziny": "Я из семьи",
+  "Przejdź do drzewa": "Перейти к дереву"
 }

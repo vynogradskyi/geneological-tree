@@ -27,12 +27,18 @@
   // A restored family session (STORY-027 Q3): GENEALOGY_READY resolves to this object for the life of the tab, so it must
   // not keep the source, the session, the tree or the cards of the family after a sign-out (STORY-030 criterion 9).
   if(seed?.family)for(const key of Object.keys(seed))if(key!=='static'&&key!=='family')delete seed[key];
+  /* The guest view (STORY-039): the public tree for a guest of the static snapshot (web/guest-view.js). The family site after
+     the sign-in, the offline package and the local editor keep the page below as it is. classicGuest: the browser tests of the
+     older guest page set this flag before the page starts (tests/test_e2e.py); the site never defines it. */
+  const classicGuest=window.GENEALOGY_CLASSIC_GUEST===true;
+  const guest=()=>!!snapshot&&!snapshot.family&&!classicGuest;
+  const layoutMetrics=()=>guest()?window.GenealogyGuestCardMetrics:window.GenealogyCardMetrics;
   const storage=snapshot?{mode:'readonly',state:null}:await GenealogyStorage.open(seed);
   const G = snapshot?GenealogyFamilyModel.fromTree(snapshot.meta,snapshot.tree):structuredClone(storage.state);
   let layoutKeys=[];  // keys the layout adds to the model (nodes, edges, sizes…), kept for reuse by replace()
   // JSON without key order: Firestore returns map keys in its own order, the local copy in the file order.
   const canonical=value=>JSON.stringify(value,(key,item)=>item&&typeof item==='object'&&!Array.isArray(item)?Object.fromEntries(Object.keys(item).sort().map(name=>[name,item[name]])):item);
-  const layOut=()=>{const layout=GenealogyFamilyLayout.create(G.data,G.presentation);layoutKeys=Object.keys(layout);Object.assign(G,layout);};
+  const layOut=()=>{const layout=GenealogyFamilyLayout.create(G.data,G.presentation,layoutMetrics());layoutKeys=Object.keys(layout);Object.assign(G,layout);};
   /* The local editor server computes the layout with this same web/family-layout.js (scripts/layout_runner.cjs) for
      the records it sends; recomputing it here cost 1.7 s in Chrome and 4+ s in WebKit for 133 people. The published
      site keeps computing it: its data snapshot may be older than the deployed layout code. */
@@ -41,7 +47,7 @@
   const serverLayout=model=>storage.mode==='project'&&typeof model.layoutCode==='string'&&model.layoutPolicy?.version===GenealogyFamilyLayout.version&&model.nodes&&Array.isArray(model.edges)
     &&Object.keys(model.nodes).length===model.data.people.length&&model.data.people.every(p=>model.nodes[p.id]);
   if(serverLayout(G))layoutKeys=LAYOUT_KEYS.filter(key=>Object.hasOwn(G,key));else layOut();
-  GenealogyCardView.normalize(G);
+  GenealogyCardView.normalize(G,layoutMetrics());
   window.GENEALOGY = G;
   const textReady=()=>!snapshot||G.cardsLanguage!==null;  // the cards (names, dates) of a language are loaded
   const metrics=window.GenealogyCardMetrics;
@@ -82,10 +88,13 @@
     if(storyPanel&&storyPanel.personId===null){const back=storyPanel.back;storyPanel=null;if(back==='add')tab?.focusAdd();else tab?.focusCard(back);return;}  // a story opened from the tab (STORY-036): the focus goes back to its card, the tree is not touched
     if(sheetReturn){Object.assign(state,sheetReturn);sheetReturn=null;transform();}personButtons.get(state.selected)?.focus({preventScroll:true});});
   const svg = $('connections'), personButtons = new Map();
+  const guestView=GenealogyGuestView.create({active:guest,model:()=>G,people,buttons:personButtons,state,elements:{viewport,world,svg,layer:$('people')},transform:()=>transform(),t,display,textReady,portrait:portraitOf,unknownName:()=>t('Imię nieznane')});
+  if(guest())guestView.enter();else guestView.leave();
   let colors=GenealogyColors.create(G.data,G.edges,G.presentation);
   const fields=GenealogyFields.create($('family-fields'));
   let lineage=GenealogyLineage.collect(G.data,G.edges,state.selected);
   function paintLineage(){
+    if(guest()){guestView.paintSelection();return;}
     lineage=GenealogyLineage.collect(G.data,G.edges,state.selected);state.selected=lineage.selected;
     for(const[id,button]of personButtons){
       button.classList.toggle('selected',id===state.selected);
@@ -106,7 +115,7 @@
   }
   $('clear-lineage').onclick=()=>{const old=state.selected;selectPerson(null);$('announcer').textContent=t('Podświetlenie wyczyszczone.');personButtons.get(old)?.focus({preventScroll:true});};
   document.addEventListener('keydown',event=>{
-    if(event.key==='Escape'&&!event.defaultPrevented&&view==='tree'&&!document.querySelector('dialog[open]')){
+    if(event.key==='Escape'&&!guest()&&!event.defaultPrevented&&view==='tree'&&!document.querySelector('dialog[open]')){
       if(state.selected){$('clear-lineage').click();event.preventDefault();}
     }
   });
@@ -137,6 +146,7 @@
   }
   }
   function drawTree(){
+    if(guest()){guestView.draw();return;}
     colors=GenealogyColors.create(G.data,G.edges,G.presentation);
     svg.replaceChildren();$('people').replaceChildren();personButtons.clear();
   world.style.width = G.width+'px'; world.style.height = G.height+'px';
@@ -168,7 +178,7 @@
   const early=snapshot&&source.peek(`people:${snapshot.language}`);
   if(early)GenealogyFamilyModel.applyPeople(G,early);
   drawTree();
-  function transform(){svg.style.setProperty('--lineage-scale',state.scale);world.style.transform=`translate(${state.x}px,${state.y}px) scale(${state.scale})`;$('zoom-label').textContent=Math.round(state.scale*100)+'%';updateGenerations();}
+  function transform(){svg.style.setProperty('--lineage-scale',state.scale);world.style.transform=`translate(${state.x}px,${state.y}px) scale(${state.scale})`;$('zoom-label').textContent=Math.round(state.scale*100)+'%';updateGenerations();if(guest())guestView.sync();}
   function focusPerson(id, scale=1){const n=G.nodes[id];state.scale=scale;state.x=viewArea().centerX-(n.x+n.w/2)*scale;state.y=Math.min(viewport.clientHeight*.72,viewport.clientHeight-n.h*scale/2-(responsive.mobile?88:24))-(n.y+n.h/2)*scale;transform();}
   function zoom(factor,x=viewArea().centerX,y=viewport.clientHeight/2){const old=state.scale;state.scale=Math.max(.01,Math.min(2.5,old*factor));state.x=x-(x-state.x)*state.scale/old;state.y=y-(y-state.y)*state.scale/old;transform();}
   $('zoom-in').onclick=()=>zoom(1.25);$('zoom-out').onclick=()=>zoom(.8);
@@ -190,7 +200,7 @@
   let pan=null,panMoved=false;
   const pointers=new Map();let pinch=null;
   viewport.addEventListener('pointerdown',e=>{
-    if(e.button!==0||e.target.closest('#mobile-quick-actions,#lineage-controls'))return;
+    if(guest()||e.button!==0||e.target.closest('#mobile-quick-actions,#lineage-controls'))return;
     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
     pan={id:e.pointerId,startX:e.clientX,startY:e.clientY,x:state.x,y:state.y};panMoved=false;
     if(pointers.size===2){const[a,b]=[...pointers.values()];const rect=viewport.getBoundingClientRect();pinch={distance:Math.hypot(a.x-b.x,a.y-b.y),scale:state.scale,worldX:((a.x+b.x)/2-rect.left-state.x)/state.scale,worldY:((a.y+b.y)/2-rect.top-state.y)/state.scale};}
@@ -213,11 +223,11 @@
     if(viewport.hasPointerCapture(e.pointerId))viewport.releasePointerCapture(e.pointerId);
     setTimeout(()=>{panMoved=false;},0);
   }
-  viewport.addEventListener('pointerup',stopPan);
-  viewport.addEventListener('pointercancel',stopPan);
+  viewport.addEventListener('pointerup',e=>{if(!guest())stopPan(e);});
+  viewport.addEventListener('pointercancel',e=>{if(!guest())stopPan(e);});
   viewport.addEventListener('lostpointercapture',e=>{if(pan?.id===e.pointerId)stopPan(e);});
   window.addEventListener('blur',()=>{if(pan)stopPan({pointerId:pan.id});});
-  viewport.addEventListener('wheel',e=>{e.preventDefault();const r=viewport.getBoundingClientRect();if(e.ctrlKey||e.metaKey){zoom(Math.exp(-e.deltaY*.008),e.clientX-r.left,e.clientY-r.top);}else{state.x-=e.deltaX;state.y-=e.deltaY;transform();}},{passive:false});
+  viewport.addEventListener('wheel',e=>{if(guest())return;e.preventDefault();const r=viewport.getBoundingClientRect();if(e.ctrlKey||e.metaKey){zoom(Math.exp(-e.deltaY*.008),e.clientX-r.left,e.clientY-r.top);}else{state.x-=e.deltaX;state.y-=e.deltaY;transform();}},{passive:false});
   function relationButton(id){const p=people.get(id);return `<button class="relative-link" type="button" data-relative="${esc(id)}">${esc(shortName(p))}${p.birthYear?` <small>(${p.birthYear})</small>`:''}</button>`;}
   function relativeRow(label, ids){return `<div class="relative-row"><span>${esc(label)}</span><div class="relative-list">${ids.length?ids.map(relationButton).join(''):'<span class="unknown">brak danych</span>'}</div></div>`;}
   let onPersonView = () => {},clearSources=()=>{};
@@ -349,7 +359,7 @@
     if(personDialog.open&&state.selected&&people.has(state.selected)&&!editor?.isDirty())openPerson(state.selected,{preserveView:true});
   }});
   else{$('edit-person').remove();$('save-mode').textContent='Wersja tylko do odczytu';}
-  const languageSelectors=[$('language-select'),$('person-language-select')];let languageToken=0;
+  const languageSelectors=[$('language-select'),$('person-language-select'),$('guest-language')];let languageToken=0;
   /* The page keeps working when the cards cannot be loaded; the error says so and offers a retry. */
   let retryLoad=null;
   function showLoadError(error,retry){
@@ -391,7 +401,7 @@
   search.addEventListener('keydown',e=>{if(e.key==='Escape')closeSearch();if(e.key==='ArrowDown'){e.preventDefault();results.querySelector('button')?.focus();}if(e.key==='Enter')results.querySelector('button')?.click();});
   document.addEventListener('click',e=>{if(!responsive.mobile&&!e.target.closest('.search-box'))closeSearch();});
   let previousViewport={centerX:viewArea().centerX,height:viewport.clientHeight};
-  function resizeView(){if(!viewport.clientWidth)return;/* the tree is hidden by the tab (STORY-036): the next real size is compared with the last one seen */const next={centerX:viewArea().centerX,height:viewport.clientHeight};const dx=next.centerX-previousViewport.centerX,dy=(next.height-previousViewport.height)*.72;state.x+=dx;state.y+=dy;if(sheetReturn){sheetReturn.x+=dx;sheetReturn.y+=dy;}previousViewport=next;transform();}
+  function resizeView(){if(!viewport.clientWidth)return;if(guest()){guestView.resize();return;}/* the tree is hidden by the tab (STORY-036): the next real size is compared with the last one seen */const next={centerX:viewArea().centerX,height:viewport.clientHeight};const dx=next.centerX-previousViewport.centerX,dy=(next.height-previousViewport.height)*.72;state.x+=dx;state.y+=dy;if(sheetReturn){sheetReturn.x+=dx;sheetReturn.y+=dy;}previousViewport=next;transform();}
   window.addEventListener('resize',resizeView);
   if(window.ResizeObserver)new ResizeObserver(resizeView).observe(viewport);
   /* Portraits of the guest snapshot: visible cards first, then the rest, six requests at a time. */
@@ -432,6 +442,7 @@
   })();
   // A finished portrait replaces the skeleton of its card (and of the open Details) without touching the layout.
   function paintPortrait(id){
+    if(guest()){guestView.paintPortrait(id);return;}
     const button=personButtons.get(id),slot=button?.querySelector('.node-photo');
     if(slot){
       const p=display(people.get(id)),holder=document.createElement('template');
@@ -444,7 +455,7 @@
       holder.innerHTML=html;block.replaceWith(holder.content.firstElementChild);bindEnlarge(id,p,portrait);I.dom($('person-details').querySelector('.details-hero'));
     }
   }
-  requestAnimationFrame(()=>{goRoot();portraits.start();});
+  requestAnimationFrame(()=>{if(guest())guestView.fit();else goRoot();portraits.start();});
   if(snapshot&&!early){  // the cards were not there when the tree was drawn: names and dates replace the skeletons
     const first=languageToken;
     const showCards=async()=>{
@@ -1111,11 +1122,15 @@
   // nothing of the site defines it (tests/test_hosted_build.py), so the published page exposes nothing.
   const hooks=window.GENEALOGY_TEST_HOOKS;  // a plain object only: an element with that id (DOM clobbering) is not it
   if(hooks&&typeof hooks==='object'&&!(hooks instanceof Node)&&Object.getPrototypeOf(hooks)===Object.prototype)Object.assign(hooks,{account,accountReady,mePause:ME_PAUSE,requestTimeout:milliseconds=>{testTimeout=milliseconds;source?.transport?.limitTo?.(milliseconds);}});
-  const signInButton=$('family-sign-in');
+  const signInButton=$('family-sign-in'),guestSignIn=$('guest-sign-in');
   function paintAccount(){
     $('family-account').hidden=!session;
     $('family-user').hidden=!familyMode;signInButton.hidden=familyMode;signInButton.disabled=transition;
     signInButton.textContent=transition?'Logowanie…':'Zaloguj się';
+    // the guest view has its own button, the same sign-in (STORY-039): no session (no web configuration), no button
+    guestSignIn.hidden=!session||familyMode;guestSignIn.disabled=transition;guestSignIn.textContent=transition?'Logowanie…':'Jestem z rodziny';
+    if(guest())guestView.enter();else guestView.leave();
+    I.dom($('guest-ui'));
     for(const id of ['family-badge','family-badge-mobile'])$(id).hidden=!familyMode;
     $('family-email').textContent=familyMode?(session.user?.email||session.user?.name||''):'';
     $('family-sign-out').setAttribute('aria-label',familyMode&&session.user?.email?`Wyloguj się: ${session.user.email}`:'Wyloguj się');
@@ -1147,18 +1162,22 @@
   }
   /* The page shows `next` ({source, meta, tree, cards}) in place of what it showed. */
   function adopt(next,family){
-    const view={...state},selected=state.selected;
+    const view={...state},selected=state.selected,wasGuest=guest();
     snapshot={static:true,family,source:next.source,meta:next.meta,tree:next.tree,language:I.language};source=next.source;
     for(const key of Object.keys(G))delete G[key];
     Object.assign(G,GenealogyFamilyModel.fromTree(next.meta,next.tree));
     GenealogyFamilyModel.applyPeople(G,next.cards);
-    layOut();GenealogyCardView.normalize(G);
+    layOut();GenealogyCardView.normalize(G,layoutMetrics());
     people.clear();G.data.people.forEach(p=>people.set(p.id,p));
     state.selected=people.has(selected)?selected:null;lineage=GenealogyLineage.collect(G.data,G.edges,state.selected);
     familyMode=family;blanked=false;document.body.classList.remove('family-blocked');paintAccount();
     if(family)drafts.bind(session?.user?.uid);else drafts.unbind();
     if(family){GenealogyMiniCard.bind({view:miniCardView,open:goToPerson});GenealogySelfLink.bind(selfLinkPage());}else{GenealogyMiniCard.unbind();GenealogySelfLink.unbind();}
-    drawTree();Object.assign(state,view);transform();portraits.start();
+    drawTree();
+    if(guest())guestView.fit();  // the whole tree of the guest (STORY-039)
+    else if(wasGuest){goRoot();previousViewport={centerX:viewArea().centerX,height:viewport.clientHeight};}  // the family site opens on the root person, as after a restored session
+    else{Object.assign(state,view);transform();}
+    portraits.start();
   }
   /* Messages of the page for the reasons a signed-in user is sent back to the guest snapshot. */
   const REASONS={forbidden:'To konto Google nie ma dostępu do drzewa rodzinnego. Wylogowano.',auth:'Sesja wygasła lub dostęp został cofnięty. Wylogowano.',
@@ -1226,7 +1245,7 @@
     if(subscribed)return;subscribed=true;
     session.on(type=>{if(familyMode)leaveFamily(type,{signOut:type==='changed'});});  // another account: no new session is left behind
   }
-  signInButton.onclick=async()=>{
+  const signIn=async()=>{
     if(transition||!session)return;
     responsive.closeMenu();  // on a phone the button is in the menu: messages must not stay under it
     transition=true;paintAccount();
@@ -1239,6 +1258,7 @@
       await enterFamily();
     }finally{transition=false;paintAccount();}
   };
+  signInButton.onclick=signIn;guestSignIn.onclick=signIn;
   $('family-sign-out').onclick=()=>{responsive.closeMenu();leaveFamily(null);};
   if(session&&snapshot?.family)watchSession();
   if(snapshot?.family){drafts.bind(session?.user?.uid);GenealogyMiniCard.bind({view:miniCardView,open:goToPerson});GenealogySelfLink.bind(selfLinkPage());loadAccount(source);}  // a browser that signed in before (STORY-027 Q3)

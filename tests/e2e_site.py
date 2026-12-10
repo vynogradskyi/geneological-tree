@@ -21,9 +21,9 @@ FIXTURE = ROOT / 'tests/fixtures/e2e'
 sys.path.insert(0, str(ROOT / 'scripts'))
 
 
-def build_site(target, view=True, all_portraits=False, config=None):
+def build_site(target, view=True, all_portraits=False, config=None, edit=None):
     """Create a published-like site in `target` from the synthetic fixture: the offline snapshot and data/tree*.json
-    (format v2) and, unless view=False, the guest snapshot data/view (format v3, scripts/static_snapshot.py). all_portraits: every person has a portrait (skeleton tests); config: the public web configuration of the family mode (data/view/config.json)."""
+    (format v2) and, unless view=False, the guest snapshot data/view (format v3, scripts/static_snapshot.py). all_portraits: every person has a portrait (skeleton tests); config: the public web configuration of the family mode (data/view/config.json); edit: a function that changes the synthetic records in the temporary copy (data_root) before the site is built."""
     from PIL import Image
     import family_store
     from readonly_assets import prepare_viewer
@@ -35,6 +35,8 @@ def build_site(target, view=True, all_portraits=False, config=None):
         data_root = Path(temp)
         shutil.copytree(FIXTURE / family_store.DATA, data_root / family_store.DATA)
         shutil.copyfile(family_store.schema_path(ROOT), family_store.schema_path(data_root))
+        if edit:
+            edit(data_root)
         if all_portraits:
             pl = family_store.read_json(family_store.information_path(data_root, 'pl'))
             for person in pl['people']:

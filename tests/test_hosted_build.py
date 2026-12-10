@@ -102,6 +102,27 @@ class HostedBuildTest(unittest.TestCase):
                 users.append(name)  # any other mention in any published file: an assignment, a read, an id, a string
         self.assertEqual(users, [])
 
+    def test_TC_STORY_039_09_guest_view_assets_are_published_and_small(self):
+        """Every file the guest view CSS names is in the built site; images and fonts together are at most 3 MB; the classic-guest flag of the tests is read once by app.js and defined nowhere."""
+        self.build()
+        css = (self.output / 'web/guest-view.css').read_text()
+        files = sorted({m for m in re.findall(r'url\(["\']?([^)"\']+)', css) if not m.startswith('data:')})
+        self.assertTrue(files)
+        total = 0
+        for name in files:
+            path = self.output / 'web' / name
+            self.assertTrue(path.is_file(), name)
+            total += path.stat().st_size
+        for font in (self.output / 'web/fonts').glob('*.woff2'):
+            total += font.stat().st_size
+        self.assertTrue((self.output / 'web/fonts/OFL.txt').is_file())
+        self.assertLessEqual(total, 3 * 1024 * 1024)
+        self.assertNotRegex(css, r'https?://')
+        users = [path.relative_to(self.output).as_posix() for path in self.output.rglob('*')
+                 if path.is_file() and b'GENEALOGY_CLASSIC_GUEST' in path.read_bytes()]
+        self.assertEqual(users, ['web/app.js'])
+        self.assertEqual((self.output / 'web/app.js').read_text().count('GENEALOGY_CLASSIC_GUEST'), 1)
+
     def test_rejects_unsupported_manifest_and_inconsistent_json(self):
         self.manifest['version'] = 1
         with self.assertRaisesRegex(ValueError, 'No supported'):

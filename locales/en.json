@@ -494,5 +494,7 @@
   "Twoje konto nie jest powiązane z kartą w drzewie — polubienie nie zostało zmienione.": "Your account is not linked to a card in the tree — the like was not changed.",
   "Serwer nie odpowiada — polubienie nie zostało zmienione.": "The server is not responding — the like was not changed.",
   "Brak sieci — polubienia nie zostały wczytane.": "No network — the likes were not loaded.",
-  "Nie udało się wczytać polubień. Spróbuj ponownie.": "The likes could not be loaded. Try again."
+  "Nie udało się wczytać polubień. Spróbuj ponownie.": "The likes could not be loaded. Try again.",
+  "Jestem z rodziny": "I'm family",
+  "Przejdź do drzewa": "Skip to the tree"
 }

@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="web/branch-colors.css">
   <link rel="stylesheet" href="web/generation-scale.css">
   <link rel="stylesheet" href="web/viewer-shell.css">
+  <link rel="stylesheet" href="web/guest-view.css">
   <script defer src="web/vendor/pdf-lib.min.js"></script>
   <script defer src="web/data-source.js"></script>
   <script defer src="web/family-session.js"></script>
@@ -41,9 +42,18 @@
   <script defer src="web/story-photos.js"></script>
   <script defer src="web/story-mentions.js"></script>
   <script defer src="web/story-editor.js"></script>
+  <script defer src="web/guest-logic.js"></script>
+  <script defer src="web/guest-view.js"></script>
   <script defer src="web/app.js"></script>
 </head>
 <body>
+<script src="web/guest-early.js"></script>
+  <div id="guest-ui" class="guest-ui">
+    <button id="guest-skip" class="guest-skip" type="button">Przejdź do drzewa</button>
+    <div id="guest-controls" class="guest-controls"><select id="guest-language" aria-label="Język"><option value="pl" lang="pl">Polski</option><option value="ru" lang="ru">Русский</option><option value="en" lang="en">English</option><option value="uk" lang="uk">Українська</option></select><button id="guest-sign-in" type="button" hidden>Jestem z rodziny</button></div>
+    <div id="guest-tooltip" class="guest-tooltip" aria-hidden="true" data-i18n-ignore hidden></div>
+    <div id="guest-safe" aria-hidden="true"></div>
+  </div>
   <header class="page-header">
     <div class="mobile-title"><span>Drzewo rodzinne <span id="family-badge-mobile" class="family-badge" hidden>Dane z bazy</span></span><small id="mobile-root-name" data-i18n-ignore></small><small id="mobile-tab-title" data-i18n-ignore hidden></small></div>
     <div id="desktop-identity"><div id="identity" class="identity"><span class="eyebrow">HISTORIA MOJEJ RODZINY</span><h1>Moje drzewo genealogiczne</h1><p>Autor/Autorka: <span id="author-name"></span> <span class="separator">·</span> <span id="summary"></span></p></div></div>

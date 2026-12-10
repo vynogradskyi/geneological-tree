@@ -1,365 +1,365 @@
-# Правила дизайна семейного дерева
+# Family Tree Design Rules
 
-Актуализировано: 10.12.2026.
+Last updated: 10.12.2026.
 
-## Назначение и применение
+## Purpose and scope
 
-Этот файл обязателен для всех агентов, которые проектируют, реализуют или проверяют интерфейс проекта: дерево, карточки, меню, поиск, просмотр фотографий, формы и адаптивные состояния. Перед такими изменениями прочитать также [rules.md](rules.md), [sdlc.md](sdlc.md) и относящиеся к задаче разделы [deploy.md](deploy.md).
+This file is mandatory for all agents that design, implement or check the project's interface: the tree, cards, menu, search, photo viewing, forms and responsive states. Before such changes, also read [rules.md](rules.md), [sdlc.md](sdlc.md) and the sections of [deploy.md](deploy.md) that relate to the task.
 
-Документ фиксирует общие правила, целевое поведение мобильного дизайна из подготовленной backlog story и заданное пользователем разделение семейных ветвей. Он не утверждает, что этот дизайн уже реализован или опубликован. Текущий статус реализации хранится в `sdlc.md`; изменение документации само по себе не является командой реализовать или опубликовать интерфейс.
+The document records the general rules, the target mobile design behaviour from the prepared backlog story, and the separation of family branches set by the user. It does not claim that this design has already been implemented or published. The current implementation status is kept in `sdlc.md`; a documentation change on its own is not a command to implement or publish the interface.
 
-Более позднее явное указание пользователя имеет приоритет. Ограничения на данные, фотографии, доступ и публикацию определяются `rules.md`. При изменении договорённостей обновлять этот файл и соответствующий статус в `sdlc.md`. Не создавать противоречащие копии дизайн-правил в других документах.
+A later explicit instruction from the user takes priority. Restrictions on data, photos, access and publication are defined by `rules.md`. When agreements change, update this file and the matching status in `sdlc.md`. Do not create contradicting copies of the design rules in other documents.
 
-При подготовке стори и багов в [backlog.md](backlog.md) ссылаться на конкретные разделы этого файла. Согласованное новое общее требование вносить сюда; несогласованный вариант оставлять предложением в задаче. Отличать дефект относительно действующего правила от запроса на новое поведение. Изменение правила само по себе не означает, что интерфейс уже соответствует ему: реализацию и проверку фиксировать отдельно в задаче и `sdlc.md`.
+When preparing stories and bugs in [backlog.md](backlog.md), refer to specific sections of this file. Put an agreed new general requirement here; leave an unagreed option as a proposal in the task. Distinguish a defect against a rule in force from a request for new behaviour. Changing a rule does not by itself mean the interface already complies with it: record the implementation and verification separately in the task and in `sdlc.md`.
 
-## Основные принципы
+## Core principles
 
-- Главное содержимое — люди, фотографии и связи между родственниками. Управление должно помогать рассматривать дерево и занимать минимум постоянного места.
-- Основной сценарий: открыть дерево → выбрать человека → посмотреть сведения или фото → перейти к родственнику → вернуться к дереву без потери положения.
-- Поиск — второстепенная возможность. В мобильной версии он не занимает место на основном экране.
-- Раскрывать дополнительные действия по мере необходимости. Легенда и сведения о проекте не должны превращаться в постоянные панели над деревом.
-- Сохранять существующий спокойный семейный стиль. Не добавлять декоративные панели, метрики, рекламные блоки или анимации, которые отвлекают от дерева.
-- Различать просмотр, личную настройку раскладки и редактирование семейных сведений. По внешнему виду и подписям должно быть понятно, что именно изменится и где сохранится результат.
-- Выполнять дизайн-задачу в её согласованном объёме. Мобильная переработка не должна самовольно менять поведение десктопной версии или порядок других задач проекта.
+- The main content is people, photographs and the links between relatives. Controls must help to look at the tree and take up the minimum of permanent space.
+- The main scenario: open the tree → choose a person → view details or a photo → go to a relative → return to the tree without losing the position.
+- Search is a secondary feature. In the mobile version it does not take space on the main screen.
+- Reveal additional actions as needed. The legend and project information must not turn into permanent panels above the tree.
+- Keep the existing calm family style. Do not add decorative panels, metrics, advertising blocks or animations that distract from the tree.
+- Distinguish viewing, personal layout settings and editing of family information. The appearance and captions must make clear what exactly will change and where the result is saved.
+- Carry out a design task within its agreed scope. A mobile rework must not change the desktop behaviour or the order of other project tasks on its own initiative.
 
-## Мобильная композиция
+## Mobile composition
 
-| Элемент | Целевое поведение |
+| Element | Target behaviour |
 |---|---|
-| Шапка | Высота 56 CSS px без учёта верхней safe area; короткое название «Drzewo rodzinne» и кнопка меню. Контекст основной персоны допустим второй компактной строкой внутри этой высоты. |
-| Основная область | Дерево заполняет доступную площадь под шапкой. Не добавлять внешний скролл страницы ради постоянных панелей управления. |
-| Начальный вид | Основная персона и её родители видны в читаемом масштабе, если эти связи присутствуют в данных. Не пытаться сразу уместить все поколения ценой нечитаемых карточек. |
-| Быстрые действия | Внизу поверх дерева — возврат к основной персоне и обзор всего дерева. Сейчас подписи на польском: «Joanna» и «Całe drzewo»; имя брать из данных. |
-| Масштаб | Жест двумя пальцами и доступные кнопки +/−. Процент масштаба не требует отдельной постоянной панели. |
-| Меню | Поиск, PDF, легенда, полное название проекта, автор, статистика и статус режима просмотра; язык и вход/выход (блок действий шапки десктопа переносится в меню). В режиме «семья» первым пунктом — переключатель «Дерево / Семейные истории» (утверждено 07.12.2026, EPIC-001); у гостя этого пункта нет. |
-| Сведения о человеке | Нижняя панель с возможностью развернуть её до полного экрана. |
+| Header | Height 56 CSS px, not counting the top safe area; a short title «Drzewo rodzinne» and a menu button. The context of the main person is allowed as a second compact line inside this height. |
+| Main area | The tree fills the available area under the header. Do not add an outer page scroll for the sake of permanent control panels. |
+| Initial view | The main person and their parents are visible at a readable scale, if these links are present in the data. Do not try to fit all generations at once at the cost of unreadable cards. |
+| Quick actions | At the bottom over the tree: return to the main person and an overview of the whole tree. The captions are currently in Polish: «Joanna» and «Całe drzewo»; take the name from the data. |
+| Zoom | A two-finger gesture and the available +/− buttons. The zoom percentage does not need a separate permanent panel. |
+| Menu | Search, PDF, legend, the full project name, author, statistics and the view-mode status; language and sign-in/sign-out (the header action block of the desktop moves into the menu). In the "family" mode the first item is the "Tree / Family stories" switch (approved 07.12.2026, EPIC-001); a guest does not have this item. |
+| Person details | A bottom panel that can be expanded to full screen. |
 
-- Использовать доступную динамическую высоту экрана с учётом браузерных панелей и safe area. Нижние кнопки не должны попадать под системный индикатор жестов.
-- Не скрывать под плавающими кнопками выбранную карточку или важные действия; при центрировании учитывать занятую ими область.
-- Поддерживать ширину от 320 CSS px и обе ориентации. В низком альбомном окне панель сведений может сразу занимать весь экран, если так содержимое остаётся доступным.
-- На обычном мобильном экране не показывать постоянные строки со статусом read-only или инструкциями для мыши.
-- Вход через Google на сайте есть с STORY-027 (выполнена 06.12.2026): кнопка «Zaloguj się» и после входа почта и «Wyloguj się» — в блоке действий шапки на десктопе и в меню на мобильном; вошедшему показывается метка режима «Dane z bazy» — в шапке десктопа и рядом с названием в мобильной шапке, без увеличения её высоты. Гость видит только кнопку входа; до её нажатия Firebase не загружается. Переключение языка — через меню, без увеличения мобильной шапки.
+- Use the available dynamic screen height, taking browser bars and the safe area into account. The bottom buttons must not fall under the system gesture indicator.
+- Do not hide the selected card or important actions under floating buttons; when centring, account for the area they occupy.
+- Support widths from 320 CSS px and both orientations. In a low landscape window the details panel may take the whole screen at once if that keeps the content accessible.
+- On a regular mobile screen do not show permanent read-only status lines or mouse instructions.
+- Google sign-in exists on the site since STORY-027 (done 06.12.2026): the «Zaloguj się» button and, after sign-in, the email and «Wyloguj się» are in the header action block on desktop and in the menu on mobile; a signed-in user sees the mode label «Dane z bazy» — in the desktop header and next to the title in the mobile header, without increasing its height. A guest sees only the sign-in button; Firebase is not loaded until it is pressed. The language is switched through the menu, without increasing the mobile header.
 
-## Навигация, поиск и жесты
+## Navigation, search and gestures
 
-- Перетаскивание одним пальцем перемещает дерево; жест двумя пальцами меняет масштаб. Жесты над деревом не должны мешать прокрутке открытой панели сведений или меню.
-- Короткое нажатие на карточку открывает сведения. Завершение перетаскивания не должно случайно открывать карточку.
-- Перестановка карточек на мобильных устройствах выключена по умолчанию. Пользователь включает её явно в настройках раскладки; активный режим должен быть заметен, а способ выхода — понятен.
-- Карточки не перемещаются вручную (функция удалена 27.11.2026): перетаскивание над карточкой двигает дерево так же, как над фоном.
-- Раскладка остаётся личной настройкой браузера и не меняет родственные связи или основные семейные JSON.
-- Возврат к основной персоне центрирует её в читаемом масштабе. Обзор всего дерева вписывает весь граф в доступную область.
-- Поиск открывается из пункта меню «Znajdź osobę». Отдельная лупа в мобильной шапке не нужна.
-- При открытии поиска фокус переходит в поле ввода. Учитывать экранную клавиатуру: поле, результаты и действие закрытия остаются доступны.
-- Результат содержит достаточно информации для различения одноимённых людей. Использовать только имеющиеся сведения; для пустого результата показывать понятное сообщение.
-- После выбора результата закрыть поиск, показать и выделить человека в дереве. Если открываются сведения, предоставить явный переход «Pokaż w drzewie».
-- Возврат из меню, поиска, фотографии или карточки сохраняет положение дерева, кроме явного выбора нового центра или команды обзора.
-- Мобильные подсказки описывают касания. Показывать их кратко при необходимости; не оставлять поверх дерева постоянную инструкцию для мыши.
+- Dragging with one finger moves the tree; a two-finger gesture changes the scale. Gestures over the tree must not interfere with scrolling of an open details panel or menu.
+- A short tap on a card opens the details. Finishing a drag must not accidentally open a card.
+- Rearranging cards on mobile devices is off by default. The user turns it on explicitly in the layout settings; the active mode must be noticeable and the way out of it clear.
+- Cards are not moved by hand (the feature was removed on 27.11.2026): dragging over a card moves the tree in the same way as over the background.
+- The layout remains a personal browser setting and does not change family links or the main family JSON.
+- Returning to the main person centres them at a readable scale. The overview of the whole tree fits the entire graph into the available area.
+- Search opens from the menu item «Znajdź osobę». A separate magnifier in the mobile header is not needed.
+- When search opens, focus moves to the input field. Account for the on-screen keyboard: the field, the results and the close action remain accessible.
+- A result contains enough information to tell people with the same name apart. Use only existing information; for an empty result show a clear message.
+- After a result is chosen, close the search and show and highlight the person in the tree. If the details open, provide an explicit transition «Pokaż w drzewie».
+- Returning from the menu, search, a photo or a card keeps the position of the tree, except for an explicit choice of a new centre or the overview command.
+- Mobile hints describe touches. Show them briefly when necessary; do not leave a permanent mouse instruction over the tree.
 
-## Подсветка прямых предков и потомков
+## Highlighting direct ancestors and descendants
 
-Требование пользователя от 27.11.2026, STORY-017 в [беклоге](backlog.md). Это целевое поведение; реализация и проверка ещё не выполнялись в этой постановке.
+The user's requirement of 27.11.2026, STORY-017 in the [backlog](backlog.md). This is target behaviour; implementation and verification have not been done in this statement of the task.
 
-- Выбор человека выделяет его, всех доступных прямых предков и всех потомков, а также соответствующие линии родитель→ребёнок на всех известных поколениях. Состав определяется подтверждёнными родительскими связями и постоянными ID.
-- Восходящая и нисходящая линии обходятся отдельно от выбранного человека. Не добавлять боковую родню через спуск от его предков; супруги и связи братьев/сестёр сами по себе не расширяют набор. Человек, являющийся одновременно прямым предком/потомком по другой цепочке, включается по этой цепочке.
-- Выбранная карточка отличается сильнее остальных. Акцент родственников и линий дополняет рамку, толщину и контраст, сохраняя цвета семейных ветвей, фотографии, видимость и читаемость остального дерева. Выделение не зависит только от различения цвета и не заменяет клавиатурный фокус.
-- Выбор в дереве, поиске и переходах по родственникам использует один текущий ID; смена выбора заменяет акценты, явное снятие выбора возвращает обычный вид. Мышь, клавиатура и касания дают одинаковый результат.
-- Подсветка не меняет основную персону, данные, поколения и масштаб; не перестраивает дерево и не уплотняет детей рядом с выбранным человеком. При смене языка и размеров сохранять связь акцентов с ID; после изменения активных родительских ссылок пересчитывать набор.
-- Не переносить временную подсветку в PDF или печатный комплект автоматически. Проверку примера пользователя вести по текущим данным, без списка исключений по именам.
+- Choosing a person highlights them, all available direct ancestors and all descendants, and the corresponding parent→child lines across all known generations. The set is determined by confirmed parent links and permanent IDs.
+- The ascending and descending lines are traversed separately from the chosen person. Do not add side relatives through descent from their ancestors; spouses and sibling links do not by themselves widen the set. A person who is both a direct ancestor/descendant through another chain is included through that chain.
+- The selected card stands out more strongly than the others. The accent of relatives and lines complements the frame, thickness and contrast, preserving the colours of the family branches, the photographs, the visibility and the readability of the rest of the tree. The highlight does not depend on colour alone and does not replace keyboard focus.
+- Selection in the tree, in search and in navigation between relatives uses one current ID; changing the selection replaces the accents, and an explicit deselection returns the normal view. Mouse, keyboard and touch give the same result.
+- The highlight does not change the main person, the data, the generations or the scale; it does not rebuild the tree and does not compact the children next to the chosen person. When the language or sizes change, keep the accents tied to IDs; after active parent links change, recompute the set.
+- Do not carry the temporary highlight into the PDF or the print set automatically. Verify the user's example against the current data, without a list of exceptions by name.
 
-## Карточки в дереве и линии родства
+## Tree cards and kinship lines
 
-- Сохранять направление оформления из локального референса `sources/ui/card-layout-reference-20261124.png`: узкие вертикальные карточки одинакового размера, светлая поверхность, скруглённые углы, тонкая рамка и деликатная тень. Референс содержит семейные сведения и не включается в Git.
-- Верх карточки — крупная область фото с едиными отступами. Ниже — имя и фамилия по центру с заметным начертанием, затем девичья/предыдущая фамилия и краткие дополнительные сведения. Даты выровнены в нижней части карточек.
-- Не растягивать и не искажать снимки. Помещать фото с сохранением пропорций; новая обрезка или замена назначения подчиняется правилам фотографий в `rules.md`.
-- При отсутствии фото использовать спокойную заглушку с инициалами и локализованной подписью. Не подставлять сгенерированные лица или случайные стоковые портреты.
-- Длинные имена и дополнительные фамилии переносятся. Не обрезать значимые сведения так, что людей невозможно различить; полное значение всегда доступно в сведениях о человеке.
-- Сохранять обозначения неизвестных и приблизительных дат. Не превращать отсутствие даты смерти в подтверждённый статус жизни.
-- Цветные полосы, рамки, типы линий и легенда сохраняют установленные значения. Не выводить из цвета новые факты о родственниках; смысл связи должен быть доступен без различения цвета.
-- Обеспечивать читаемые промежутки между поколениями и корректное присоединение линий после перемещения и масштабирования.
-- Изменение размеров карточек согласовывать с расчётом размещения и точками присоединения линий. Одной CSS-правки недостаточно, если расчёт использует прежние размеры.
+- Keep the styling direction of the local reference `sources/ui/card-layout-reference-20261124.png`: narrow vertical cards of equal size, a light surface, rounded corners, a thin border and a delicate shadow. The reference contains family information and is not included in Git.
+- The top of the card is a large photo area with uniform margins. Below it, the first and last name centred in a noticeable weight, then the maiden/previous surname and brief additional information. Dates are aligned in the lower part of the cards.
+- Do not stretch or distort pictures. Place the photo preserving its proportions; a new crop or a change of assignment is governed by the photo rules in `rules.md`.
+- When there is no photo, use a calm placeholder with initials and a localized caption. Do not substitute generated faces or random stock portraits.
+- Long names and additional surnames wrap. Do not truncate significant information so that people cannot be told apart; the full value is always available in the person details.
+- Keep the markings of unknown and approximate dates. Do not turn the absence of a death date into a confirmed status of being alive.
+- Coloured stripes, frames, line types and the legend keep their established meanings. Do not derive new facts about relatives from colour; the meaning of a link must be available without distinguishing colour.
+- Provide readable gaps between generations and correct attachment of lines after moving and scaling.
+- Agree any change of card sizes with the layout calculation and the line attachment points. A CSS change alone is not enough if the calculation uses the old sizes.
 
-## Разделение семейных ветвей и порядок карточек
+## Separation of family branches and card order
 
-Решение пользователя от 24.11.2026. Применяется ко всему дереву на мобильных устройствах и десктопе, ко всем поколениям и расчёту исходной раскладки. Читаемость родства важнее плотности размещения; дополнительное пустое пространство допустимо и предпочтительно смешению ветвей.
+The user's decision of 24.11.2026. It applies to the whole tree on mobile devices and desktop, to all generations and to the calculation of the initial layout. Readability of kinship is more important than placement density; additional empty space is acceptable and preferable to mixing branches.
 
-### Материнская ветка слева, отцовская справа
+### Maternal branch on the left, paternal on the right
 
-- Для основной персоны материнская ветка занимает левую область, отцовская — правую. Её мать располагается слева, отец — справа; их родственники расходятся вверх внутри соответствующих областей.
-- Повторять принцип рекурсивно: внутри ветки каждого человека его мать и её родня располагаются слева, отец и его родня — справа. На каждой горизонтали сохранять принадлежность карточек к своим семейным группам, а не сортировать всё поколение одной общей очередью.
-- Сначала резервировать место под целую ветку с её предками и боковыми родственниками. Нельзя заполнять свободное место в одной ветке людьми из другой только ради компактности или короткой линии.
-- При расширении одной ветки увеличивать расстояния и сдвигать соседние семейные группы целиком. Не вставлять их отдельных родственников между членами другой семьи.
-- Прямые предки образуют основной каркас вверх от основной персоны. Боковые родственники растут наружу от своей семейной группы и не вытесняют прямых предков из их областей.
-- Открытие карточки или поиск только перемещает фокус просмотра и не переворачивает ветки. Перестроение вокруг другой основной персоны допустимо только отдельным явным действием, если оно предусмотрено задачей.
+- For the main person the maternal branch takes the left area and the paternal branch the right. Their mother is placed on the left and the father on the right; their relatives spread upward inside the corresponding areas.
+- Repeat the principle recursively: within each person's branch their mother and her relatives are placed on the left, the father and his relatives on the right. On every horizontal line keep cards belonging to their own family groups, rather than sorting the whole generation in one common queue.
+- First reserve space for the whole branch with its ancestors and side relatives. Do not fill free space in one branch with people from another just for compactness or a short line.
+- When one branch expands, increase the distances and move neighbouring family groups as a whole. Do not insert individual relatives of theirs between members of another family.
+- Direct ancestors form the main frame upward from the main person. Side relatives grow outward from their family group and do not push direct ancestors out of their areas.
+- Opening a card or searching only moves the viewing focus and does not flip the branches. Rebuilding around another main person is permitted only as a separate explicit action, if the task provides for it.
 
-### Близость на одной горизонтали
+### Proximity on one horizontal line
 
-| Приоритет | Правило размещения |
+| Priority | Placement rule |
 |---|---|
-| Высший | Подтверждённые действующие муж и жена располагаются рядом как единая пара. Между ними не вставляются другие родственники. |
-| Следующий | Родные братья и сёстры располагаются рядом со своей семейной группой, снаружи супружеской пары. Близость к ним важнее близости к бывшему супругу. |
-| После них | Бывшие мужья и жёны располагаются дальше от основного семейного блока. Факт общего ребёнка не повышает их приоритет соседства над действующим супругом или родными братьями/сёстрами. |
+| Highest | Confirmed current husband and wife are placed side by side as a single couple. No other relatives are inserted between them. |
+| Next | Full brothers and sisters are placed next to their family group, outside the married couple. Proximity to them is more important than proximity to a former spouse. |
+| After them | Former husbands and wives are placed farther from the main family block. The fact of a shared child does not raise their adjacency priority above the current spouse or full brothers/sisters. |
 
-- Приоритет близости применяется внутри своего поколения и своей ветки. Он не меняет поколения, родство или правило «мать слева, отец справа» и не означает, что брат/сестра относится к прямым предкам.
-- Пара рассматривается как неделимый блок при размещении боковой родни. Потомки бокового родственника остаются в его отдельной группе, а не занимают место супруга человека из соседней группы.
-- Если карточка сестры или брата оказывается между человеком и указанным супругом, переставлять боковую родню наружу семейного блока, сохраняя все привязки по ID. Не обменивать сведения или фото вместо координат. Частный пример пользовательской перестановки — BUG-005, персональные подробности остаются в локальном источнике.
-- Если родители ребёнка больше не являются парой, сохранять обе родительские линии, но не изображать их действующими супругами. Линия ребёнка может быть длиннее; она не должна разрывать действующую пару или смешивать ветки.
-- Статус действующего/бывшего брака и факт родства братьев/сестёр брать только из подтверждённых данных. Отсутствие даты развода не является достаточным подтверждением действующего брака. При неоднозначности сохранять данные и задавать вопрос пользователю, не угадывать по фото, фамилии или текущему соседству.
-- Пространственное соседство не создаёт родство. Все линии, типы отношений и подписи строить по данным; перестановка не должна добавлять, удалять или переназначать родителей и супругов.
-- По уточнению пользователя от 25.11.2026 внешний второй родитель общих детей размещается ближе к соответствующему родственнику, внутри их семейного блока, а не у посторонней родовой ветви. Учитывать подтверждённые действующие пары и прежние отношения; само наличие общих детей не подтверждает брак. При расширении блока сохранять выравнивание родственника под его родителем и сдвигать соседние группы целиком. Конкретные ID и запрос — в локальных материалах STORY-005.
+- The proximity priority applies within its own generation and its own branch. It does not change the generations, the kinship or the rule "mother on the left, father on the right", and does not mean that a brother/sister counts as a direct ancestor.
+- A couple is treated as an indivisible block when placing side relatives. The descendants of a side relative stay in their own separate group and do not take the place of the spouse of a person from a neighbouring group.
+- If the card of a sister or brother ends up between a person and the specified spouse, move the side relatives outward from the family block, keeping all bindings by ID. Do not swap information or photos instead of coordinates. A particular example of the user's rearrangement is BUG-005; personal details stay in the local source.
+- If a child's parents are no longer a couple, keep both parent lines but do not depict them as current spouses. The child's line may be longer; it must not break a current couple or mix branches.
+- Take the status of a current/former marriage and the fact that siblings are related only from confirmed data. The absence of a divorce date is not sufficient confirmation of a current marriage. When ambiguous, keep the data and ask the user; do not guess from a photo, surname or current adjacency.
+- Spatial adjacency does not create kinship. Build all lines, relationship types and captions from the data; a rearrangement must not add, remove or reassign parents and spouses.
+- By the user's clarification of 25.11.2026, an external second parent of shared children is placed closer to the corresponding relative, inside their family block, and not next to an unrelated ancestral branch. Take into account confirmed current couples and former relationships; the mere existence of shared children does not confirm a marriage. When the block expands, keep the relative aligned under their parent and move neighbouring groups as a whole. The specific IDs and the request are in the local materials of STORY-005.
 
-### Ребёнок прямо под родителем или родительской парой
+### A child directly under a parent or a parental couple
 
-Решение пользователя от 25.11.2026, задача `BUG-001` в [беклоге](backlog.md). Применять ко всем подобным семейным фрагментам на всех поколениях, в обеих ветках, на мобильных устройствах и десктопе.
+The user's decision of 25.11.2026, task `BUG-001` in the [backlog](backlog.md). Apply to all similar family fragments on all generations, in both branches, on mobile devices and desktop.
 
-- Если в семейном фрагменте показан один ребёнок и один родитель, горизонтальные центры их карточек совпадают: ребёнок расположен непосредственно под родителем на следующем поколении. Цепочка таких связей не должна превращаться в лестницу из смещённых карточек.
-- Если показаны оба родителя рядом, центр карточки ребёнка находится под серединой между центрами родительских карточек. Две родительские линии сходятся над ребёнком; от точки соединения линия идёт вниз по его оси, без лишнего бокового изгиба. При одном родителе связь проходит по общей вертикальной оси.
-- Центрировать именно карточку ребёнка относительно родителя или пары; наличие у ребёнка супруга или соседней боковой семьи не оправдывает её произвольного смещения. Место резервировать под связанные семейные блоки; при коллизии раздвигать группы с сохранением этого выравнивания.
-- Сохранять поколения, стороны ветвей, целостность действующих пар и реальные связи. Это правило не сближает бывших супругов в действующую пару и не требует накладывать нескольких детей друг на друга. Размещение нескольких детей сохраняет отдельные карточки и правила семейных групп.
-- Применять к исходной автоматической раскладке и её сбросу. Существующие личные позиции не удалять молча; переход к обновлённой раскладке подчиняется правилам сохранения и архивации ниже.
-- Локальные референсы: `sources/ui/child-alignment-20261125/problem-01.png` — `problem-05.png` показывают проблему, `target-06.png` — целевое выравнивание под парой. Последний снимок задаёт принцип центрирования, а не точные размеры и координаты. Все снимки остаются вне Git.
+- If a family fragment shows one child and one parent, the horizontal centres of their cards coincide: the child is placed directly under the parent on the next generation. A chain of such links must not turn into a staircase of shifted cards.
+- If both parents are shown side by side, the centre of the child's card is under the midpoint between the centres of the parents' cards. The two parent lines meet above the child; from the junction point the line goes down along its axis, without an unnecessary sideways bend. With one parent the link runs along the common vertical axis.
+- Centre precisely the child's card relative to the parent or couple; the child having a spouse or a neighbouring side family does not justify an arbitrary shift of it. Reserve space for the linked family blocks; on a collision spread the groups apart while keeping this alignment.
+- Keep the generations, the branch sides, the integrity of current couples and the real links. This rule does not bring former spouses together into a current couple and does not require stacking several children on top of each other. Placing several children keeps separate cards and the rules of family groups.
+- Apply to the initial automatic layout and its reset. Do not silently delete existing personal positions; the transition to the updated layout is governed by the preservation and archiving rules below.
+- Local references: `sources/ui/child-alignment-20261125/problem-01.png` — `problem-05.png` show the problem, `target-06.png` the target alignment under a couple. The last image sets the centring principle, not exact sizes and coordinates. All the images stay outside Git.
 
-### Дети каждой семьи под своими родителями
+### Children of each family under their own parents
 
-Уточнение пользователя от 27.11.2026, BUG-007 в [беклоге](backlog.md). Не собирать детей всех семей в компактный ряд возле основной персоны.
+The user's clarification of 27.11.2026, BUG-007 in the [backlog](backlog.md). Do not gather the children of all families into a compact row near the main person.
 
-- Сначала резервировать под каждым родителем/родительским блоком область его детей и боковых потомков. Единственный ребёнок следует выравниванию выше; несколько детей размещаются отдельной группой, по возможности центрированной относительно своих родителей. Общий центр поколения и основная персона не служат целью смещения чужих детей.
-- Допускать пустые промежутки между детьми разных семей, чтобы они оставались под своими родителями. При коллизии расширять семейные области и сдвигать связанные группы согласованно; не заполнять свободное место около основной персоны чужими потомками.
-- Положение родителя также подбирается по своей семейной области: не удерживать его у края соседней ветви ценой длинного горизонтального пучка линий к детям. При необходимости перемещать родительский блок над группой детей и сближать удалённого ребёнка с его братьями/сёстрами, согласованно учитывая его собственные нижние семьи. Соседство без подтверждённой супружеской связи не связывает родителя с посторонней карточкой в неделимую пару.
-- Сохранять поколения, стороны ветвей, целостность действующих пар и родительские линии; бывшие супруги не становятся парой ради геометрии. При конфликте показывать необходимое локальное отклонение внутри правил, не выполнять глобальное уплотнение.
-- Правило применяется к исходной раскладке, её сбросу и геометрии сборки. Выбор/подсветка, поиск, масштаб и язык не меняют расположение семейных блоков. Старые личные позиции сохраняются/архивируются по действующим правилам.
-- Локально `sources/backlog/BUG-007/problem-packed-children.png` — пример проблемы, `target-children-under-parents.png` — целевой принцип. Снимки содержат реальные сведения и остаются вне Git; они не задают новые родственные факты.
-- Дополнительный пример того же BUG-007: `anisim-family-current.png` и `anisim-sergei-move-left-annotated.png` в той же папке показывают необходимость сдвинуть родителя и удалённого сына влево. Применять принцип по структуре семейного блока, не фиксированные пиксели/имена; личные сведения и точные ID остаются в локальном `request.json`.
+- First reserve under each parent/parental block the area of their children and side descendants. A single child follows the alignment above; several children are placed as a separate group, centred relative to their parents where possible. The common centre of the generation and the main person are not a target for shifting other people's children.
+- Allow empty gaps between the children of different families so that they stay under their own parents. On a collision widen the family areas and move the linked groups consistently; do not fill free space near the main person with other people's descendants.
+- A parent's position is also chosen by their own family area: do not hold them at the edge of a neighbouring branch at the cost of a long horizontal bundle of lines to the children. When needed, move the parental block above the group of children and bring a distant child closer to their brothers/sisters, consistently taking into account their own lower families. Adjacency without a confirmed marital link does not bind a parent with an unrelated card into an indivisible couple.
+- Keep the generations, the branch sides, the integrity of current couples and the parent lines; former spouses do not become a couple for the sake of geometry. On a conflict show the necessary local deviation within the rules; do not perform a global compaction.
+- The rule applies to the initial layout, its reset and the build geometry. Selection/highlight, search, zoom and language do not change the placement of family blocks. Old personal positions are preserved/archived under the rules in force.
+- Locally, `sources/backlog/BUG-007/problem-packed-children.png` is an example of the problem and `target-children-under-parents.png` the target principle. The images contain real information and stay outside Git; they do not set new kinship facts.
+- An additional example of the same BUG-007: `anisim-family-current.png` and `anisim-sergei-move-left-annotated.png` in the same folder show the need to move the parent and the distant son to the left. Apply the principle by the structure of the family block, not by fixed pixels/names; personal information and exact IDs stay in the local `request.json`.
 
-### Боковые ветви без пересечения соседней семьи
+### Side branches without crossing the neighbouring family
 
-Уточнение пользователя от 25.11.2026, BUG-004 в [беклоге](backlog.md): указанного бокового родственника перенести вправо от супружеского блока, чтобы его потомки не пересекали соседнюю семью. Точные ID и целевой порядок — в локальных материалах задачи.
+The user's clarification of 25.11.2026, BUG-004 in the [backlog](backlog.md): move the specified side relative to the right of the married block so that their descendants do not cross the neighbouring family. The exact IDs and the target order are in the local task materials.
 
-- Место резервируется под всю цепочку потомков бокового родственника. При переносе на внешнюю сторону семейного блока переносить их согласованно, сохраняя поколения и выравнивание ребёнка под родителем.
-- Выбор внешней стороны учитывает область соседних детей и маршрут их линий, а не только свободное место на одном поколении. Не проводить боковую цепочку через карточки и внутреннюю область другой семьи ради компактности.
-- Сохранять целостность супружеской пары и реальные типы отношений: родной брат одного супруга не становится бывшим супругом из-за своего положения. Итог проверяется на полном дереве, включая родственников за пределами исходного кадра.
+- Space is reserved for the whole chain of descendants of the side relative. When moving to the outer side of the family block, move them consistently, keeping the generations and the alignment of the child under the parent.
+- The choice of the outer side takes into account the area of the neighbouring children and the route of their lines, not only the free space on one generation. Do not run a side chain through the cards and the inner area of another family for the sake of compactness.
+- Keep the integrity of the married couple and the real relationship types: a full brother of one spouse does not become a former spouse because of his position. The result is checked on the full tree, including relatives outside the original frame.
 
-### Порядок решения конфликтов и проверка
+### Conflict resolution order and verification
 
-1. Сохранить правильные ID, отношения и поколения.
-2. Выдержать материнскую/отцовскую стороны и разделение семейных областей.
-3. Обеспечить соседство супругов и приоритет близости на горизонтали.
-4. В описанных выше фрагментах выровнять ребёнка под родителем или серединой родительской пары, резервируя место под связанные группы.
-5. Развести карточки и линии, увеличивая свободное место при необходимости и сохраняя выравнивание.
-6. Только затем уменьшать общую ширину, длину линий и пустоты, не нарушая предыдущие правила.
+1. Keep the correct IDs, relationships and generations.
+2. Hold the maternal/paternal sides and the separation of family areas.
+3. Ensure the adjacency of spouses and the proximity priority on the horizontal line.
+4. In the fragments described above, align the child under the parent or the midpoint of the parental couple, reserving space for linked groups.
+5. Separate cards and lines, increasing free space if necessary and keeping the alignment.
+6. Only then reduce the overall width, the line length and the gaps, without breaking the previous rules.
 
-- Автоматическая раскладка должна соблюдать эти правила; ручной расстановки карточек нет.
-- На синтетическом примере проверить пару с боковым родственником и его ребёнком: ребёнок бокового родственника не оказывается между супругами. Отдельно проверить действующего супруга, родную сестру/брата и бывшего супруга с общим ребёнком: соблюдается указанный приоритет, а родительские линии сохранены.
-- На всех горизонталях проверить разделение левых/правых ветвей, включая дерево с сильно неравномерным числом предков. Пустые области не считаются дефектом, если они помогают читать родство.
-- Пример нежелательного расположения сохранён локально: `sources/ui/branch-layout-problem-20261124.png`. Это референс проблемы, а не образец целевой раскладки и не источник новых семейных фактов. Снимок содержит семейные фото и сведения, остаётся вне Git.
+- The automatic layout must follow these rules; there is no manual arrangement of cards.
+- On a synthetic example, check a couple with a side relative and that relative's child: the side relative's child does not end up between the spouses. Separately check a current spouse, a full sister/brother and a former spouse with a shared child: the stated priority is respected and the parent lines are preserved.
+- On every horizontal row, check the separation of left/right branches, including a tree with a very uneven number of ancestors. Empty areas are not a defect if they help to read kinship.
+- An example of an undesirable layout is kept locally: `sources/ui/branch-layout-problem-20261124.png`. It is a reference for the problem, not a model of the target layout and not a source of new family facts. The screenshot contains family photos and details and stays outside Git.
 
-## Цветовое объединение ветвей
+## Branch colour unification
 
-По команде пользователя от 25.11.2026 принята палитра «Сад и небо»; реализация и публикация базовой STORY-001 зафиксированы в `sdlc.md`. Правила ниже определяют светлую версию; цвет не меняет геометрию или семейные сведения. Дополнительное окрашивание пространства за карточками относится к отдельной STORY-004 и пока не считается реализованным.
+By the owner's command of 25.11.2026 the palette «Сад и небо» ("Garden and Sky") was adopted; the implementation and publication of the base STORY-001 are recorded in `sdlc.md`. The rules below define the light version; colour does not change geometry or family details. Additional colouring of the space behind the cards belongs to the separate STORY-004 and is not yet considered implemented.
 
-- Четыре исходных оттенка закреплены за известными ветвями бабушек и дедушек основной персоны: мать матери — шалфей `#73884E`, отец матери — нефрит `#338572`, мать отца — синий `#4979AA`, отец отца — сирень `#8B6A9E`. Все известные предки внутри соответствующего региона сохраняют исходный оттенок независимо от глубины дерева. Если предок встречается в нескольких регионах, используется стабильная смесь этих оттенков.
-- Цвет потомка — равная визуальная смесь цветов двух известных родителей в OKLab; это не генетические проценты. При одном известном родителе основной оттенок наследуется от него, второй сегмент полосы нейтрален. Для исходного человека без известных родителей полоса обозначает только известный семейный регион; неизвестные предки не создаются. Полностью неотнесённое происхождение по умолчанию — нейтральный `#879088`; отдельная явно заданная боковая линия может иметь цветовую метку по правилу ниже.
-- Если у известной матери/отца основной персоны нет сведений о предыдущих поколениях, регион обозначается общим материнским `#588761` или отцовским `#6E72A4` оттенком без добавления вымышленных бабушек и дедушек. Явная связь братьев/сестёр может передать боковой записи принадлежность к тому же региону; сама по себе брачная связь этого не делает.
-- Подтверждённые родительские цвета сохраняются в двух сегментах верхней полосы карточки. Её поверхность — 8% основного оттенка на `#FFFEFB`, фон дерева — `#F5F4EE`, текст — `#263A32`. Цвета `#588761`, `#6E72A4` и `#637E84` получаются последовательным смешением четырёх исходных оттенков.
-- Родительские линии плавно переходят к общему цвету семейного соединения и ребёнка. SVG и Canvas явного PDF-экспорта используют одинаковые промежуточные цвета OKLab; фото не фильтруются. Обозначения браков и родных братьев/сестёр сохраняют собственные типы линий и подписи.
-- Цвет помогает читать уже подтверждённые связи и дополняет пространственное разделение «материнская ветка слева, отцовская справа». Градиент не заменяет правильное размещение родственников.
-- Смешение следует родительским связям от предков к потомкам; оно не определяется экранной координатой или расстоянием до основной карточки. Перетаскивание, поиск, масштаб и смена языка не меняют принадлежность ветви.
-- Применять цвет к линиям родства, полосам карточек и деликатной фоновой тонировке. Фотографии сохраняют исходные цвета, имена и даты остаются контрастными.
-- Обе родительские линии должны оставаться различимы до точки соединения. У основной персоны общий оттенок может дополнительно сопровождаться полосой с цветами обеих ветвей, чтобы происхождение смешанного тона оставалось понятным.
-- Цвет не обозначает пол, национальность, генетические доли или подтверждение неизвестных семейных сведений. Неизвестный родитель и супруг, не являющийся предком основной персоны, не должны создавать выдуманный цветовой вклад в её происхождение.
-- Обозначения брака, развода и других отношений, выбранная карточка и клавиатурный фокус остаются различимы независимо от цвета ветви. Смысл связей сохраняется через положение, подписи и типы линий, в том числе при плохом различении цветов и в монохромном виде.
+- Four base hues are fixed to the known branches of the main person's grandparents: mother's mother — sage `#73884E`, mother's father — jade `#338572`, father's mother — blue `#4979AA`, father's father — lilac `#8B6A9E`. All known ancestors inside the corresponding region keep the base hue regardless of tree depth. If an ancestor appears in several regions, a stable mix of those hues is used.
+- A descendant's colour is an equal visual mix of the colours of the two known parents in OKLab; it is not a genetic percentage. With one known parent, the main hue is inherited from that parent and the second segment of the strip is neutral. For a starting person with no known parents, the strip marks only the known family region; unknown ancestors are not invented. Fully unassigned origin defaults to neutral `#879088`; a separate explicitly specified side line may have a colour mark under the rule below.
+- If the main person's known mother/father has no information about earlier generations, the region is marked with the general maternal `#588761` or paternal `#6E72A4` hue, without adding invented grandparents. An explicit sibling link may give a side record membership in the same region; a marriage link alone does not.
+- Confirmed parent colours are kept in the two segments of the card's top strip. Its surface is 8% of the main hue on `#FFFEFB`, the tree background is `#F5F4EE`, the text is `#263A32`. The colours `#588761`, `#6E72A4` and `#637E84` are obtained by successive mixing of the four base hues.
+- Parent lines blend smoothly toward the shared colour of the family junction and the child. The SVG and the Canvas of the explicit PDF export use the same intermediate OKLab colours; photos are not filtered. The marks for marriages and full siblings keep their own line types and labels.
+- Colour helps to read already confirmed links and complements the spatial separation "maternal branch on the left, paternal on the right". The gradient does not replace correct placement of relatives.
+- Mixing follows parent links from ancestors to descendants; it is not determined by screen coordinate or distance from the main card. Dragging, search, zoom and language change do not change branch membership.
+- Apply colour to kinship lines, card strips and a delicate background tint. Photographs keep their original colours; names and dates stay high-contrast.
+- Both parent lines must remain distinguishable up to the junction point. For the main person, the shared hue may additionally be accompanied by a strip with the colours of both branches, so that the origin of the mixed tone stays clear.
+- Colour does not denote sex, nationality, genetic shares or confirmation of unknown family details. An unknown parent and a spouse who is not an ancestor of the main person must not create an invented colour contribution to her origin.
+- The marks for marriage, divorce and other relations, the selected card and keyboard focus stay distinguishable regardless of branch colour. The meaning of links is kept through position, labels and line types, including for poor colour discrimination and in monochrome.
 
-### Отдельный цвет внешней семейной линии
+### Separate colour for an outside family line
 
-Уточнение пользователя от 25.11.2026, STORY-005 в [беклоге](backlog.md); реализовано и опубликовано единым обновлением `46cc114`, проверки — в sdlc.md.
+Owner's clarification of 25.11.2026, STORY-005 in [backlog.md](backlog.md); implemented and published in a single update `46cc114`, checks are in sdlc.md.
 
-- Для явно указанного пользователем внешнего родителя разрешена отдельная устойчивая цветовая метка, отличимая от цвета соответствующего родственника, соседней семьи и общей нейтральной заглушки. Это уточнение отображения подтверждённой боковой линии; неизвестные фамилия и предки остаются неизвестными.
-- Не приписывать человеку цвет родовой семьи из-за экранной близости, совместного ребёнка или неподтверждённой фамилии. Назначение метки опирается на подтверждённую принадлежность/непринадлежность, сохраняется по стабильной идентичности и не меняется при перемещении, поиске или смене языка. Не решать общий сценарий проверкой имён в коде.
-- Цветовые переходы к детям следуют только их подтверждённым родительским связям. Отдельная боковая метка не перекрашивает чужих предков или основную персону без соответствующей цепочки родства. Цвет не создаёт брачный статус.
-- Применять согласованный оттенок к карточке и родительской линии; при добавлении фоновых областей использовать тот же источник цвета. Сохранять различимость, контраст, оригинальные фото и существующую основную палитру остальных ветвей.
+- For an outside parent explicitly specified by the owner, a separate stable colour mark is allowed, distinguishable from the colour of the corresponding relative, the neighbouring family and the general neutral placeholder. This is a clarification of how a confirmed side line is displayed; the unknown surname and ancestors remain unknown.
+- Do not assign a person the colour of a family line because of screen proximity, a shared child or an unconfirmed surname. The mark is assigned on the basis of confirmed membership/non-membership, is kept by stable identity and does not change on moving, search or language change. Do not solve the general scenario by checking names in code.
+- Colour transitions to children follow only their confirmed parent links. A separate side mark does not recolour other people's ancestors or the main person without a corresponding kinship chain. Colour does not create a marital status.
+- Apply the agreed hue to the card and the parent line; when background areas are added, use the same colour source. Keep distinguishability, contrast, original photos and the existing main palette of the other branches.
 
-### Цветовые области за карточками
+### Colour areas behind the cards
 
-Дополнение пользователя от 25.11.2026: цвет карточек влияет на окружающий фон, чтобы постепенное смешение ветвей читалось и в пространстве дерева. Постановка — `STORY-004` в [беклоге](backlog.md).
+Owner's addition of 25.11.2026: the colour of the cards affects the surrounding background, so that the gradual mixing of branches can be read in the space of the tree too. The definition is `STORY-004` in [backlog.md](backlog.md).
 
-- За карточками и вдоль связанных ветвей располагаются широкие мягкие цветовые области из уже рассчитанных оттенков. Они заполняют часть пространства между родственниками и плавно соединяются в направлении потомков; отдельной небольшой тени вокруг рамки для этого недостаточно.
-- Материнская область остаётся узнаваемой слева, отцовская — справа. Ближе к основной персоне их оттенки постепенно переходят к её общему цвету, сохраняя видимыми исходные направления. Не заливать весь экран одним одинаковым градиентом.
-- Источник оттенков — подтверждённые семейные регионы и расчёт из STORY-001. Координаты определяют только расположение цветового поля, но не происхождение или новый цвет человека. Случайное соседство карточек, бывший брак и неизвестные родители не создают дополнительный наследуемый вклад.
-- Поля мягкие, с постепенным затуханием краёв. При перекрытии областей контролировать суммарную насыщенность и светлоту: большая семья не должна превращать фон в тёмное пятно или лишать ветки различимости.
-- Фон находится под связями и карточками. Поверхности карточек остаются достаточно непрозрачными для стабильного контраста имён, дат и фото. Линии родства, их подписи, выделение, клавиатурный фокус и шкала поколений читаемы на всём переходе.
-- Цветовые области привязаны к дереву: при панорамировании и масштабировании остаются согласованы с карточками и линиями. Выбор человека и поиск не перекрашивают его происхождение. Фон не перехватывает касания, клики или фокус и не добавляет внешнюю прокрутку.
-- Движение происходит только вместе с деревом или при изменении раскладки. Самостоятельное переливание цветов и постоянная фоновая анимация не требуются. На мобильных устройствах эффект сохраняет плавность управления; при упрощении отрисовки сохранять цветовую принадлежность областей.
-- Эффект относится к фону сайта. Существующий PDF и печатный комплект не пересоздавать и не переносить в них цветовые поля автоматически.
+- Behind the cards and along the connected branches there are wide soft colour areas made of the already computed hues. They fill part of the space between relatives and blend smoothly toward descendants; a small separate shadow around the frame is not enough for this.
+- The maternal area stays recognisable on the left, the paternal on the right. Closer to the main person their hues gradually move toward her shared colour, keeping the original directions visible. Do not flood the whole screen with one uniform gradient.
+- The source of the hues is the confirmed family regions and the calculation from STORY-001. Coordinates determine only the placement of the colour field, not a person's origin or a new colour. Chance proximity of cards, a former marriage and unknown parents do not create an additional inherited contribution.
+- The fields are soft, with gradually fading edges. Where areas overlap, control the total saturation and lightness: a large family must not turn the background into a dark blotch or deprive the branches of distinguishability.
+- The background lies beneath the links and cards. Card surfaces stay opaque enough for stable contrast of names, dates and photos. Kinship lines, their labels, selection, keyboard focus and the generation scale stay readable across the whole transition.
+- The colour areas are attached to the tree: when panning and zooming they stay consistent with the cards and lines. Selecting a person and search do not recolour their origin. The background does not intercept touches, clicks or focus and adds no outer scroll.
+- Movement happens only together with the tree or when the layout changes. Independent shimmering of colours and constant background animation are not required. On mobile devices the effect keeps control smooth; when rendering is simplified, keep the colour membership of the areas.
+- The effect belongs to the site background. Do not regenerate the existing PDF and print kit, and do not carry the colour fields into them automatically.
 
-## Служебные блоки на основном экране
+## Service blocks on the main screen
 
-Решение пользователя от 25.11.2026, STORY-006 в [беклоге](backlog.md): убрать три показанных служебных блока из основной композиции дерева на мобильных устройствах и десктопе, во всех языках.
+Owner's decision of 25.11.2026, STORY-006 in [backlog.md](backlog.md): remove the three service blocks shown from the main tree composition on mobile and desktop, in all languages.
 
-- Удалять и занимаемое блоками место; освобождённую площадь отдавать дереву. Ошибки сохранения и конфликты правок локального редактора остаются видимыми и понятными.
-- 27.11.2026 вместе с ручной расстановкой карточек и клиентским входом удалены и сами функции, к которым относились эти блоки (архив раскладки, переключатель перемещения, баннер прототипа).
+- Remove the space the blocks occupied as well; give the freed area to the tree. Save errors and edit conflicts of the local editor stay visible and clear.
+- On 27.11.2026, together with manual card placement and client sign-in, the features these blocks belonged to were also removed (the layout archive, the move toggle, the prototype banner).
 
-## Шкала поколений
+## Generation scale
 
-Требование пользователя от 25.11.2026 — добавить шкалу поколений слева; постановка в `STORY-003` в [беклоге](backlog.md). Реализовано 25.11.2026; проверки и статус публикации — в `sdlc.md` и задаче.
+Owner's requirement of 25.11.2026 — add a generation scale on the left; the definition is in `STORY-003` in [backlog.md](backlog.md). Implemented on 25.11.2026; checks and publication status are in `sdlc.md` and the task.
 
-- Шкала располагается у левого края области дерева, компактно обозначает существующие горизонтальные уровни поколений от старших к младшим и не подменяет их годами или возрастом.
-- Горизонтальное положение шкалы закреплено у края области просмотра; вертикальные отметки движутся и масштабируются согласованно с рядами карточек. Панорамирование не перенумеровывает поколения.
-- Резервировать место для шкалы при показе, вписывании и центрировании дерева. Она не закрывает карточки, меню, нижние действия и панель сведений, не увеличивает мобильную шапку и не создаёт внешний скролл.
-- Сохранять читаемость на малом масштабе и узком экране; допускается показывать реже подписи без изменения их значений. Шкала не перехватывает жесты дерева. Текст и доступное название локализуются на PL/RU/EN.
-- Показ уровня не меняет родство и поколения; новая шкала не требует изменения печатного комплекта или автоматического пересоздания PDF.
+- The scale sits at the left edge of the tree area, compactly marks the existing horizontal generation levels from older to younger and does not replace them with years or age.
+- The horizontal position of the scale is fixed at the edge of the viewport; the vertical marks move and scale consistently with the card rows. Panning does not renumber the generations.
+- Reserve room for the scale when showing, fitting and centring the tree. It does not cover cards, the menu, the bottom actions or the details panel, does not enlarge the mobile header and does not create an outer scroll.
+- Keep it readable at small scale and on a narrow screen; labels may be shown less often without changing their values. The scale does not intercept tree gestures. The text and the accessible name are localised in PL/RU/EN.
+- Showing the level does not change kinship or generations; the new scale requires no change to the print kit or automatic regeneration of the PDF.
 
-## Нижняя панель и просмотр фото
+## Bottom panel and photo viewing
 
-- Первое состояние панели показывает имя, фото, даты и быстрые переходы к ближайшим родственникам, сохраняя часть дерева видимой, если позволяет высота экрана.
-- Полные сведения, примечания и источники доступны после разворачивания или прокрутки панели. Существующие сведения не удаляются ради упрощения первого экрана.
-- Предусмотреть явные действия закрытия и разворачивания. Жесты могут дополнять кнопки, но не заменять их.
-- Переход к родственнику обновляет сведения согласованно с выбранным человеком. Закрытие панели возвращает к дереву без неожиданного сброса масштаба.
-- Нажатие на фото открывает увеличенный просмотр. Закрытие фотографии возвращает к прежней панели и её положению прокрутки.
-- Меню и модальная панель управляют фокусом, не допускают взаимодействия с закрытым фоном и освобождают его после закрытия. Не складывать несколько ненужных модальных уровней.
+- The first state of the panel shows the name, photo, dates and quick jumps to the closest relatives, keeping part of the tree visible if the screen height allows.
+- Full details, notes and sources are available after expanding or scrolling the panel. Existing details are not removed to simplify the first screen.
+- Provide explicit close and expand actions. Gestures may complement the buttons but not replace them.
+- Jumping to a relative updates the details consistently with the selected person. Closing the panel returns to the tree without an unexpected reset of zoom.
+- Tapping a photo opens an enlarged view. Closing the photo returns to the previous panel and its scroll position.
+- The menu and the modal panel manage focus, do not allow interaction with the closed background and release it after closing. Do not stack several unnecessary modal levels.
 
-### Поля смерти и статус жизни
+### Death fields and living status
 
-Требование пользователя от 26.11.2026, STORY-008 в [беклоге](backlog.md); реализация пока не проверена.
+Owner's requirement of 26.11.2026, STORY-008 in [backlog.md](backlog.md); the implementation is not yet verified.
 
-- При подтверждённом `isLiving: true` скрывать отдельные строки даты и места смерти в Details вместе с подписями и отступами, а в редакторе — соответствующие поля даты/года и места. Статус жизни и сведения о рождении остаются доступны.
-- При смене статуса обновлять видимость сразу. Скрытие не удаляет сохранённые или введённые сведения автоматически; при обратном переключении форма возвращает их. Противоречия в данных обрабатываются существующей проверкой с понятным сообщением.
-- Для умершего или неизвестного статуса поля остаются доступны по текущим правилам. Неизвестная дата не означает, что человек жив или умер. Краткая строка жизненных дат в карточке дерева сохраняет `...` для подтверждённо живых; это отдельное представление.
+- With a confirmed `isLiving: true`, hide the separate death date and place rows in Details, together with their labels and spacing, and in the editor the corresponding date/year and place fields. The living status and birth details remain available.
+- When the status changes, update visibility immediately. Hiding does not automatically delete saved or entered details; on switching back the form returns them. Contradictions in the data are handled by the existing validation with a clear message.
+- For a deceased or unknown status the fields stay available under the current rules. An unknown date does not mean the person is alive or dead. The short line of life dates on the tree card keeps `...` for confirmed-living people; this is a separate presentation.
 
-### Источники через значок информации
+### Sources via an info icon
 
-Требование пользователя от 26.11.2026, STORY-009 в [беклоге](backlog.md); пока целевое поведение.
+Owner's requirement of 26.11.2026, STORY-009 in [backlog.md](backlog.md); target behaviour for now.
 
-- Вместо постоянно развёрнутой секции источников показывать кнопку ⓘ рядом с именем в заголовке Details. Полный список открывается при наведении мыши, фокусе с клавиатуры и по клику/тапу; hover не является единственным способом доступа.
-- Использовать читаемое всплывающее окно с прокруткой для длинного списка, внутри границ экрана. Указатель может перейти к содержимому без закрытия; текст выделяется, ссылки доступны. Escape, клик вне и закрытие/смена карточки закрывают окно.
-- У кнопки есть локализованное доступное название и область нажатия не менее 44×44 CSS px; при отсутствии источников не показывать пустое действие. Исходные тексты, порядок и действующие ссылки сохраняются, семейные данные не меняются.
+- Instead of a permanently expanded sources section, show a ⓘ button next to the name in the Details header. The full list opens on mouse hover, on keyboard focus and on click/tap; hover is not the only way to access it.
+- Use a readable pop-up with scrolling for a long list, inside the screen bounds. The pointer may move to the content without closing it; text can be selected and links are accessible. Escape, a click outside and closing/changing the card close the pop-up.
+- The button has a localised accessible name and a tap area of at least 44×44 CSS px; when there are no sources, do not show an empty action. The original texts, their order and the working links are kept; family data does not change.
 
-## Контактные данные
+## Contact details
 
-Решение пользователя от 26.11.2026, STORY-010 в [беклоге](backlog.md): секция в Details и редакторе, доступная только семье с защищённым доступом. Зависит от backend по [firebase-backend-plan.md](firebase-backend-plan.md), не считается реализованной возможностью клиентского прототипа.
+Owner's decision of 26.11.2026, STORY-010 in [backlog.md](backlog.md): a section in Details and the editor, available only to the family with protected access. It depends on the backend per [firebase-backend-plan.md](firebase-backend-plan.md) and is not considered a feature of the client prototype.
 
-- Необязательные поля: Facebook, Instagram, телефон, WhatsApp, Telegram. В просмотре показывать только заполненные контакты; пустую секцию скрывать. В разрешённом редакторе возможность добавить поля сохраняется. Основные карточки дерева не перегружать контактами.
-- Понятные подписи и доступные названия сопровождают ссылки/действия. Не выполнять звонки, переходы или отправку сообщений автоматически при заполнении/сохранении. Телефон и WhatsApp могут иметь разные номера; не подставлять значения молча.
-- Подписи и ошибки локализуются, сами номера, идентификаторы и URL не переводятся. Длинные значения переносятся и не создают горизонтальный скролл, управление доступно с клавиатуры и касанием.
-- Видимость интерфейса соответствует серверным правам. Контакты недоступны гостю и не включаются в публичные JSON, JS-снимки или офлайн-пакеты даже при скрытой секции. После выхода/отзыва доступа прежние контакты не остаются видимыми следующему пользователю. Не обещать приватность на основе одного клиентского входа.
+- Optional fields: Facebook, Instagram, phone, WhatsApp, Telegram. In view mode show only filled-in contacts; hide an empty section. In the permitted editor the ability to add fields is kept. Do not overload the main tree cards with contacts.
+- Clear labels and accessible names accompany links/actions. Do not place calls, navigate or send messages automatically on filling in/saving. Phone and WhatsApp may have different numbers; do not fill in values silently.
+- Labels and errors are localised; the numbers, identifiers and URLs themselves are not translated. Long values wrap and do not create horizontal scroll; controls are available by keyboard and touch.
+- Interface visibility matches server permissions. Contacts are unavailable to a guest and are not included in public JSON, JS snapshots or offline packages even when the section is hidden. After sign-out/revoked access, the former contacts do not remain visible to the next user. Do not promise privacy based on a client-side sign-in alone.
 
-## Истории и фотоархив в сведениях о человеке
+## Stories and the photo archive in a person's details
 
-Идея пользователя от 25.11.2026, оформленная двумя отдельными эпиками — EPIC-001 «Семейные истории» и EPIC-002 (фотоархив) в [беклоге](backlog.md). Визуальные правила EPIC-001 утверждены владельцем 07.12.2026 («Утверждаю как есть», четвёртый раунд решений по эпику) по макету дизайнера. Это целевое поведение: EPIC-001 декомпозирован на STORY-028…038 (07.12.2026), реализация пока не выполнена, статус — в `sdlc.md` и беклоге. Права, хранение и модель данных историй — в EPIC-001 и [rules.md](rules.md); здесь — только вид и поведение интерфейса.
+An idea of the user from 25.11.2026, formalised as two separate epics: EPIC-001 "Family stories" and EPIC-002 (photo archive) in [the backlog](backlog.md). The visual rules of EPIC-001 were approved by the owner on 07.12.2026 ("Approved as is", the fourth round of decisions on the epic) from the designer's mockup. This is the target behaviour: EPIC-001 was decomposed into STORY-028…038 (07.12.2026), implementation is not done yet, the status is in `sdlc.md` and the backlog. The rights, storage and data model of stories are in EPIC-001 and [rules.md](rules.md); this section covers only the look and behaviour of the interface.
 
-**Эталон:** [mockups/epic-001-family-stories.html](mockups/epic-001-family-stories.html) — статические рендеры на стилях сайта, десктоп 1440 и мобильный 390, все данные вымышленные. Подписи в макете на русском; в продукте все подписи, подсказки, ошибки и доступные названия — из системы переводов на PL/RU/EN/UK. При расхождении текста этого раздела и макета действует этот раздел.
+**Reference:** [mockups/epic-001-family-stories.html](mockups/epic-001-family-stories.html) — static renders on the site styles, desktop 1440 and mobile 390, all data fictional. The captions in the mockup are in Russian; in the product all captions, hints, errors and accessible names come from the PL/RU/EN/UK translation system. If the text of this section and the mockup differ, this section prevails.
 
-### Общее для историй и фотоархива
+### Common to stories and the photo archive
 
-- При добавлении истории пользователь выбирает связанных людей из дерева; при добавлении фотографии фотоархива (EPIC-002) — изображённых на ней. Связи — по постоянным ID. Не определять личности по внешности или совпадению имён автоматически.
-- Одна история или фотография показывается в Details каждого связанного человека; это одна запись с несколькими связями, а не независимые копии.
-- Сохранять основные сведения, ближайших родственников и текущий основной портрет. Связанный снимок не заменяет портрет автоматически.
-- Возврат из полной истории или увеличенного кадра сохраняет положение панели и дерева по общим правилам навигации.
-- Гость ничего из этого не видит: ни секции, ни вкладки, ни пункта меню, ни кнопок добавления, ни счётчиков; гостевой снимок и мобильная шапка гостя не меняются. Всё ниже показывается только в режиме «семья» (после входа, STORY-027).
-- Авторский текст не переводится и не исполняется как HTML; показывается на языке автора при любом языке интерфейса. Длинные слова и названия переносятся без горизонтального скролла на всех четырёх языках.
-- Фотоархив EPIC-002: рабочее название раздела не утверждено; публичная видимость, права и модерация фотоархива не согласованы.
+- When adding a story the user chooses the related people from the tree; when adding a photo to the photo archive (EPIC-002), the people pictured in it. Links are by permanent IDs. Do not identify people automatically by appearance or by matching names.
+- One story or photo is shown in the Details of every linked person; it is one record with several links, not independent copies.
+- Keep the basic information, the closest relatives and the current main portrait. A linked picture does not replace the portrait automatically.
+- Returning from a full story or an enlarged frame keeps the position of the panel and the tree under the general navigation rules.
+- A guest sees none of this: no section, no tab, no menu item, no add buttons, no counters; the guest snapshot and the guest mobile header do not change. Everything below is shown only in "family" mode (after sign-in, STORY-027).
+- The author's text is not translated and not executed as HTML; it is shown in the author's language whatever the interface language. Long words and names wrap without horizontal scrolling in all four languages.
+- Photo archive EPIC-002: the working name of the section is not approved; the public visibility, rights and moderation of the photo archive are not agreed.
 
-### Название и места входа
+### Name and entry points
 
-- Утверждённое название раздела — «Семейные истории» (переводы на PL/EN/UK — через систему переводов, при постановке стори). Секция в Details называется короче — «Истории».
-- Входы: секция «Истории» в Details человека, вкладка «Семейные истории», пункт мобильного меню.
+- The approved name of the section is "Семейные истории" ("Family stories"; the PL/EN/UK translations come through the translation system, when the story is written up). The section in Details has a shorter name, "Истории" ("Stories").
+- Entry points: the "Истории" section in a person's Details, the "Семейные истории" tab, a mobile menu item.
 
-### Секция «Истории» в Details
+### The "Истории" section in Details
 
-- Располагается после «Семья», перед «Жизнь». Заголовок секции содержит кнопку «+ Добавить историю». Порядок «Семья → Истории → Жизнь» действует только в режиме «семья»; гостевой снимок сохраняет прежний порядок «Жизнь → Семья» (решение владельца 08.12.2026, STORY-032).
-- Секции нет совсем (и запросов историй нет), если API историй выключен (`/me` → `stories:false`), API без `/me` или ответ `/me` ещё не получен (решение владельца 08.12.2026, STORY-032).
-- Показывает 3 последние истории человека, новые сверху по дате добавления. Строка истории: миниатюра первого фото с отметкой «+N» при нескольких фото, название, автор и дата добавления, 2 строки текста, счётчики лайков и комментариев. Отметки в этих строках — обычный текст, без ссылок.
-- В Details — только счётчики (сердце и число, комментарии и число); кнопки лайка и списка лайкнувших здесь нет. Закрашенное сердце в счётчике означает «я уже поставил лайк».
-- Ссылка «Все истории (N) →» (при N > 3) после выпуска STORY-036 открывает вкладку «Семейные истории» с фильтром по этому человеку. Пока STORY-036 не выпущена (решение владельца 07.12.2026, пятый раунд; STORY-032), ссылка открывает полный список историй человека в той же панели: новые сверху по дате добавления, теми же строками, что в секции; кнопка назад «‹ [имя]» возвращает в Details с сохранённым положением прокрутки. Нового модального уровня и отдельного вида карточек для этого списка нет.
-- Пусто: «[Имя]: историй пока нет. Расскажите первую — она появится у всех её участников.» и кнопка добавления. Имя — в именительном падеже, как на карточке; так же на PL/EN/UK (решение владельца 08.12.2026, STORY-032: имена не склоняются автоматически).
-- Временный список «Все истории (N)» (до STORY-036; решение владельца 08.12.2026, STORY-032): заголовок «Все истории (N)», строки — те же, что в секции; в шапке панели вместо «КАРТОЧКА ЧЕЛОВЕКА» — «ИСТОРИИ» и кнопка назад «‹ [имя]» (область нажатия не меньше 44×44). Из истории, открытой из этого списка, «назад» возвращает к списку (на строку этой истории), из списка — в Details с прежней прокруткой и фокусом на «Все истории (N) →». Esc в списке — тоже «назад», панель не закрывается.
+- Placed after "Семья" and before "Жизнь". The section heading contains the button "+ Добавить историю". The order "Family → Stories → Life" applies only in "family" mode; the guest snapshot keeps the previous order "Life → Family" (owner decision of 08.12.2026, STORY-032).
+- The section is absent altogether (and no story requests are made) if the stories API is off (`/me` → `stories:false`), if the API has no `/me`, or if the `/me` response has not yet arrived (owner decision of 08.12.2026, STORY-032).
+- Shows the 3 latest stories of the person, newest first by date added. A story row: a thumbnail of the first photo with a "+N" mark when there are several photos, title, author and date added, 2 lines of text, like and comment counters. Marks in these rows are plain text, not links.
+- Details shows only counters (a heart and a number, comments and a number); there is no like button and no list of those who liked here. A filled heart in the counter means "I have already liked it".
+- The link "Все истории (N) →" (when N > 3) opens, once STORY-036 is released, the "Семейные истории" tab with a filter on this person. Until STORY-036 is released (owner decision of 07.12.2026, fifth round; STORY-032), the link opens the full list of the person's stories in the same panel: newest first by date added, with the same rows as in the section; the back button "‹ [name]" returns to Details with the scroll position kept. There is no new modal level and no separate card view for this list.
+- Empty: "[Name]: no stories yet. Tell the first one — it will appear for all of its participants." (shown in the product as "[Имя]: историй пока нет. Расскажите первую — она появится у всех её участников.") and an add button. The name is in the nominative case, as on the card; the same in PL/EN/UK (owner decision of 08.12.2026, STORY-032: names are not declined automatically).
+- The temporary list "Все истории (N)" (until STORY-036; owner decision of 08.12.2026, STORY-032): the heading "Все истории (N)", rows identical to those in the section; in the panel header, instead of "КАРТОЧКА ЧЕЛОВЕКА", there is "ИСТОРИИ" and the back button "‹ [name]" (tap area at least 44×44). From a story opened from this list, "back" returns to the list (to the row of that story); from the list, to Details with the previous scroll and focus on "Все истории (N) →". Esc in the list is also "back"; the panel does not close.
 - The button "+ Dodaj historię" opens the story editor in the same panel (STORY-033: title, participants with "+", text, a draft per account, "Zapisz" only after the server's answer, sticky bar on desktop, full screen with Save at the top on a phone); the stories flag in production is switched on only by the owner's decision.
 
-### Редактор истории
+### Story editor
 
-- Открывается в той же панели, что Details (решение владельца 07.12.2026, третий раунд): новый модальный уровень не появляется, заголовок панели — «Новая история · [имя]». Под заголовком — пояснение: история станет видна всем вошедшим членам семьи сразу после «Сохранить», гости её не видят.
-- Поля: «Название», «Участники (N)», «Текст», «Фото (N из 3)».
-- Десктоп: «Отмена» и «Сохранить» — внизу липкой полосой, как в существующем редакторе; строка черновика — в этой же полосе слева от кнопок.
-- Мобильный: редактор на весь экран; «Сохранить» — вверху в шапке редактора (клавиатура закрывает низ), строка черновика — под шапкой; подсказка «@» прижата к клавиатуре, текст доступен прокруткой над ней.
-- При открытии из Details текущий человек сразу становится участником (как добавленный через «+»). При открытии с вкладки «Семейные истории» с активным фильтром люди из фильтра сразу становятся участниками со значком `+` (их можно убрать крестиком); без фильтра участников нет (решение владельца 07.12.2026, пятый раунд; STORY-036).
-- Обязательные поля (решение владельца 07.12.2026, пятый раунд; STORY-033): «Название», «Текст» и хотя бы один участник. При «Сохранить» с незаполненным полем история не отправляется; ошибка показывается текстом у самого поля (не только цветом рамки), поле связано с ней через `aria-describedby` и `aria-invalid`, фокус переводится на первое поле с ошибкой. Тексты ошибок — из системы переводов PL/RU/EN/UK.
-- Правка опубликованной истории открывается в том же редакторе с заголовком по названию истории; черновика при правке нет, строка черновика не показывается. Закрытие правки («Отмена», назад, Esc) с несохранёнными изменениями спрашивает «Отменить изменения?» с действиями отмены изменений и продолжения правки; без изменений редактор закрывается без вопроса.
+- Opens in the same panel as Details (owner decision of 07.12.2026, third round): no new modal level appears, the panel heading is "Новая история · [name]". Below the heading is an explanation: the story will become visible to all signed-in family members immediately after "Сохранить", guests do not see it.
+- Fields: "Название", "Участники (N)", "Текст", "Фото (N из 3)".
+- Desktop: "Отмена" and "Сохранить" are at the bottom in a sticky bar, as in the existing editor; the draft line is in the same bar, to the left of the buttons.
+- Mobile: the editor is full screen; "Сохранить" is at the top in the editor header (the keyboard covers the bottom), the draft line is under the header; the "@" suggestion is pinned to the keyboard, the text is reachable by scrolling above it.
+- When opened from Details, the current person immediately becomes a participant (as if added through "+"). When opened from the "Семейные истории" tab with an active filter, the people from the filter immediately become participants with a `+` badge (they can be removed with the cross); with no filter there are no participants (owner decision of 07.12.2026, fifth round; STORY-036).
+- Required fields (owner decision of 07.12.2026, fifth round; STORY-033): "Название", "Текст" and at least one participant. On "Сохранить" with an empty field the story is not sent; the error is shown as text next to the field itself (not only by the border colour), the field is tied to it through `aria-describedby` and `aria-invalid`, and focus moves to the first field with an error. The error texts come from the PL/RU/EN/UK translation system.
+- Editing a published story opens in the same editor with a heading made from the story title; there is no draft when editing, and the draft line is not shown. Closing an edit ("Отмена", back, Esc) with unsaved changes asks "Отменить изменения?" with the actions to discard the changes and to continue editing; without changes the editor closes without a question.
 
-### Участники и отметки
+### Participants and marks
 
-- Отметка — текст автора со ссылкой на конкретного человека. Добавляется набором «@» и начала имени с выбором из подсказки; подсказка показывает портрет или инициалы с полосой ветви, имя, годы, родственную подсказку и линию; управление ↑↓, Enter — отметить, Esc — оставить обычным текстом. Имя без выбора из подсказки связи не создаёт.
-- Свой отображаемый текст отметки (например, «бабушка Маня») и смена человека — нажатием на отметку в редакторе. Без своего текста показывается имя как на карточке.
-- В редакторе отметка — синий текст на светлой подложке (`#e9f0fa`), чтобы было видно, что это единый объект.
-- Список участников: каждый — мини-карточка (инициалы или портрет с полосой ветви, имя, годы) и значок способа добавления: `@N` (синий) — отмечен в тексте N раз; `+` (зелёный) — добавлен кнопкой без отметки. Под списком — короткая легенда значков. Кнопки «+ Добавить участника» и «@ Отметить в тексте»; на мобильном участники — компактные чипы со значками и чип «+ Участник».
-- Убрать участника со значком `+` можно крестиком (×, область нажатия 44×44). У участника с `@N` крестика нет: убрать его можно только стерев его отметки в тексте.
-- Стёртая последняя отметка человека убирает его из участников, даже если он был добавлен и через «+» (решение владельца 07.12.2026). Сразу над текстом появляется сообщение «[Имя] убран из участников: вы стёрли его последнюю отметку в тексте.» с кнопкой «Вернуть»; «Вернуть» восстанавливает стёртую отметку в тексте на прежнем месте и возвращает участника.
-- В полной истории отметки — ссылки цвета `#2b5ea7` с подчёркиванием (в макете — пунктирное, при наведении сплошное), курсор-указатель; нажатие открывает Details этого человека в дереве. Цвет ссылки отличен от цветов ветвей; различие не держится только на цвете — подчёркивание обязательно.
+- A mark is the author's text with a link to a specific person. It is added by typing "@" and the beginning of a name and choosing from the suggestion; the suggestion shows a portrait or initials with the branch band, name, years, a kinship hint and the line; controls: ↑↓, Enter — mark, Esc — leave as plain text. A name not chosen from the suggestion creates no link.
+- The own display text of a mark (for example, "бабушка Маня") and a change of person are done by pressing the mark in the editor. Without its own text, the name as on the card is shown.
+- In the editor a mark is blue text on a light background (`#e9f0fa`), so that it is visible as a single object.
+- The participant list: each one is a mini card (initials or a portrait with the branch band, name, years) and a badge of the way of adding: `@N` (blue) — marked in the text N times; `+` (green) — added with the button, with no mark. Under the list is a short legend of the badges. Buttons "+ Добавить участника" and "@ Отметить в тексте"; on mobile the participants are compact chips with badges and a "+ Участник" chip.
+- A participant with a `+` badge can be removed with the cross (×, tap area 44×44). A participant with `@N` has no cross: they can be removed only by erasing their marks in the text.
+- Erasing a person's last mark removes them from the participants, even if they were also added through "+" (owner decision of 07.12.2026). Right above the text a message appears: "[Name] removed from participants: you erased their last mark in the text." (in the product: "[Имя] убран из участников: вы стёрли его последнюю отметку в тексте.") with a "Вернуть" button; "Вернуть" restores the erased mark in the text at its former place and brings the participant back.
+- In a full story the marks are links of colour `#2b5ea7` with an underline (dotted in the mockup, solid on hover) and a pointer cursor; pressing one opens that person's Details in the tree. The link colour differs from the branch colours; the distinction does not rely on colour alone — the underline is mandatory.
 - Implementation notes (STORY-035, 08.12.2026): pressing a mark (or Enter/Space on a focused mark) opens a small settings box under it with the own text (up to 100 characters; blank means the name from the card), a reset "Użyj imienia z karty", "Zmień osobę" with the same search, and "Gotowe"; Esc closes it and returns to the mark. When the person of a mark is changed (nothing is erased) the old person stays in the list only if the button added them ("+"); otherwise they leave without a notice. On a phone the suggestions are pinned to the bottom of the visible screen (above the keyboard), at most about 40% of its height, with rows of at least 44 px, and the written line is scrolled above them.
-- Человек, удалённый из дерева или объединённый с другим: отметка и строка участника остаются с сохранённым текстом, но серым цветом (`--muted`) без ссылки и без подчёркивания; переход к нему не предлагается.
+- A person deleted from the tree or merged with another: the mark and the participant row stay with the saved text, but in grey (`--muted`), without a link and without an underline; no navigation to them is offered.
 
-### Фото истории
+### Story photos
 
-- До 3 фото, до 10 МБ каждое: JPEG, PNG, WebP, HEIC (HEIC с iPhone конвертируется автоматически). Подсказка под полем называет лимиты и сообщает, что геометки удаляются при загрузке, а фото не обрезаются и не становятся портретом.
-- Превью и галерея показывают кадр целиком (`object-fit: contain`) на нейтральной подложке, без обрезки, ретуши и фильтров. Фото истории не назначается портретом.
-- Загрузка показывается полосой прогресса и процентом на превью; у загруженного превью — кнопка удаления ×.
-- В полной истории галерея после текста; нажатие открывает существующий просмотр фото.
+- Up to 3 photos, up to 10 MB each: JPEG, PNG, WebP, HEIC (HEIC from an iPhone is converted automatically). The hint under the field states the limits and says that geotags are removed on upload and that the photos are not cropped and do not become portraits.
+- The preview and the gallery show the whole frame (`object-fit: contain`) on a neutral background, without cropping, retouching or filters. A story photo is not assigned as a portrait.
+- Upload is shown by a progress bar and a percentage on the preview; an uploaded preview has a delete button ×.
+- In a full story the gallery comes after the text; pressing it opens the existing photo viewer.
 
-### Полная история
+### Full story
 
-- Открывается в той же панели; кнопка назад «‹ [имя]» возвращает в Details с сохранённым положением прокрутки (решение владельца 08.12.2026, STORY-032, уточняет навигацию):
-  - в шапке панели вместо «КАРТОЧКА ЧЕЛОВЕКА» — «ИСТОРИЯ» и кнопка «‹ [имя]»; дерево под панелью не двигается;
-  - история, открытая из временного списка «Все истории (N)», по «назад» возвращается к списку, иначе — в Details; фокус возвращается на строку этой истории;
-  - Esc в полной истории — «назад» (как кнопка «‹ [имя]»), панель не закрывается; Esc в Details закрывает панель, как раньше;
-  - на телефоне открытие полной истории раскрывает лист на весь экран («Свернуть» возвращает обычную высоту), дерево при этом не двигается.
-- Порядок: название; автор как человек из дерева (мини-карточка с полосой ветви, годы; автор без связи — см. «Автор без связи с карточкой») и дата добавления; «Участники (N)» — чипы, ведущие к человеку в дереве; текст; галерея; строка лайков; комментарии.
-- Автор истории и admin видят действия правки и удаления; удаление — с подтверждением, что восстановить будет нельзя.
+- Opens in the same panel; the back button "‹ [name]" returns to Details with the scroll position kept (owner decision of 08.12.2026, STORY-032, refines the navigation):
+  - in the panel header, instead of "КАРТОЧКА ЧЕЛОВЕКА", there is "ИСТОРИЯ" and the button "‹ [name]"; the tree under the panel does not move;
+  - a story opened from the temporary list "Все истории (N)" returns on "back" to the list, otherwise to Details; focus returns to the row of that story;
+  - Esc in a full story is "back" (like the button "‹ [name]"), the panel does not close; Esc in Details closes the panel, as before;
+  - on a phone, opening a full story expands the sheet to full screen ("Свернуть" returns the usual height), and the tree does not move.
+- Order: title; the author as a person from the tree (a mini card with the branch band, years; an author without a link — see "Author without a link to a card") and the date added; "Участники (N)" — chips leading to the person in the tree; text; gallery; likes row; comments.
+- The story's author and admin see the edit and delete actions; deletion comes with a confirmation that it cannot be restored.
 
-- Автор без связи с карточкой (решение владельца 07.12.2026, пятый раунд; STORY-030): если связь аккаунта автора снята или его человек удалён из дерева, вместо мини-карточки и имени — подпись «Член семьи» цветом `--muted`, без мини-карточки, портрета, инициалов, полосы ветви и ссылки; дата добавления остаётся. Подпись локализована на PL/RU/EN/UK. То же правило — в строках историй в Details, на карточках вкладки, у комментаторов и в списке лайкнувших. Подпись читается по текущей связи: при смене связи admin'ом материалы показываются за новым человеком.
+- Author without a link to a card (owner decision of 07.12.2026, fifth round; STORY-030): if the link of the author's account is removed or their person is deleted from the tree, instead of a mini card and name there is the caption "Член семьи" in `--muted` colour, with no mini card, portrait, initials, branch band or link; the date added stays. The caption is localised in PL/RU/EN/UK. The same rule applies in story rows in Details, on the tab cards, for commenters and in the list of those who liked. The caption is read by the current link: when admin changes the link, the materials are shown under the new person.
 
-### Лайки
+### Likes
 
-- Одна кнопка-переключатель (`aria-pressed`) с сердцем и числом. Поставленный лайк — красное закрашенное сердце (`#b4463a`; на кнопке текст `#9c3a30` на светло-красной подложке); не поставленный — контурное сердце. Один лайк от человека, повторное нажатие снимает.
-- Рядом — кто лайкнул («Анна Лесная, Тимофей Корн и ещё 6»); по нажатию — список людей из дерева (мини-карточки), закрывается по Escape и нажатию вне. Лайкнувший без связи с карточкой или удалённый из дерева — строка «Член семьи» цветом `--muted`, без мини-карточки, портрета и ссылки (см. «Полная история»); в краткой подписи рядом с кнопкой такие люди учитываются в «и ещё N».
+- One toggle button (`aria-pressed`) with a heart and a number. A given like is a red filled heart (`#b4463a`; on the button the text is `#9c3a30` on a light red background); a not-given one is an outline heart. One like per person, pressing again removes it.
+- Next to it, who liked ("Анна Лесная, Тимофей Корн и ещё 6"); pressing it opens a list of people from the tree (mini cards), closed with Escape and by pressing outside. A person who liked without a link to a card or deleted from the tree is a "Член семьи" row in `--muted` colour, with no mini card, portrait or link (see "Full story"); in the short caption next to the button such people are counted in "и ещё N" ("and N more").
 
-### Комментарии
+### Comments
 
-- Заголовок «Комментарии (N)»; плоский список без ответов, старые сверху. Комментарий: мини-карточка автора, имя, дата, текст; свой отмечен меткой «вы». Комментатор без связи с карточкой или удалённый из дерева — подпись «Член семьи» цветом `--muted`, без мини-карточки, портрета и ссылки; дата и текст остаются.
-- Правки нет. «Удалить» — у своего комментария, у admin — у любого. Подтверждение встраивается в комментарий: «Удалить комментарий? Восстановить будет нельзя.» с кнопкой удаления (тёмно-красная) и отменой.
-- Форма комментария — под списком: поле и кнопка отправки.
+- The heading "Комментарии (N)"; a flat list without replies, oldest first. A comment: the author's mini card, name, date, text; one's own is marked with the label "вы". A commenter without a link to a card or deleted from the tree gets the caption "Член семьи" in `--muted` colour, with no mini card, portrait or link; the date and text stay.
+- No editing. "Удалить" is on one's own comment, and for admin on any. The confirmation is embedded in the comment: "Удалить комментарий? Восстановить будет нельзя." ("Delete the comment? It cannot be restored.") with a delete button (dark red) and cancel.
+- The comment form is under the list: a field and a send button.
 
-### Вкладка «Семейные истории»
+### The "Семейные истории" tab
 
-- Десктоп: переключатель «Дерево | Семейные истории» в полосе инструментов (сегментированный, выбранный пункт — белая подложка, жирный текст и рамка). На вкладке поиск и масштаб дерева скрыты; при возврате дерево сохраняет положение и масштаб. Адрес вкладки отражает фильтр (`#stories?people=ID1,ID2`).
-- Заголовок вкладки, кнопка «+ Добавить историю», ниже фильтр.
-- Фильтр — поле с чипами людей «как теги» (поиск как в «Найти человека»), у чипа крестик удаления. Показываются истории, где есть все выбранные люди; над списком — число результатов и «Сбросить фильтр». Совпавшие люди подсвечены в чипах участников на карточках.
-- Карточки историй одной колонкой (до ~780 px), новые сверху по дате добавления: название, автор и дата, 3 строки текста, миниатюры фото, чипы участников, счётчики. Отметки в карточках — обычный текст.
-- Мобильный: шапка 56 px, вторая строка шапки — «Семейные истории»; фильтр под шапкой; «+ Добавить историю» — плавающая кнопка внизу с учётом safe area, не перекрывающая последнюю карточку.
-- Пустая вкладка (историй ещё нет ни одной; решение владельца 07.12.2026, пятый раунд; STORY-036): «Семейных историй пока нет. Расскажите первую — её увидит вся семья.» и кнопка «+ Добавить историю»; фильтр не показывается. Это состояние отличается от фильтра без результатов.
-- Фильтр без результатов: «Нет историй, где есть все выбранные люди: [чипы]. Уберите кого-то из фильтра.» и «Сбросить фильтр».
+- Desktop: the switch "Дерево | Семейные истории" in the toolbar (segmented, the selected item has a white background, bold text and a border). On the tab the search and the tree zoom are hidden; on return the tree keeps its position and zoom. The tab address reflects the filter (`#stories?people=ID1,ID2`).
+- The tab heading, the button "+ Добавить историю", the filter below.
+- The filter is a field with people chips "like tags" (search as in "Найти человека"), a chip has a remove cross. Stories that contain all the chosen people are shown; above the list are the number of results and "Сбросить фильтр". The matching people are highlighted in the participant chips on the cards.
+- Story cards in one column (up to ~780 px), newest first by date added: title, author and date, 3 lines of text, photo thumbnails, participant chips, counters. Marks in the cards are plain text.
+- Mobile: header 56 px, the second line of the header is "Семейные истории"; the filter under the header; "+ Добавить историю" is a floating button at the bottom taking the safe area into account, not covering the last card.
+- Empty tab (no stories at all yet; owner decision of 07.12.2026, fifth round; STORY-036): "Семейных историй пока нет. Расскажите первую — её увидит вся семья." and the button "+ Добавить историю"; the filter is not shown. This state differs from a filter with no results.
+- Filter with no results: "Нет историй, где есть все выбранные люди: [chips]. Уберите кого-то из фильтра." and "Сбросить фильтр".
 
-### Черновик на устройстве
+### Draft on the device
 
-- Черновик бывает только у новой истории; при правке опубликованной черновика нет (см. «Редактор истории»).
-- Незаконченная история сохраняется черновиком на этом устройстве, привязанным к аккаунту. В редакторе постоянно видна строка «Черновик сохранён на этом устройстве · [время]. Другие члены семьи увидят историю только после «Сохранить».» Черновик нельзя представлять как опубликованный материал.
-- Черновик удаляется при выходе, смене аккаунта и (по умолчанию, владелец может изменить) отзыве доступа; фото в черновике не хранятся (по умолчанию). Начать другую историю — после явного удаления черновика пользователем.
+- A draft exists only for a new story; when editing a published one there is no draft (see "Story editor").
+- An unfinished story is saved as a draft on this device, tied to the account. The editor always shows the line "Черновик сохранён на этом устройстве · [время]. Другие члены семьи увидят историю только после «Сохранить»." A draft must not be presented as published material.
+- The draft is deleted on sign-out, on an account change and (by default, the owner may change it) on access revocation; photos are not stored in the draft (by default). Starting another story is possible after the user explicitly deletes the draft.
 
-### Состояния
+### States
 
-- Загрузка: скелетоны того же размера, что контент (как в STORY-021), анимация отключается при `prefers-reduced-motion`.
-- Сохранение: «Сохранено. История видна всей семье.» — только после ответа сервера.
-- Ошибка сохранения: «Нет сети — история не сохранена. Текст остался в черновике на этом устройстве.» и «Повторить». Ошибки не удаляют черновик, текст и уже загруженные фото.
-- Ошибка фото: «Фото N не загрузилось (больше 10 МБ). История сохранится без него, или выберите другое фото.»
-- Ошибки обязательных полей — у поля, см. «Редактор истории».
-- Пусто в Details, пустая вкладка и пустой фильтр — см. «Секция «Истории» в Details» и «Вкладка «Семейные истории»».
+- Loading: skeletons of the same size as the content (as in STORY-021), the animation is off under `prefers-reduced-motion`.
+- Saving: "Сохранено. История видна всей семье." — only after the server's answer.
+- Save error: "Нет сети — история не сохранена. Текст остался в черновике на этом устройстве." and "Повторить". Errors do not delete the draft, the text or the photos already uploaded.
+- Photo error: "Фото N не загрузилось (больше 10 МБ). История сохранится без него, или выберите другое фото."
+- Required-field errors are at the field, see "Story editor".
+- Empty in Details, empty tab and empty filter — see "The "Истории" section in Details" and "The "Семейные истории" tab".
 
-### Аккаунт не связан с карточкой
+### Account not linked to a card
 
-Окончательно по решению владельца 07.12.2026, пятый раунд (STORY-031).
+Final by the owner's decision of 07.12.2026, fifth round (STORY-031).
 
-- Читать можно всё: истории, комментарии, счётчик и список лайкнувших. На месте «+ Добавить историю» (в Details и на вкладке, на мобильном — вместо плавающей кнопки), кнопки лайка и формы комментария — пояснение «Ваш аккаунт пока не связан с карточкой в дереве. Укажите себя, чтобы писать истории, комментировать и ставить лайки.» и кнопка «Это я — выбрать карточку» (область нажатия не меньше 44×44). Отдельного приглашения, баннера или диалога сразу после входа нет.
-- «Это я — выбрать карточку» открывает выбор карточки: поиск по дереву как в «Найти человека» (имя, годы, линия); после выбора — подтверждение с мини-карточкой выбранного человека (портрет или инициалы с полосой ветви, имя, годы) и кнопками подтверждения и отмены. Отмена и Esc ничего не сохраняют, фокус возвращается на кнопку «Это я — выбрать карточку».
-- После подтверждения связь действует сразу: пояснение заменяется кнопкой добавления, кнопкой лайка и формой комментария без перезагрузки.
-- Карточка, уже связанная с другим аккаунтом: сообщение «Эта карточка уже связана с другим аккаунтом — обратитесь к владельцу дерева»; связь не создаётся, пользователь может выбрать другую карточку.
-- Сменить или снять связь в интерфейсе нельзя: таких действий нет ни в панели, ни в меню (это делает только владелец дерева).
-- Все тексты, ошибки и доступные названия — из системы переводов PL/RU/EN/UK; гость ничего из этого не видит.
+- Everything can be read: stories, comments, the counter and the list of those who liked. In place of "+ Добавить историю" (in Details and on the tab, on mobile instead of the floating button), the like button and the comment form there is the explanation "Ваш аккаунт пока не связан с карточкой в дереве. Укажите себя, чтобы писать истории, комментировать и ставить лайки." and the button "Это я — выбрать карточку" (tap area at least 44×44). There is no separate invitation, banner or dialog right after sign-in.
+- "Это я — выбрать карточку" opens a card chooser: tree search as in "Найти человека" (name, years, line); after the choice, a confirmation with a mini card of the chosen person (a portrait or initials with the branch band, name, years) and confirm and cancel buttons. Cancel and Esc save nothing, and focus returns to the "Это я — выбрать карточку" button.
+- After confirmation the link takes effect at once: the explanation is replaced by the add button, the like button and the comment form, without a reload.
+- A card already linked to another account: the message "Эта карточка уже связана с другим аккаунтом — обратитесь к владельцу дерева" ("This card is already linked to another account — contact the tree owner"); the link is not created, and the user may choose another card.
+- The link cannot be changed or removed in the interface: there are no such actions in the panel or the menu (only the tree owner does it).
+- All texts, errors and accessible names come from the PL/RU/EN/UK translation system; a guest sees none of this.
 
 ## Guest view (public tree)
 
@@ -374,69 +374,70 @@ Owner decision of 10.12.2026, STORY-039 in [backlog.md](backlog.md) (mockup C ch
 - **Control row.** At `top 12 px + safe-top`, `right 12 px + safe-right`, gap 8 px, select then button; select font 16 px up to 600 px width (no iOS focus zoom) and 14 px above, button 14 px. If the row does not fit at 320/390 px in some language, the button wraps under the select and the top band grows to 120 px.
 - **Tooltip.** Fixed overlay outside the zooming layer, screen-constant size: Arial, background `#fffdf8`, 1 px `#ddd3bf` border, radius 9 px, padding 8 x 12 px, text `#2f2a26`; names bold 14 px, years 13 px, city 13 px italic (omitted if unknown); max width 260 px or viewport - 16 px, up to 4 lines; `pointer-events: none`, `aria-hidden`. Placement: centred above the card with an 8 px gap, else below (the 68 px top band counts as occupied), then right, then left, last resort clamped; at least 8 px (plus safe area) from every edge, not covering the selected card where possible. Timing: mouse after 250 ms hover, keyboard immediately on focus, touch while the card is selected (hidden during drag/pinch); 100 ms fade, none under reduced motion.
 - **Touch targets.** The language select and the sign-in button are at least 44 px high (see above); there are no other on-screen controls.
+- **Implementation values (measured, STORY-039).** Veil over the painting stays at the design value `--guest-veil: .28` (`web/guest-view.css`): measured on a 1280x800 screenshot of the painting alone (40 px patches) the darkest patch is `rgb(153,130,104)` and the lightest `rgb(224,204,167)`; dark-face edge against the darkest patch 3.40:1, navy ring against it 3.96:1, ink on the light face 11.4:1, secondary 5.8:1, light text on the dark face 10.8:1, secondary 8.0:1, white band on the dark face 12.2:1, vine core against the halo 8.5:1; no raise of the veil was needed (`tests/test_guest_view_e2e.py`, TC-STORY-039-16). Text-line widths (px at zoom 1, measured on the frame images: for each line the free run of transparent pixels around the centre over the middle 70% of the line height, minimum over the four frames and all rows, floored; QA found the first set of numbers touched the thorns at the bottom, so the years and city lines also moved up 2 px): first name 74, last name 69, years 70, city 56. An approximate year keeps its mark on the card as "~" before that year ("1952 – ~2001"); the note text itself is in the tooltip and the accessible name (`GenealogyGuestLogic.TEXT_WIDTH`, CSS `--gc-width-*`). Vines end 18 px under the top of a child card; adjacent spouses in one row are joined by a straight vine between the facing sides (6 px inset), other spouse links keep the arch. Arrow keys move the view in the arrow direction (Shift: 240 px, otherwise 80 px), `+`/`-` zoom by 1.25, `0` fits the tree, Escape clears the selection. Fonts: EB Garamond subset (latin-ext + cyrillic), self-hosted woff2, licence `web/fonts/OFL.txt`; images and fonts together 1.40 MB. Not measured on pixels: the gold ring pair and its outer line (checked only by the static colour constants in `tests/test_guest_view.cjs`).
 - **Privacy.** Nothing is requested from Firebase, Storage or the API before the sign-in button is pressed; the new images are static files of the site.
 
-## Визуальная система и тексты
+## Visual system and texts
 
-- Переиспользовать существующие шрифты, цвета, иконки и компоненты проекта. Общие значения хранить в CSS-переменных/токенах; не создавать отдельный стиль для каждой новой кнопки.
-- Сохранять спокойную зелёную палитру, светлые поверхности и выраженную иерархию текста. Выделение выбранного человека должно быть заметнее декоративных деталей.
-- В позиции даты смерти показывать `...` при подтверждённом `isLiving: true`; `?` означает неизвестную дату смерти при неподтверждённом статусе жизни. Подтверждение пользователя относится только к указанным им людям; отсутствие даты или наличие фотографии не подтверждают статус жизни. Источник и конкретный список для `BUG-002` хранятся локально, см. [беклог](backlog.md).
-- Не уменьшать текст и области нажатия ради экономии места: сначала убирать второстепенные элементы в меню и менять композицию.
-- Ссылки-отметки людей в тексте историй (EPIC-001, утверждено владельцем 07.12.2026): цвет `#2b5ea7` (в макете — CSS-токен `--mention`) с подчёркиванием, курсор-указатель. Цвет намеренно отличен от зелёной палитры и цветов ветвей; в редакторе — подложка `#e9f0fa`. Отметка удалённого из дерева человека — цвет `--muted` без подчёркивания и без ссылки. Подробности — «Истории и фотоархив в сведениях о человеке».
-- Использовать короткие понятные подписи действий. У каждой кнопки с одной иконкой должно быть доступное название; существенная информация не должна зависеть от наведения.
-- Соблюдать текущий языковой режим проекта. После подключения PL/RU/EN все новые подписи, подсказки, ошибки и доступные названия брать из системы переводов и проверять на трёх языках.
-- Переключение языка обновляет карточки дерева и уже открытую панель сведений в текущем просмотре, включая доступные актуальные переводы текстовых полей. Сохранять выбранного человека, положение и масштаб. Отсутствующий перевод отдельного поля обрабатывается по `rules.md` и не должен скрывать общую ошибку применения выбранного языка; неподтверждённые варианты имён не придумывать. Сценарий регрессии — `BUG-003` в [беклоге](backlog.md).
-- Переводы не должны менять подтверждённое написание имён, даты, связи и постоянные ID. При отсутствии перевода действовать по правилам проекта, не придумывать сведения.
-- Загрузка, отсутствие результатов и ошибки должны иметь понятные состояния. Временная ошибка не удаляет дерево, текущий выбор или несохранённые правки.
-- В браузерном редакторе сохранять явное указание места сохранения и отсутствия автоматической публикации. Существенные сообщения о правках нельзя скрывать как декоративный статус.
+- Reuse the project's existing fonts, colours, icons and components. Keep shared values in CSS variables/tokens; do not create a separate style for every new button.
+- Keep the calm green palette, light surfaces and a clear text hierarchy. The highlight of the selected person must be more noticeable than decorative details.
+- In the death-date position show `...` for a confirmed `isLiving: true`; `?` means an unknown death date with an unconfirmed living status. The user's confirmation applies only to the people they named; a missing date or the presence of a photo does not confirm a living status. The source and the specific list for `BUG-002` are kept locally, see [backlog](backlog.md).
+- Do not shrink text or tap areas to save space: first move secondary elements into the menu and change the composition.
+- Person-mention links in story text (EPIC-001, approved by the owner on 07.12.2026): colour `#2b5ea7` (in the mockup, the CSS token `--mention`) with an underline and a pointer cursor. The colour is deliberately different from the green palette and the branch colours; in the editor the background is `#e9f0fa`. A mention of a person removed from the tree uses the `--muted` colour, with no underline and no link. Details are in "Stories and the photo archive in person details".
+- Use short, clear action labels. Every single-icon button must have an accessible name; essential information must not depend on hover.
+- Follow the project's current language mode. Once PL/RU/EN are connected, take all new labels, hints, errors and accessible names from the translation system and check them in all three languages.
+- Switching the language updates the tree cards and an already open details panel in the current view, including the available current translations of text fields. Keep the selected person, position and zoom. A missing translation of an individual field is handled per `rules.md` and must not hide the general error of applying the chosen language; do not invent unconfirmed name variants. The regression scenario is `BUG-003` in [backlog](backlog.md).
+- Translations must not change the confirmed spelling of names, dates, relationships and permanent IDs. When a translation is missing, act according to the project rules and do not invent information.
+- Loading, no-results and error states must be clear. A temporary error does not remove the tree, the current selection or unsaved edits.
+- In the browser editor keep an explicit indication of where changes are saved and that nothing is published automatically. Significant messages about edits must not be hidden as a decorative status.
 
-## Доступность и адаптивность
+## Accessibility and responsiveness
 
-- Эффективные области нажатия — не менее 44×44 CSS px, без перекрытий. Поля ввода на мобильных устройствах имеют размер текста не менее 16 CSS px.
-- Сохранять достаточный контраст, видимый клавиатурный фокус и семантические кнопки, поля и диалоги. Выбранное состояние обозначать также формой, рамкой или подписью.
-- Меню, поиск и панели доступны с клавиатуры, закрываются по Escape, а фокус возвращается на вызвавший элемент. При явном переходе к человеку фокус можно перевести на его карточку.
-- Прокрутка панели не должна двигать дерево под ней. Клавиатура, увеличенный текст и смена ориентации не перекрывают закрытие, ввод и основные действия.
-- Учитывать `prefers-reduced-motion`. Анимация не является единственным способом сообщить о выборе, переходе или ошибке.
-- При изменении ширины сохранять выбранную персону и состояние просмотра; не перезагружать данные ради адаптивного переключения.
+- Effective tap areas are at least 44×44 CSS px, without overlaps. Input fields on mobile devices have a text size of at least 16 CSS px.
+- Keep sufficient contrast, a visible keyboard focus, and semantic buttons, fields and dialogs. Mark the selected state also with a shape, a border or a caption.
+- The menu, search and panels are keyboard accessible, close on Escape, and focus returns to the element that opened them. On an explicit jump to a person, focus may move to their card.
+- Scrolling a panel must not move the tree beneath it. The keyboard, enlarged text and orientation changes must not block closing, input and the main actions.
+- Respect `prefers-reduced-motion`. Animation is never the only way to communicate a selection, a transition or an error.
+- When the width changes, keep the selected person and the view state; do not reload data for the sake of an adaptive switch.
 
-## Границы дизайн-изменений
+## Boundaries of design changes
 
-- Публичный режим и локальный прототип определяются текущей фазой в `sdlc.md`. Дизайн не предоставляет новые права и не добавляет серверную запись.
-- Сохранять поиск, просмотр карточек и фотографий, навигацию по родственникам и скачивание PDF. Перенос действия в меню не означает его удаления.
-- Не пересоздавать PDF при изменении дизайна или данных автоматически. Явный пользовательский экспорт сохраняется; печатный формат не обязан повторять мобильную композицию.
-- Не менять семейные сведения, связи, назначенные фото и личную раскладку только ради более красивого макета.
-- Для коммитируемых макетов и проверок использовать синтетические данные. Реальные фото, семейные записи и скриншоты с ними остаются вне Git.
-- Изменения дизайна не являются разрешением на push или деплой. Публикацию выполнять только в рамках соответствующей команды пользователя и процедур `deploy.md`.
+- The public mode and the local prototype are defined by the current phase in `sdlc.md`. Design does not grant new permissions and does not add server writes.
+- Keep search, viewing of cards and photos, navigation between relatives and PDF download. Moving an action into the menu does not mean removing it.
+- Do not regenerate the PDF automatically when the design or data changes. An explicit user export is kept; the print format need not repeat the mobile composition.
+- Do not change family information, relationships, assigned photos or the personal layout merely for a prettier mockup.
+- Use synthetic data for committed mockups and checks. Real photos, family records and screenshots containing them stay out of Git.
+- Design changes are not permission to push or deploy. Publish only as part of the corresponding user command and the procedures in `deploy.md`.
 
-## Проверка готовности изменения интерфейса
+## Checking readiness of an interface change
 
-Печатный комплект для школьной аппликации проверяется отдельно по следующему разделу; требования мобильного интерфейса к нему не применяются.
+The print kit for the school applique is checked separately under the next section; the mobile interface requirements do not apply to it.
 
-1. Проверить затронутые сценарии на ширинах 320, 390 и 430 CSS px, в низком альбомном окне и на десктопе. Проверить мобильные Safari и Chrome, если они доступны; явно указать, где использована только эмуляция.
-2. Проверить первый экран: компактная шапка, читаемый начальный вид, доступные нижние действия, отсутствие постоянного поиска и панелей расстановки.
-3. Проверить перемещение дерева, масштаб, нажатие после перетаскивания, возврат к основной персоне и обзор дерева.
-4. Проверить поиск с экранной клавиатурой, пустую выдачу, выбор результата, открытие и закрытие панели, переход к родственнику и просмотр фото. Убедиться в сохранении контекста.
-5. Проверить длинные имена, дополнительные фамилии, отсутствие фото, неполные даты и переводы в поддерживаемых языках; текст и кнопки не перекрываются.
-6. Проверить клавиатуру, фокус, Escape, области нажатия и поведение при увеличении текста. Сохранить доказательства визуальной проверки вне Git, если на них есть семейные сведения.
-7. Выполнить проверки по изменённой области из `sdlc.md`. Для одной правки документации достаточно просмотра diff, ссылок и `git diff --check`; сборка и PDF не требуются.
-8. В отчёте отделять реализованное от предложенного, локальную проверку от опубликованного результата и фактически проверенные среды от непроверенных.
-9. При изменении раскладки проверить раздел «Разделение семейных ветвей и порядок карточек»: стороны родителей на всех поколениях, выравнивание ребёнка под родителем или серединой пары, целостность супружеских пар, порядок боковой родни и бывших супругов, сохранность всех родительских связей и допустимость свободного пространства.
+1. Check the affected scenarios at widths 320, 390 and 430 CSS px, in a short landscape window and on desktop. Check mobile Safari and Chrome if they are available; state explicitly where only emulation was used.
+2. Check the first screen: a compact header, a readable initial view, accessible bottom actions, and no permanent search or arrangement panels.
+3. Check tree panning, zoom, tapping after a drag, return to the main person and the tree overview.
+4. Check search with the on-screen keyboard, an empty result list, selecting a result, opening and closing the panel, jumping to a relative and viewing a photo. Make sure the context is kept.
+5. Check long names, additional surnames, missing photos, incomplete dates and translations in the supported languages; text and buttons do not overlap.
+6. Check the keyboard, focus, Escape, tap areas and behaviour with enlarged text. Keep the visual-check evidence outside Git if it contains family information.
+7. Run the checks for the changed area from `sdlc.md`. For a documentation-only edit, reviewing the diff and links and running `git diff --check` is enough; a build and a PDF are not required.
+8. In the report, separate what is implemented from what is proposed, the local check from the published result, and the environments actually checked from those not checked.
+9. When the layout changes, check the section "Separation of family branches and card order": the parents' sides at all generations, aligning a child under the parent or the middle of the pair, the integrity of married couples, the order of side relatives and ex-spouses, preservation of all parent links, and the acceptability of free space.
 
-## Печатные карточки для аппликации
+## Printed cards for the applique
 
-Отдельное поручение и одобрение пользователя от 25.11.2026. Это оформление печатного проекта, а не замена дизайна сайта.
+A separate assignment and approval by the user of 25.11.2026. This is the design of a print project, not a replacement for the site design.
 
-- Карточка напоминает щит, контур которого составлен из переплетённых колючих ветвей плюща. Четыре одобренных варианта содержат ворона, розу, кольцо или свисающие часы на цепочке. Распределять их случайно для разнообразия, без связи с полом, браком или статусом жизни; назначение сохранять для повторной печати.
-- Фото чёрно-белые, исходные назначения и лица сохраняются. В текущем комплекте фото вписываются целиком без новой обрезки. Рамки можно готовить генератором изображений; настоящие фото в него не передавать. При отсутствии фото оставлять нейтральную заглушку.
-- Длинная сторона - не больше примерно половины игральной карты. Текущий печатный размер 30 x 42 мм, 36 мест на A4 (6 x 6); не уменьшать готовый PDF при печати. Внешний пунктир задаёт простой контур вырезания без обхода каждого шипа.
-- Подписи на польском, имена и девичьи фамилии из подтверждённых данных. На карточке достаточно годов; подробные даты и неоднозначные уточнения доступны в инструкции. Неизвестные сведения остаются неизвестными, `...` используется только для подтверждённо живых людей.
-- Каждая карточка получает читаемый номер внутри вырезаемого контура, одинаковый в PDF, схеме и таблице сборки; номер не меняет постоянный ID человека. Подписи, номера, лица и декор не перекрываются.
-- Схема содержит всех людей, подтверждённые связи, поколения, номера и координаты размещения. Разделение материнской/отцовской родни и выравнивание ребёнка сохраняются. Для текущих 62 карточек выбран A1 горизонтально (841 x 594 мм); схема отдельно от листов карточек, линии ребёнок рисует вручную.
-- Перед выдачей проверить полноту карточек, соответствие номеров и родителей, размеры страниц и масштаб, отсутствие наложений. PDF отрендерить и просмотреть; контрольная полоска на листах карточек - 50 мм. Различать проверку рендера и физическую пробную печать.
-- Печатные материалы, снимки данных и превью с семейными сведениями остаются вне Git. Экспорт выполняется по явному запросу, без автоматического пересоздания при каждом обновлении базы. Статус и пути - в `sdlc.md`.
+- The card resembles a shield whose outline is made of intertwined thorny ivy branches. The four approved variants contain a raven, a rose, a ring or a hanging clock on a chain. Distribute them randomly for variety, with no link to sex, marriage or living status; keep the assignment for reprinting.
+- Photos are black and white, the original assignments and faces are kept. In the current kit photos are fitted whole, without a new crop. The frames may be prepared with an image generator; do not pass real photos to it. When there is no photo, leave a neutral placeholder.
+- The long side is no more than about half of a playing card. The current print size is 30 x 42 mm, 36 places per A4 sheet (6 x 6); do not scale the finished PDF down when printing. The outer dashed line sets a simple cutting outline that does not follow every thorn.
+- Captions in Polish, names and maiden names from confirmed data. Years are enough on the card; detailed dates and ambiguous clarifications are available in the instructions. Unknown information stays unknown; `...` is used only for confirmed living people.
+- Each card gets a readable number inside the cut-out outline, the same in the PDF, the diagram and the assembly table; the number does not change the person's permanent ID. Captions, numbers, faces and decoration do not overlap.
+- The diagram contains all people, confirmed relationships, generations, numbers and placement coordinates. The separation of maternal/paternal relatives and the alignment of a child are kept. For the current 62 cards, A1 landscape (841 x 594 mm) was chosen; the diagram is separate from the card sheets, and the child lines are drawn by hand.
+- Before handing over, check that the cards are complete, that numbers and parents match, the page sizes and scale, and that there are no overlaps. Render and review the PDF; the check strip on the card sheets is 50 mm. Distinguish a render check from a physical test print.
+- Print materials, data snapshots and previews containing family information stay out of Git. Export is done on explicit request, without automatic regeneration on every database update. Status and paths are in `sdlc.md`.
 
-## Усиленное выделение прямой цепочки — STORY-017, 27.11.2026
+## Enhanced highlight of the direct line — STORY-017, 27.11.2026
 
-По прямому уточнению пользователя вся выбранная прямая линия использует второй вид карточки: тёмную поверхность, светлые имя/даты и контрастные дополнительные сведения. Он применяется к выбранному человеку, каждому его предку и потомку; боковая родня сохраняет обычный вид. Цветовая полоса происхождения и исходное фото сохраняются, фильтры фото не применяются. Выбранный человек дополнительно отмечен золотой рамкой, клавиатурный фокус различим отдельно.
+At the user's direct clarification, the entire selected direct line uses a second card appearance: a dark surface, light name/dates and contrasting additional information. It applies to the selected person and each of their ancestors and descendants; side relatives keep the normal appearance. The origin colour strip and the original photo are kept, and no photo filters are applied. The selected person is additionally marked with a gold frame, and the keyboard focus remains separately distinguishable.
 
-Соответствующие родительские связи получают дополнительный яркий градиент с тёмной обводкой поверх прежних линий. Акцент виден в обзоре: толщина компенсирует масштаб дерева; на крайне мелком мобильном обзоре действует предел, чтобы линии не перекрывали карточки. Снятие или смена выбора полностью обновляет стиль и градиенты. Геометрия, данные, брачные/боковые связи и печатное оформление не меняются этим временным состоянием.
+The corresponding parent links get an additional bright gradient with a dark outline over the previous lines. The accent is visible in the overview: the thickness compensates for the tree's zoom; on a very small mobile overview a limit applies so that the lines do not cover the cards. Clearing or changing the selection fully refreshes the style and gradients. Geometry, data, marriage/side links and the print design are not changed by this temporary state.

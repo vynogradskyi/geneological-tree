@@ -412,8 +412,8 @@ window.GenealogyFamilyLayout = (() => {
     }
     layout.width = Math.max(...coordinates) + offset + width + padding;
   }
-  function create(data, presentation={}){
-    const {width:W,height:H,gap:GAP}=window.GenealogyCardMetrics,LEVEL=H+108,PAD=64;
+  function create(data, presentation={}, metrics=window.GenealogyCardMetrics){
+    const {width:W,height:H,gap:GAP}=metrics,LEVEL=metrics.level||H+108,PAD=64;
     const P=new Map(data.people.map(p=>[p.id,p]));
     const raw=presentation?.layout||{}, preferences={};
     const validPair=pair=>Array.isArray(pair)&&pair.length===2&&pair[0]!==pair[1]&&pair.every(id=>P.has(id));
@@ -519,7 +519,7 @@ window.GenealogyFamilyLayout = (() => {
       result.layoutPolicy=before.layoutPolicy;result.width=before.width;
       alignChildren(result,P,W,GAP,PAD,preferences,false);
     }
-    result.edges=window.GenealogyRouting.routeEdges(nodes,edges);
+    result.edges=window.GenealogyRouting.routeEdges(nodes,edges,metrics.routing);
     return result;
   }
   return {create,version:VERSION};

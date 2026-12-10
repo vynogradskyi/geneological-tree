@@ -17,3 +17,17 @@ assert.equal(D.life(person({birthDateNote:'przed 1917'})),'? (przed 1917) – ?'
 assert.equal(D.part(person({isLiving:true,deathDate:'2000'}),'death'),'...','Living status always wins over a stray death date');
 assert.equal(D.part(person({isLiving:true,birthDate:'2001'}),'birth'),'2001','Ellipsis applies only to death');
 console.log('Dates: DD.MM.YYYY, partial dates, `?` for unknown, `...` for confirmed living, approximate notes verified.');
+// STORY-039 / STORY-040: the guest card shows years only (birthYear / deathYear, else the year of the full date).
+assert.equal(D.lifeYears(person({birthYear:1950,deathYear:2015,isLiving:false})),'1950 – 2015');
+assert.equal(D.lifeYears(person({birthDate:'1950-03-07',isLiving:false,deathDate:'2015-11-02'})),'1950 – 2015','The year of a full date, never its day or month');
+assert.equal(D.lifeYears(person({birthYear:2010,birthDate:'2010-05-14',isLiving:true})),'2010 – ...','Living: ellipsis instead of a death year');
+assert.equal(D.lifeYears(person({birthYear:1982})),'1982 – ?','Unknown status: question mark');
+assert.equal(D.lifeYears(person({isLiving:false})),'? – ?');
+assert.equal(D.lifeYears(person({birthYear:1952,isLiving:false,deathYear:2001,deathDateNote:'około'})),'1952 – 2001 (około)','The approximate note stays');
+assert.equal(D.lifeYears(person({birthDateNote:'przed 1917'})),'? (przed 1917) – ?');
+assert.equal(D.yearPart(person({isLiving:true,deathYear:2000}),'death'),'...','A living person never shows a death year');
+console.log('Dates in guest mode: years only, ?, ..., notes verified.');
+assert.equal(D.lifeYearsCompact(person({birthYear:1952,isLiving:false,deathYear:2001,deathDateNote:'około'})),'1952 – ~2001','The mark of an approximate year survives, the note is in lifeYears');
+assert.equal(D.lifeYearsCompact(person({birthDateNote:'przed 1917',birthYear:1900,deathYear:1950,deathDateNote:'koniec lat 40.'})),'~1900 – ~1950');
+assert.equal(D.lifeYearsCompact(person({birthYear:1950,isLiving:true,deathDateNote:'x'})),'1950 – ...','A living person has no death year or mark');
+assert.equal(D.lifeYearsCompact(person({birthYear:1950,deathYear:2015,isLiving:false})),'1950 – 2015','Without notes the compact line equals the full one');

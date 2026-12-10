@@ -6,6 +6,7 @@ Source materials for data tasks are kept locally in `Data/Sources/<date>_<ID or 
 
 | Date | Task | What was done |
 |---|---|---|
+| 2026-12-10 | STORY-039 | Guest tree as painted-paper applique with shield cards, tree only |
 | 2026-12-09 | STORY-028 | Five story drafts imported to production via tool (tree 3e17114, platform b5687c8); flag off |
 | 2026-12-09 | BUG-008 | Platform CI red since 06.12: stale write-audit test fixed by platform PR #14 (test only, no release) |
 | 2026-12-09 | STORY-038 | Likes on family stories: heart toggle, likers list, counters; site eb78dfe; platform-api-00014-vf6; flag off |

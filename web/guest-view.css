@@ -1,0 +1,147 @@
+/* Guest view (STORY-039): the public tree as a paper applique. Everything is under body.guest-view, which the page sets only
+   for the static guest snapshot; the family site, the offline package and the editor never get these rules.
+   Fonts and images are static files of the site (self-hosted, no third-party host), requested once and cached. */
+@font-face { font-family: "EB Garamond"; font-style: normal; font-weight: 500 600; font-display: swap;
+  src: url("fonts/eb-garamond-latin-ext-cyrillic-500-600.woff2") format("woff2"); }
+@font-face { font-family: "EB Garamond"; font-style: italic; font-weight: 500; font-display: swap;
+  src: url("fonts/eb-garamond-italic-latin-ext-cyrillic-500.woff2") format("woff2"); }
+
+body.guest-view {
+  /* the veil over the painting: start value 0.28 of the designer; tuned on the synthetic tree (see sdlc/design-rules.md) */
+  --guest-veil: .28;
+  /* room for each text line of the card at 100 % zoom: measured from the frame images (web/guest-logic.js TEXT_WIDTH) */
+  --gc-width-first: 74px; --gc-width-last: 69px; --gc-width-dates: 70px; --gc-width-city: 56px;
+  --gc-serif: "EB Garamond", "Iowan Old Style", Georgia, serif;
+  background: #dcd3bd; color-scheme: light;
+}
+/* the painting stays on the screen: one fixed layer, the tree moves over it */
+body.guest-view::before {
+  content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background-color: #dcd3bd;
+  background-image: linear-gradient(rgba(224,215,193,var(--guest-veil)), rgba(224,215,193,var(--guest-veil))), url("guest/painting.jpg"), url("guest/paper.jpg");
+  background-size: 100% 100%, cover, 512px 512px; background-position: 0 0, center, 0 0; background-repeat: no-repeat, no-repeat, repeat;
+  background-blend-mode: normal, multiply, normal;
+}
+
+/* only the tree: nothing else is rendered, so nothing else is focusable or in the accessibility tree */
+body.guest-view .page-header, body.guest-view .toolbar, body.guest-view #generation-scale, body.guest-view .map-hint,
+body.guest-view #lineage-controls, body.guest-view #mobile-quick-actions, body.guest-view #family-fields, body.guest-view .page-footer { display: none !important; }
+body.guest-view main { display: contents; }
+body.guest-view #viewport {
+  position: fixed; inset: 0; z-index: 1; width: auto; height: auto; min-height: 0; margin: 0; border: 0; border-radius: 0;
+  background: none; touch-action: none; cursor: grab; overflow: clip; isolation: isolate;
+}
+body.guest-view #viewport.dragging { cursor: grabbing; }
+body.guest-view #viewport:focus-visible { outline: 2px solid transparent; box-shadow: inset 0 0 0 2px #fffdf8, inset 0 0 0 5px #12294d; }
+body.guest-view .world { will-change: transform; }
+body.guest-view #connections { pointer-events: none; }
+
+/* ---- the controls: the look of the family site (Arial, white, 1px #dbe2d9, 9px radius), 44 px high ---- */
+.guest-ui { display: none; }
+body.guest-view .guest-ui { display: block; }
+.guest-ui [hidden] { display: none !important; }
+#guest-safe { position: fixed; left: 0; top: 0; width: 0; height: 0; visibility: hidden; pointer-events: none;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+.guest-controls {
+  position: fixed; z-index: 20; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px;
+  top: calc(12px + env(safe-area-inset-top, 0px)); right: calc(12px + env(safe-area-inset-right, 0px));
+  max-width: calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+  font-family: Arial, Helvetica, sans-serif;
+}
+.guest-controls select, .guest-controls button, .guest-skip {
+  box-sizing: border-box; height: 44px; min-height: 44px; margin: 0; border: 1px solid #dbe2d9; border-radius: 9px; background: #fff;
+  font: 14px Arial, Helvetica, sans-serif; cursor: pointer;
+}
+.guest-controls select { color: #244f3c; padding: 8px 12px; }
+.guest-controls button, .guest-skip { color: #23392f; padding: 9px 15px; white-space: nowrap; }
+.guest-controls select:hover, .guest-controls button:hover { background: #edf3ec; border-color: #a8b8a8; }
+.guest-controls button:disabled { cursor: wait; opacity: .65; }
+@media (max-width: 600px) { .guest-controls select { font-size: 16px; } }  /* no page zoom of iOS on focus */
+/* the focus ring of every guest control: two bands outside the box, white inside and navy outside, 5 px in all */
+body.guest-view .guest-controls select:focus-visible, body.guest-view .guest-controls button:focus-visible, body.guest-view .guest-skip:focus-visible {
+  outline: 2px solid transparent; outline-offset: 0; box-shadow: 0 0 0 2px #fffdf8, 0 0 0 5px #12294d;
+}
+/* the skip link: first tab stop, hidden until focused, then top left above the tree and the controls */
+.guest-skip {
+  position: fixed; z-index: 30; left: calc(12px + env(safe-area-inset-left, 0px)); top: calc(12px + env(safe-area-inset-top, 0px));
+  width: 1px; height: 1px; min-height: 0; padding: 0; border-width: 0; overflow: hidden; clip-path: inset(50%);
+}
+.guest-skip:focus { width: auto; height: 44px; min-height: 44px; padding: 9px 15px; border-width: 1px; overflow: visible; clip-path: none; }
+
+/* ---- the shield card ---- */
+body.guest-view .guest-card {
+  position: absolute; z-index: 1; display: block; margin: 0; padding: 0; min-height: 0; border: 0; border-radius: 0; background: none;
+  box-shadow: none; color: #2f2a26; font: 500 13.5px/1 var(--gc-serif); text-align: center; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+}
+body.guest-view .guest-card:hover { background: none; border-color: transparent; }
+body.guest-view .guest-card:focus-visible { outline: 2px solid transparent; z-index: 3; }
+body.guest-view .guest-card.is-selected { z-index: 2; }
+body.guest-view .guest-card.is-selected:focus-visible { z-index: 3; }
+body.guest-view .gc-shield { position: absolute; inset: 0; display: block; filter: drop-shadow(0 2px 2.5px rgba(50,38,26,.34)); }
+body.guest-view .gc-face, body.guest-view .gc-ink { position: absolute; inset: 0; display: block; background: center / 100% 100% no-repeat; pointer-events: none; }
+body.guest-view .gc-face-light { background-image: url("guest/face-light.png"); }
+body.guest-view .gc-face-dark { background-image: url("guest/face-dark.png"); visibility: hidden; }
+body.guest-view .gc-ink-raven { background-image: url("guest/frame-raven.png"); }
+body.guest-view .gc-ink-rose { background-image: url("guest/frame-rose.png"); }
+body.guest-view .gc-ink-ring { background-image: url("guest/frame-ring.png"); }
+body.guest-view .gc-ink-watch { background-image: url("guest/frame-watch.png"); }
+body.guest-view .gc-photo { position: absolute; left: 22%; top: 14%; width: 56%; height: 38%; display: block; overflow: hidden; pointer-events: none; }
+body.guest-view .gc-portrait { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; }
+body.guest-view .gc-placeholder { display: flex; align-items: center; justify-content: center; background: linear-gradient(#e7e2d6, #cdc7b8); color: #3f3832; }
+body.guest-view .gc-placeholder b { font: 500 30px/1 var(--gc-serif); }
+body.guest-view .gc-skeleton { background: rgba(47,42,38,.14); border-radius: 4px; }
+body.guest-view .gc-text { position: absolute; left: 0; right: 0; top: 64%; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+/* one line each, never wrapped, never shrunk; the ellipsis box keeps descenders and diacritics: line height 1, 0.2em padding offset by a negative margin */
+body.guest-view .gc-text > span { display: block; box-sizing: content-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1; padding: .2em 0; margin: -.2em 0; }
+body.guest-view .gc-first { max-width: var(--gc-width-first); font-size: 13.5px; font-weight: 500; }
+body.guest-view .gc-last { max-width: var(--gc-width-last); font-size: 14.5px; font-weight: 600; }
+body.guest-view .gc-text > .gc-years { max-width: var(--gc-width-dates); margin-top: calc(0px - .2em); font-size: 11.5px; font-weight: 500; font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; color: #5f564e; }
+body.guest-view .gc-city { max-width: var(--gc-width-city); font-size: 11.5px; font-weight: 500; font-style: italic; color: #5f564e; }
+body.guest-view .gc-text > .gc-skeleton { height: 1em; margin: 2px 0; padding: 0; }
+body.guest-view .gc-first.gc-skeleton { width: 70px; } body.guest-view .gc-last.gc-skeleton { width: 56px; } body.guest-view .gc-years.gc-skeleton { width: 48px; }
+/* the line of the selected person: dark face, inverted ink, light text */
+body.guest-view .guest-card.is-related { color: #f6efe0; }
+body.guest-view .guest-card.is-related .gc-face-light { visibility: hidden; }
+body.guest-view .guest-card.is-related .gc-face-dark { visibility: visible; }
+body.guest-view .guest-card.is-related .gc-ink { filter: invert(1); }
+body.guest-view .guest-card.is-related .gc-years, body.guest-view .guest-card.is-related .gc-city { color: #d9cfbb; }
+/* the selected shield: 4 px gold hugging the shield and a 1.5 px outer line, both screen-constant (--inv = 1 / zoom) */
+body.guest-view .guest-card.is-selected .gc-shield {
+  filter:
+    drop-shadow(calc(4px * var(--inv, 1)) 0 0 #d4a62e) drop-shadow(calc(-4px * var(--inv, 1)) 0 0 #d4a62e)
+    drop-shadow(0 calc(4px * var(--inv, 1)) 0 #d4a62e) drop-shadow(0 calc(-4px * var(--inv, 1)) 0 #d4a62e)
+    drop-shadow(calc(1.5px * var(--inv, 1)) 0 0 #2f2a26) drop-shadow(calc(-1.5px * var(--inv, 1)) 0 0 #2f2a26)
+    drop-shadow(0 calc(1.5px * var(--inv, 1)) 0 #2f2a26) drop-shadow(0 calc(-1.5px * var(--inv, 1)) 0 #2f2a26)
+    drop-shadow(0 2px 2.5px rgba(50,38,26,.34));
+}
+/* the focus ring: 2 px #fffdf8 inside and 3 px navy #12294d outside the element box, drawn above the frame art, screen-constant */
+body.guest-view .guest-card:focus-visible::after {
+  content: ""; position: absolute; inset: 0; border-radius: calc(14px * var(--inv, 1)); pointer-events: none;
+  box-shadow: 0 0 0 calc(2px * var(--inv, 1)) #fffdf8, 0 0 0 calc(5px * var(--inv, 1)) #12294d;
+}
+/* a selected card keeps a 2 px gap between its gold ring (5.5 px) and the focus ring */
+body.guest-view .guest-card.is-selected:focus-visible::after { inset: calc(-7.5px * var(--inv, 1)); border-radius: calc(20px * var(--inv, 1)); }
+
+/* ---- the vines: thorny double strands with a paper halo, an ivy leaf at the child ---- */
+body.guest-view .vine-halo { fill: none; stroke: #ded5bf; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; opacity: .85; }
+body.guest-view .vine-strand { fill: none; stroke: #3a332d; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; opacity: .72; }
+body.guest-view .vine-thorns { fill: #4a4139; opacity: .78; }
+body.guest-view .vine-leaf { fill: #4a4139; opacity: .7; }
+body.guest-view .vine-halo.hot { stroke-width: 12; }
+body.guest-view .vine.hot .vine-strand { stroke: #1f1a16; stroke-width: max(2.6px, calc(2px * var(--inv, 1))); opacity: 1; }
+body.guest-view .vine.hot .vine-thorns, body.guest-view .vine.hot .vine-leaf { fill: #1f1a16; opacity: 1; }
+
+/* ---- the tooltip: a fixed overlay outside the zooming layer, screen-constant ---- */
+.guest-tooltip {
+  position: fixed; left: 0; top: 0; z-index: 25; box-sizing: border-box; max-width: min(260px, calc(100vw - 16px)); padding: 8px 12px;
+  border: 1px solid #ddd3bf; border-radius: 9px; background: #fffdf8; box-shadow: 0 2px 8px rgba(50,38,26,.25); color: #2f2a26;
+  font: 13px/1.35 Arial, Helvetica, sans-serif; pointer-events: none; opacity: 0;
+}
+.guest-tooltip.shown { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) { .guest-tooltip { transition: opacity .1s linear; } }
+.guest-tooltip > span { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.guest-tooltip .gt-name { -webkit-line-clamp: 2; line-clamp: 2; font-size: 14px; font-weight: 700; }
+.guest-tooltip .gt-years { -webkit-line-clamp: 1; line-clamp: 1; font-size: 13px; }
+.guest-tooltip .gt-city { -webkit-line-clamp: 1; line-clamp: 1; font-size: 13px; font-style: italic; }
+@media (prefers-reduced-motion: reduce) { body.guest-view *, body.guest-view *::before, body.guest-view *::after { transition: none !important; animation: none !important; } }

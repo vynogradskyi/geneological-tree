@@ -91,10 +91,15 @@ def tearDownModule():
 class Page:
     """Thin helper around a Playwright page that records JavaScript errors."""
 
-    def __init__(self, viewport=DESKTOP, mobile=False, context=None, base=None):
+    def __init__(self, viewport=DESKTOP, mobile=False, context=None, base=None, classic=True):
         self.base = base or URL
         self.context = context or BROWSER.new_context(viewport=viewport, is_mobile=mobile, has_touch=mobile,
                                                       accept_downloads=True, locale='pl-PL')
+        if classic:
+            # STORY-039: the guest of the static snapshot gets the public tree (web/guest-view.js). The tests of this file
+            # check the page every other mode still has (header, search, Details, PDF), so they start it with this flag;
+            # the guest view has its own tests (tests/test_guest_view_e2e.py), which do not set it.
+            self.context.add_init_script('window.GENEALOGY_CLASSIC_GUEST = true;')
         self.context.set_default_timeout(10000)  # fail fast instead of waiting 30 s per broken step
         self.page = self.context.new_page()
         self.errors = []

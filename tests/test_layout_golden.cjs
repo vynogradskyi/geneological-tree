@@ -32,3 +32,28 @@ if(process.env.UPDATE_GOLDEN||!fs.existsSync(goldenFile)){
  assert.deepEqual(changes,[],'The automatic tree changed. If this is intended, run UPDATE_GOLDEN=1 node tests/test_layout_golden.cjs and commit the reference.');
  console.log(`Golden layout: ${Object.keys(now.cards).length} cards, generations, branches, colours and lineages unchanged.`);
 }
+
+// STORY-039: the guest view has its own layout (176 x 246 shields, 330 px rows, 204 px pitch, vines that meet the shield at
+// the notch of the frame and at the side) kept in a separate reference, so the family reference above stays as it is.
+// After an INTENDED change of the guest geometry: UPDATE_GOLDEN=1 node tests/test_layout_golden.cjs, review the diff.
+{
+ const guestFile=path.join(__dirname,'golden/e2e-layout-guest.json'),metrics=W.GenealogyGuestCardMetrics;
+ const layout=W.GenealogyFamilyLayout.create(data,{},metrics);W.GenealogyCardView.normalize(layout,metrics);
+ const guest={
+  size:{width:round(layout.width),height:round(layout.height)},
+  cards:sorted(Object.fromEntries(Object.entries(layout.nodes).map(([id,n])=>[id,{x:round(n.x),y:round(n.y),w:n.w,h:n.h,generation:layout.ranks[id]}]))),
+  rows:Object.fromEntries(Object.entries(layout.layoutPolicy.rowOrder).sort(([a],[b])=>a-b)),
+  edges:layout.edges.reduce((count,e)=>({...count,[e.kind]:(count[e.kind]||0)+e.paths.length}),{}),
+  connections:layout.edges.map(e=>[e.kind,e.tail,e.head,e.paths.map(p=>[p[0].map(round),p.at(-1).map(round)])]),
+ };
+ const text=JSON.stringify(JSON.parse(JSON.stringify(guest)),null,1)+'\n';
+ if(process.env.UPDATE_GOLDEN||!fs.existsSync(guestFile)){
+  fs.writeFileSync(guestFile,text);
+  console.log('Guest golden layout reference written: tests/golden/e2e-layout-guest.json — review it with git diff before committing.');
+ }else{
+  const expected=JSON.parse(fs.readFileSync(guestFile,'utf8')),now=JSON.parse(text),changes=[];
+  for(const key of ['size','cards','rows','edges','connections'])if(JSON.stringify(now[key])!==JSON.stringify(expected[key]))changes.push(`${key} changed`);
+  assert.deepEqual(changes,[],'The guest tree changed. If this is intended, run UPDATE_GOLDEN=1 node tests/test_layout_golden.cjs and commit the reference.');
+  console.log(`Guest golden layout: ${Object.keys(now.cards).length} shields, rows and connection points unchanged.`);
+ }
+}

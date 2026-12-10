@@ -1,11 +1,11 @@
 /* Shared visual geometry; resizing never changes family records or relationships. */
 window.GenealogyCardView = (() => {
   const metrics=window.GenealogyCardMetrics;
-  function normalize(model){
+  function normalize(model,size=metrics){
     const first=Object.values(model.nodes)[0];if(!first)return;
-    const sx=metrics.width/first.w,sy=metrics.height/first.h;
+    const sx=size.width/first.w,sy=size.height/first.h;
     if(Math.abs(sx-1)<.0001&&Math.abs(sy-1)<.0001)return;
-    for(const node of Object.values(model.nodes)){node.x*=sx;node.y*=sy;node.w=metrics.width;node.h=metrics.height;}
+    for(const node of Object.values(model.nodes)){node.x*=sx;node.y*=sy;node.w=size.width;node.h=size.height;}
     for(const edge of model.edges){edge.paths=edge.paths.map(path=>path.map(([x,y])=>[x*sx,y*sy]));edge.labels=edge.labels.map(label=>({...label,x:label.x*sx,y:label.y*sy}));}
     model.width*=sx;model.height*=sy;
   }

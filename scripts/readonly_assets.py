@@ -10,6 +10,11 @@ ASSETS = (
     'web/responsive.js', 'web/generation-scale.js', 'web/generation-scale.css', 'web/i18n.js', 'web/locale-bundle.js', 'locales/pl.json', 'locales/ru.json', 'locales/en.json', 'locales/uk.json',
     'web/line-routing.js', 'web/family-layout.js', 'web/card-metrics.js', 'web/card-view.js', 'web/editor-storage.js', 'web/editor.js',
     'web/vendor/pdf-lib.min.js', 'web/vendor/pdf-lib-LICENSE.md', 'web/vendor/firebase-auth.js', 'web/vendor/firebase-README.md',
+    # Guest view (STORY-039): code, the painting and shield images, the self-hosted card font (no third-party host)
+    'web/guest-early.js', 'web/guest-logic.js', 'web/guest-view.js', 'web/guest-view.css',
+    'web/guest/painting.jpg', 'web/guest/paper.jpg', 'web/guest/face-light.png', 'web/guest/face-dark.png',
+    'web/guest/frame-raven.png', 'web/guest/frame-rose.png', 'web/guest/frame-ring.png', 'web/guest/frame-watch.png',
+    'web/fonts/eb-garamond-latin-ext-cyrillic-500-600.woff2', 'web/fonts/eb-garamond-italic-latin-ext-cyrillic-500.woff2', 'web/fonts/OFL.txt',
     'web/family-session.js', 'web/family-source.js', 'web/mini-card.js', 'web/self-link.js', 'web/family-stories.js', 'web/story-comments.js', 'web/story-likes.js', 'web/stories-tab.js', 'web/story-write.js', 'web/story-photos.js', 'web/story-mentions.js', 'web/story-editor.js',
 )
 DATA_FILE = 'web/family-data.js'
