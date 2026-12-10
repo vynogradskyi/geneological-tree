@@ -186,6 +186,13 @@ Synthetic data: `tests/family_mock.py` (mock of the API, Firestore REST, Storage
 | TC-STORY-027-17 | Guest files with `config.json` and without | Byte for byte, except `meta.json` (`signIn`) | U `test_hosted_build` |
 | TC-STORY-027-18…19 | Languages, keyboard, widths 320/390/430/844×390; layout | The texts are localized, the header is not taller than before, no horizontal scroll; the geometry of the cards is the same as for a guest | E2E `FamilyInterface`, `FamilyPortraits` |
 | TC-STORY-027-20 | The number of requests; 429 | One `tree`, `people` per language, `details` per person; 429 — a message, not the snapshot | E2E `FamilySession` |
+| TC-BUG-009-01 | Guest: language, selection, scroll, zoom, phone menu; both buttons; 1280×800 and 390×844 | No request to `config.json`, the SDK, Firebase, Storage or the API before the intent; focus does not move to a sign-in button | E2E `FamilyIntentSignIn` |
+| TC-BUG-009-02 | Pointer, focus, pointer again on a sign-in button | One `config.json` and one SDK load; the button and the layout unchanged | E2E |
+| TC-BUG-009-03 | A click, Enter or Space at least 1 s after the pointer entered, preload finished | The SDK sign-in is called inside the click (`window.event.type === 'click'`), family mode opens | E2E |
+| TC-BUG-009-04 | A click while the preload is in flight (PL/EN/RU/UK); a failed preload | No pop-up; after the preload "Ready, tap sign-in again" in the language; the next tap opens the pop-up; a failure shows the existing network message and the next intent retries | E2E |
+| TC-BUG-009-05 | Touch (touchstart then click) and keyboard (Tab/focus), both buttons, phone menu | The preload starts on the touch or the focus; the pop-up opens in the click | E2E |
+| TC-BUG-009-06 | `cancelled` and `blocked` after a preload; the rest of family mode | Their existing messages; all STORY-021/027/029…040 suites unchanged | E2E, all suites |
+| TC-BUG-009-07, -08 | Real Safari on macOS, iPhone/iPad Safari | The pop-up opens on the first tap after the preload; "Ready" message on an early tap | Manual, **not performed** (no real Safari environment; the owner cannot test a real phone) |
 | DEF-QA-1 | Phone 390×844: "Sign in" from the menu on 503, a refusal, success | The menu is closed, the message panel is visible at the top | E2E `FamilyPhoneMenu` |
 | — | Races and late answers after sign-out, a token refusal, the language during sign-in, an account switch, a `meta.json` failure | The state does not change; messages and retries are correct | E2E `FamilyReviewFixes`, U `test_family_source.cjs` |
 | — | The real SDK copy, no session | It loads, the flag is removed, a guest | E2E `FamilyRealSdk` |

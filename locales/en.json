@@ -251,6 +251,7 @@
   "Przeglądarka zablokowała okno logowania. Zezwól na okna i spróbuj ponownie.": "The browser blocked the sign-in window. Allow pop-ups and try again.",
   "Logowanie jest niedostępne.": "Sign-in is not available.",
   "Nie udało się zalogować. Spróbuj ponownie.": "Could not sign in. Please try again.",
+  "Gotowe. Naciśnij przycisk logowania jeszcze raz.": "Ready. Tap the sign-in button again.",
   "OK": "OK",
   "Członek rodziny": "Family member",
   "Otwórz: {value}": "Open: {value}",

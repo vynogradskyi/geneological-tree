@@ -114,8 +114,7 @@ class Requests(GuestCase):
             self.assertFalse([r for r in responses if r[0] >= 400 and not r[1].endswith(('favicon.ico', '/api/state'))], responses)
             self.assertEqual(ui.mock.requests(), [], 'no request to Firebase, Storage or the API')
             self.assertEqual(ui.errors, [], 'no console error')  # the tearDown checks it again after the sign-in
-            ui.auth(next='member')
-            ui.page.click('#guest-sign-in')
+            ui.sign_in('member', '#guest-sign-in')  # BUG-009: the pointer enters the button, the preload ends, then the click
             ui.wait_family()
             self.assertTrue([u for u in ui.requests if 'firebase-auth' in u], 'the sign-in loads the SDK only at the click')
             self.assertTrue(ui.mock.requests('api'), 'the family mode asks the API')
@@ -125,8 +124,7 @@ class Requests(GuestCase):
     def test_TC_STORY_040_08_the_family_mode_on_the_reduced_site_makes_no_request_to_a_removed_file(self):
         """A signed-in member of the reduced site gets the full card and Details (full dates) from the API, never from a snapshot file."""
         ui = self.guest(base=URL_REDUCED)
-        ui.auth(next='member')
-        ui.page.click('#guest-sign-in')
+        ui.sign_in('member', '#guest-sign-in')
         ui.wait_family()
         ui.open_details(P[1])
         ui.page.wait_for_function('document.getElementById("person-details").innerText.includes("14.05.2010")', timeout=15000)

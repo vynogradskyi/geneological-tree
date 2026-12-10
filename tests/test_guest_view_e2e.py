@@ -585,8 +585,7 @@ class TC10Controls(GuestCase):
 class TC11SignIn(GuestCase):
     def test_11_sign_in_enters_family_mode_and_out_returns_without_family_data(self):
         ui = self.guest()
-        ui.auth(next='member')
-        self.page.click('#guest-sign-in')
+        ui.sign_in('member', '#guest-sign-in')  # BUG-009: intent first, then the click
         ui.wait_family()
         self.assertFalse(self.page.evaluate('document.body.classList.contains("guest-view")'))
         self.assertGreater(self.page.locator('.person-node').count(), 0)

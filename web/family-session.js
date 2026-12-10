@@ -7,12 +7,17 @@
    session.flagged()      the flag is set (this browser has signed in and has not signed out)
    session.config()       the public web configuration {schema, firebase, api}
    session.restore()      load the SDK, wait for the stored session: account {uid, email, name} or null
-   session.signIn()       Google sign-in in a popup (a user gesture is needed): account; throws SessionError
+   session.prepare()      load the configuration and the SDK and wait for the stored session (BUG-009): called on the intent of a
+                          click (pointer, focus, touch), never on the page load; one load, a failure is retried by the next call
+   session.ready          true when prepare() has finished: the SDK is there and can open the popup at once
+   session.signInNow()    Google sign-in in a popup, to be called synchronously inside the click (Safari drops the user gesture
+                          after any await or timer): account; throws SessionError ('notready' when prepare() has not finished)
+   session.signIn()       prepare(), then signInNow(): for callers without a gesture (tests); never from a click handler
    session.markSignedIn() the server has confirmed the right: set the flag, watch for sign-outs elsewhere
    session.signOut()      sign out of the SDK, remove the flag (the caller clears the page)
    session.token(force)   ID token of the current account (force: a fresh one) or null
    session.on(callback)   callback('signedout' | 'changed') when the sign-out happens in another tab or the account changes
-   SessionError.type: cancelled | blocked | network | config | failed */
+   SessionError.type: cancelled | blocked | network | config | failed | notready */
 window.GenealogyFamilySession = (() => {
   const FLAG = 'familyTree.signedIn';
   class SessionError extends Error {
@@ -32,7 +37,7 @@ window.GenealogyFamilySession = (() => {
     const configUrl = options.configUrl || 'data/view/config.json', load = options.loadScript || loadScript;
     const fetchImpl = options.fetchImpl || ((...args) => window.fetch(...args)), sdk = options.sdk || (() => window.GenealogyFirebase);
     const listeners = new Set();
-    let configPromise = null, clientPromise = null, client = null, user = null, active = false, first = null;
+    let configPromise = null, clientPromise = null, client = null, user = null, active = false, first = null, ready = false;
     const flagged = () => { try { return storage.getItem(FLAG) === '1'; } catch { return false; } };
     const setFlag = on => { try { on ? storage.setItem(FLAG, '1') : storage.removeItem(FLAG); } catch {} };
     const emit = event => { if (event === 'signedout' || event === 'changed') active = false; for (const callback of listeners) callback(event); };
@@ -66,7 +71,7 @@ window.GenealogyFamilySession = (() => {
           let started = false;
           client.onChange(account => {
             const previous = user; user = account;
-            if (!started) { started = true; resolve(account); return; }
+            if (!started) { started = true; ready = true; resolve(account); return; }
             if (active && !account) emit('signedout');
             else if (active && previous && account && previous.uid !== account.uid) emit('changed');
           });
@@ -91,12 +96,21 @@ window.GenealogyFamilySession = (() => {
         if (!account) setFlag(false);
         return account;
       },
-      async signIn() {
+      get ready() { return ready; },
+      async prepare() {
         await connect();
         await first;
+      },
+      /* The popup has to be opened in the task of the click: client.signIn() is called before the first await. */
+      async signInNow() {
+        if (!ready) throw new SessionError('notready', 'The sign-in is not prepared yet');
         try { user = await client.signIn(); }
         catch (error) { throw new SessionError(CODES[error.code] || 'failed', error.message, {code: error.code}); }
         return user;
+      },
+      async signIn() {
+        await this.prepare();
+        return this.signInNow();
       },
       markSignedIn() { setFlag(true); active = true; },
       async signOut() {
