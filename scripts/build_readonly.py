@@ -50,9 +50,12 @@ def build_snapshot(root=ROOT, bundle=None, allow_emulator=False):
         payload = build_payload(root, data, translations=translations)
     if documents is None:  # the same documents Firestore would hold for these records
         documents = firestore_model.to_documents(payload['data'], payload['translations'], family_store.load_review(root))
-    # The reduced guest files first, in memory: a field that is not allowed or a date in a year note stops the build here,
-    # before any folder is made (STORY-040). The full payload is never written to the site.
-    view_files = static_snapshot.build(documents, payload, config=static_snapshot.web_config(root))
+    # The reduced guest files first, in memory: a field that is not allowed stops the build here, before any folder is made
+    # (STORY-040). A day, a month or a full date in a year note never stops it: the public copy is trimmed to the year (the log
+    # names person IDs and counts only). The full payload is never written to the site.
+    notes = []
+    view_files = static_snapshot.build(documents, payload, config=static_snapshot.web_config(root), report=notes)
+    print(static_snapshot.notes_summary(notes))
     output = root / 'output/hosting'
     output.mkdir(parents=True, exist_ok=True)
     release = Path(tempfile.mkdtemp(

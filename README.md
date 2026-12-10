@@ -79,7 +79,7 @@ Preparing the package to be placed (a build from a Firestore export; see [sdlc/d
 .venv/bin/python scripts/publish_family.py --bundle <export> --build-only
 ```
 
-The site folder and its ZIP without publishing: `scripts/build_readonly.py` (the result is in `output/hosting/`). These commands do not create a PDF. The build stops when a year note holds a day, a month or a full date, and names the people whose note must be rewritten in the database.
+The site folder and its ZIP without publishing: `scripts/build_readonly.py` (the result is in `output/hosting/`). These commands do not create a PDF. A year note that holds a day, a month or a full date is trimmed to the year in the public copy (the database keeps it); the log names person IDs and counts only.
 
 A push to `main` starts GitHub Actions and the production deploy to Firebase. The CI checks the checksums and keeps the data, the language JSON and the photos that are already published. A missing or inconsistent snapshot stops the publication; a synthetic example is never sent in place of the family. Local changes of the family facts or translations are not passed on by an ordinary push. Such updates are published explicitly and separately with `scripts/publish_family.py` after the Actions have finished. Details and rollback — in [sdlc/deploy.md](sdlc/deploy.md).
 
