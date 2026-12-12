@@ -391,6 +391,7 @@
       drawTree();editor?.refresh();
       refreshPanel();tab?.paint();paintViewSwitch();
       closeSearch();I.dom();GenealogySelfLink.refresh();
+      signInPanel?.relabel();  // the open sign-in panel is relabelled in place (STORY-042)
     };
   }
   const search=$('person-search'),results=$('search-results');
@@ -1124,6 +1125,10 @@
   const hooks=window.GENEALOGY_TEST_HOOKS;  // a plain object only: an element with that id (DOM clobbering) is not it
   if(hooks&&typeof hooks==='object'&&!(hooks instanceof Node)&&Object.getPrototypeOf(hooks)===Object.prototype)Object.assign(hooks,{account,accountReady,mePause:ME_PAUSE,requestTimeout:milliseconds=>{testTimeout=milliseconds;source?.transport?.limitTo?.(milliseconds);},signInReady:()=>!!session?.ready});
   const signInButton=$('family-sign-in'),guestSignIn=$('guest-sign-in');
+  /* STORY-042: with the switch on, the sign-in buttons open the one sign-in panel (Google first, then e-mail and password); with it off they start the
+     Google pop-up at once, as before, and no panel exists (web/sign-in-flag.js). */
+  const passwordSignIn=window.GenealogySignInFlag?.emailPassword===true&&!!window.GenealogySignInPanel;
+  let signInPanel=null;
   function paintAccount(){
     $('family-account').hidden=!session;
     $('family-user').hidden=!familyMode;signInButton.hidden=familyMode;signInButton.disabled=transition;
@@ -1133,6 +1138,7 @@
     if(guest())guestView.enter();else guestView.leave();
     I.dom($('guest-ui'));
     for(const id of ['family-badge','family-badge-mobile'])$(id).hidden=!familyMode;
+    signInPanel?.setBusy(transition);signInPanel?.relabel();
     $('family-email').textContent=familyMode?(session.user?.email||session.user?.name||''):'';
     $('family-sign-out').setAttribute('aria-label',familyMode&&session.user?.email?`Wyloguj się: ${session.user.email}`:'Wyloguj się');
     document.body.classList.toggle('family-mode',familyMode);
@@ -1181,7 +1187,8 @@
     portraits.start();
   }
   /* Messages of the page for the reasons a signed-in user is sent back to the guest snapshot. */
-  const REASONS={forbidden:'To konto Google nie ma dostępu do drzewa rodzinnego. Wylogowano.',auth:'Sesja wygasła lub dostęp został cofnięty. Wylogowano.',
+  // with the e-mail/password sign-in on, one neutral text for both providers (STORY-042)
+  const REASONS={forbidden:passwordSignIn?'To konto nie ma dostępu do drzewa rodzinnego. Wylogowano.':'To konto Google nie ma dostępu do drzewa rodzinnego. Wylogowano.',auth:'Sesja wygasła lub dostęp został cofnięty. Wylogowano.',
     signedout:'Wylogowano. Pokazano wersję dla gości.',changed:'Konto zostało zmienione. Pokazano wersję dla gości.'};
   const reasonText=type=>REASONS[type]||REASONS.auth;
   function notify(text){panel.show(text,{ok:()=>{}});I.dom($('family-panel'));}
@@ -1191,6 +1198,7 @@
     if(leaving)return;leaving=true;  // a second click or event while the first sign-out runs changes nothing
     try{
       const old=source;familyMode=false;
+      signInPanel?.clear();  // the typed e-mail and password go with the session (STORY-042)
       drafts.unbind();  // first of all: no draft of this account is left on the device, and nothing more is written to it
       blank();
       old.dispose();  // first: from now on every answer of the old source is stale, nothing is written into the cleared page
@@ -1226,7 +1234,8 @@
       return {source:next,meta,tree,cards};  // enterFamily checks the language again: it may have been changed meanwhile
     }catch(error){next.dispose();throw error;}
   }
-  async function enterFamily(){
+  /* Returns 'ok', 'forbidden' (a guest who has just signed in has no right: signed out again, the reason is shown by `say`) or 'failed'. */
+  async function enterFamily(say=notify){
     const previous=source;
     let next;
     try{
@@ -1235,40 +1244,72 @@
     }
     catch(error){
       if(error.type==='auth'||error.type==='forbidden'){  // no right: a guest who has just signed in stays where he is
-        if(blanked){await leaveFamily('auth');return;}
-        await session.signOut();paintAccount();notify(reasonText(error.type));return;
+        if(blanked){await leaveFamily('auth');return 'failed';}
+        await session.signOut();paintAccount();say(reasonText(error.type));return 'forbidden';
       }
-      familyFailure(error);return;
+      familyFailure(error);return 'failed';
     }
     session.markSignedIn();clearPage();previous.dispose();adopt(next,true);loadAccount(next.source);watchSession();
+    return 'ok';
   }
   function watchSession(){
     if(subscribed)return;subscribed=true;
     session.on(type=>{if(familyMode)leaveFamily(type,{signOut:type==='changed'});});  // another account: no new session is left behind
   }
   const signInText=error=>error.type==='blocked'?'Przeglądarka zablokowała okno logowania. Zezwól na okna i spróbuj ponownie.':error.type==='network'?failureText(error):error.type==='config'?'Logowanie jest niedostępne.':'Nie udało się zalogować. Spróbuj ponownie.';
-  const signIn=async()=>{
+  const signIn=async(fromPanel=false)=>{
     if(transition||!session)return;
-    responsive.closeMenu();  // on a phone the button is in the menu: messages must not stay under it
+    // From the panel (STORY-042) every message goes to its slot and the panel stays open until the family page is there.
+    const say=text=>fromPanel&&signInPanel?.isOpen?signInPanel.show(text,'error'):notify(text);
+    if(!fromPanel)responsive.closeMenu();  // on a phone the button is in the menu: messages must not stay under it
     transition=true;paintAccount();
     try{
       if(!session.ready){  // BUG-009: the popup must not open after a wait (Safari blocks it): finish the preload, ask for another tap
-        try{await session.prepare();notify('Gotowe. Naciśnij przycisk logowania jeszcze raz.');}
-        catch(error){notify(signInText(error));}
+        try{await session.prepare();if(fromPanel&&signInPanel?.isOpen)signInPanel.show('Gotowe. Naciśnij przycisk logowania jeszcze raz.','status');else notify('Gotowe. Naciśnij przycisk logowania jeszcze raz.');}
+        catch(error){say(signInText(error));}
         return;
       }
       try{await session.signInNow();session.markSignedIn();}  // called in this task of the click; the flag goes with the live SDK session, a sign-out removes both
       catch(error){
-        if(error.type!=='cancelled')notify(signInText(error));
+        if(error.type!=='cancelled')say(signInText(error));
         return;
       }
-      await enterFamily();
+      const outcome=await enterFamily(say);
+      if(outcome!=='forbidden')signInPanel?.closeSilently();
     }finally{transition=false;paintAccount();}
   };
+  /* E-mail and password (STORY-042). One answer for the panel: {ok:true} or {error: key}; nothing is kept here (neither value, no counter, no storage). */
+  const passwordErrors={credentials:'credentials',toomany:'toomany',network:'network',config:'config'};
+  async function signInPassword(email,password){
+    if(transition||!session)return {error:'failed'};
+    transition=true;paintAccount();
+    try{
+      try{await session.signInWithPassword(email,password);session.markSignedIn();}
+      catch(error){return {error:passwordErrors[error?.type]||'failed'};}
+      const outcome=await enterFamily(()=>{});  // the reason of a refusal is the panel's own message below
+      return outcome==='forbidden'?{error:'noaccess'}:{ok:true};
+    }finally{transition=false;paintAccount();}
+  }
+  function anchorBottom(){
+    const row=guest()?$('guest-controls'):document.querySelector('.page-header');
+    return row?row.getBoundingClientRect().bottom:56;
+  }
+  function ensurePanel(){
+    return signInPanel||=GenealogySignInPanel.create({
+      t:(key,values)=>I.t(key,values),language:()=>I.language,anchorBottom,anchorElement:()=>guest()?$('guest-controls'):document.querySelector('.page-header'),
+      inertTargets:()=>[document.querySelector('main')].filter(Boolean),
+      onGoogle:()=>signIn(true),onPassword:signInPassword,
+      onReset:email=>session.sendReset(email),onIntent:prepareSignIn,
+      onToggle:(open,opener)=>{document.body.classList.toggle('signin-open',open);if(open)guestView.hideTooltip();for(const button of [signInButton,guestSignIn])button.setAttribute('aria-expanded',String(open&&button===opener));}
+    });
+  }
+  const openPanelFrom=button=>{if(transition||!session)return;const inMenu=!!button.closest('#mobile-menu');if(!signInPanel?.isOpen)responsive.closeMenu();ensurePanel().toggle(button,inMenu?$('open-mobile-menu'):button);};  // the menu closes first
   // BUG-009: the configuration and the SDK are requested when somebody shows the intent to sign in, never on the page load
   const prepareSignIn=()=>{session?.prepare?.().catch(()=>{});};
   for(const button of [signInButton,guestSignIn])for(const type of ['pointerenter','focus','touchstart'])button.addEventListener(type,prepareSignIn,{passive:true});
-  signInButton.onclick=signIn;guestSignIn.onclick=signIn;
+  if(passwordSignIn){
+    for(const button of [signInButton,guestSignIn]){button.setAttribute('aria-expanded','false');button.setAttribute('aria-controls','signin-panel');button.onclick=()=>openPanelFrom(button);}
+  }else{signInButton.onclick=()=>signIn();guestSignIn.onclick=()=>signIn();}
   $('family-sign-out').onclick=()=>{responsive.closeMenu();leaveFamily(null);};
   if(session&&snapshot?.family)watchSession();
   if(snapshot?.family){drafts.bind(session?.user?.uid);GenealogyMiniCard.bind({view:miniCardView,open:goToPerson});GenealogySelfLink.bind(selfLinkPage());loadAccount(source);}  // a browser that signed in before (STORY-027 Q3)

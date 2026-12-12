@@ -13,11 +13,16 @@
    session.signInNow()    Google sign-in in a popup, to be called synchronously inside the click (Safari drops the user gesture
                           after any await or timer): account; throws SessionError ('notready' when prepare() has not finished)
    session.signIn()       prepare(), then signInNow(): for callers without a gesture (tests); never from a click handler
+   session.signInWithPassword(email, password)  e-mail/password sign-in (STORY-042): needs no gesture, so it prepares by itself;
+                          account; throws SessionError 'credentials' (wrong password, unknown, disabled or malformed: one type, so the page
+                          cannot tell them apart), 'toomany', 'network', 'config', 'failed'. Neither value is kept here.
+   session.sendReset(email)  the Firebase reset e-mail (STORY-042): resolves for an address with and without an account alike
+                          ('credentials' codes are swallowed); throws 'toomany', 'network', 'config', 'failed'
    session.markSignedIn() the server has confirmed the right: set the flag, watch for sign-outs elsewhere
    session.signOut()      sign out of the SDK, remove the flag (the caller clears the page)
    session.token(force)   ID token of the current account (force: a fresh one) or null
    session.on(callback)   callback('signedout' | 'changed') when the sign-out happens in another tab or the account changes
-   SessionError.type: cancelled | blocked | network | config | failed | notready */
+   SessionError.type: cancelled | blocked | network | config | failed | notready | credentials | toomany */
 window.GenealogyFamilySession = (() => {
   const FLAG = 'familyTree.signedIn';
   class SessionError extends Error {
@@ -25,6 +30,10 @@ window.GenealogyFamilySession = (() => {
   }
   const CODES = {'auth/popup-closed-by-user': 'cancelled', 'auth/cancelled-popup-request': 'cancelled', 'auth/user-cancelled': 'cancelled',
     'auth/popup-blocked': 'blocked', 'auth/network-request-failed': 'network'};
+  // STORY-042: every reason a password sign-in can be refused for an account (or the lack of one) is ONE type, as the page shows one text for all.
+  const PASSWORD_CODES = {'auth/invalid-credential': 'credentials', 'auth/wrong-password': 'credentials', 'auth/user-not-found': 'credentials',
+    'auth/invalid-email': 'credentials', 'auth/user-disabled': 'credentials', 'auth/missing-password': 'credentials', 'auth/invalid-login-credentials': 'credentials',
+    'auth/too-many-requests': 'toomany', 'auth/network-request-failed': 'network'};
   const loadScript = url => new Promise((resolve, reject) => {
     const script = document.createElement('script');
     script.src = url; script.onload = resolve; script.onerror = () => reject(new SessionError('network', `Cannot load ${url}`));
@@ -111,6 +120,20 @@ window.GenealogyFamilySession = (() => {
       async signIn() {
         await this.prepare();
         return this.signInNow();
+      },
+      async signInWithPassword(email, password) {
+        if (!ready) await this.prepare();
+        try { user = await client.signInWithPassword(email, password); }
+        catch (error) { throw new SessionError(PASSWORD_CODES[error.code] || 'failed', error.code || 'failed', {code: error.code}); }
+        return user;
+      },
+      async sendReset(email) {
+        if (!ready) await this.prepare();
+        try { await client.sendPasswordReset(email); }
+        catch (error) {
+          const type = PASSWORD_CODES[error.code] || 'failed';
+          if (type !== 'credentials') throw new SessionError(type, error.code || 'failed', {code: error.code});  // an unknown or malformed address looks like a sent one
+        }
       },
       markSignedIn() { setFlag(true); active = true; },
       async signOut() {

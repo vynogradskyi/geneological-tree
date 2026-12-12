@@ -1,0 +1,73 @@
+/* Sign-in panel (STORY-042; sdlc/design-rules.md, "Sign-in panel"). Present in the DOM only while it is open. Values are the approved ones
+   (colours measured on the panel face #fffdf8): field border #7a8a7e 3.58:1, primary #244f3c / white 9.30:1, error #9c3a30 on #fbefec 6.09:1,
+   status #1f5a3a on #eaf4ec 7.22:1, text #23392f 12.17:1, muted #65736a 4.90:1, focus navy #12294d 14.25:1. */
+.signin-scrim { position: fixed; inset: 0; z-index: 18; background: rgba(35,30,22,.50); }
+.signin-panel {
+  position: fixed; z-index: 19; box-sizing: border-box; right: calc(12px + env(safe-area-inset-right, 0px)); top: 64px;
+  width: 360px;
+  max-height: calc(100vh - var(--signin-top, 64px) - 12px - env(safe-area-inset-bottom, 0px));
+  max-height: calc(100dvh - var(--signin-top, 64px) - 12px - env(safe-area-inset-bottom, 0px));
+  overflow-y: auto; overscroll-behavior: contain; padding: 16px;
+  background: #fffdf8; border: 1px solid #dbe2d9; border-radius: 9px; box-shadow: 0 8px 24px rgba(35,30,22,.35);
+  font: 14px/1.4 Arial, Helvetica, sans-serif; color: #23392f;
+}
+.signin-panel * { box-sizing: border-box; }
+.signin-heading { margin: 0 52px 12px 0; font: bold 18px/1.3 Arial, Helvetica, sans-serif; color: #23392f; }
+.signin-close {
+  position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; min-height: 44px; padding: 0; margin: 0; border: 0; border-radius: 9px;
+  background: none; color: #23392f; font: 28px/1 Arial, Helvetica, sans-serif; cursor: pointer;
+}
+.signin-close:hover { background: #edf3ec; }
+.signin-google {
+  display: block; width: 100%; height: 48px; min-height: 48px; margin: 0; padding: 0 12px; border: 1px solid #7a8a7e; border-radius: 9px;
+  background: #fff; color: #23392f; font: 14px Arial, Helvetica, sans-serif; cursor: pointer;
+}
+.signin-google:hover { background: #edf3ec; }
+.signin-separator { display: flex; align-items: center; gap: 12px; margin: 16px 0; color: #65736a; font-size: 14px; }
+.signin-separator::before, .signin-separator::after { content: ""; flex: 1; border-top: 1px solid #dbe2d9; }
+.signin-form { margin: 0; }
+.signin-label { display: block; margin: 0 0 4px; font: bold 14px/1.3 Arial, Helvetica, sans-serif; color: #23392f; }
+.signin-input {
+  display: block; width: 100%; height: 48px; min-height: 48px; margin: 0; padding: 12px; border: 1px solid #7a8a7e; border-radius: 9px;
+  background: #fff; color: #23392f; font: 16px Arial, Helvetica, sans-serif;  /* 16 px at every width: no page zoom of iOS on focus */
+}
+.signin-input[aria-invalid="true"] { border: 2px solid #b4463a; padding: 11px; }
+.signin-input:read-only { background: #f4f3ee; }
+.signin-password { position: relative; margin: 0; }
+.signin-password .signin-input { padding-right: 48px; }   /* the button: 44 px for PL / EN */
+.signin-panel:lang(ru) .signin-password .signin-input, .signin-panel:lang(uk) .signin-password .signin-input { padding-right: 66px; }  /* "Показать" / "Показати" are 64 px wide */
+.signin-toggle {
+  position: absolute; top: 2px; right: 2px; min-width: 44px; width: auto; height: 44px; min-height: 44px; margin: 0; padding: 0 2px; border: 0; border-radius: 7px;
+  background: none; color: #244f3c; font: 14px Arial, Helvetica, sans-serif; cursor: pointer;
+}
+.signin-toggle:hover, .signin-forgot:hover:not(:disabled) { text-decoration: underline; }
+.signin-field-error { margin: 4px 0 0; color: #9c3a30; font-size: 14px; line-height: 1.4; }
+.signin-field-error[hidden] { display: none; }
+.signin-field-error:empty { display: none; }
+.signin-label:not(:first-child) { margin-top: 12px; }
+.signin-slot { margin: 12px 0 0; min-height: 0; }
+.signin-slot:empty { display: none; }
+.signin-message { margin: 0; padding: 8px 12px; border-left: 1px solid; border-radius: 4px; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.signin-message-error { color: #9c3a30; background: #fbefec; border-color: #b4463a; }
+.signin-message-status { color: #1f5a3a; background: #eaf4ec; border-color: #1f5a3a; }
+.signin-icon { font-weight: bold; }
+.signin-submit {
+  display: block; width: 100%; height: 48px; min-height: 48px; margin: 12px 0 0; padding: 0 12px; border: 0; border-radius: 9px;
+  background: #244f3c; color: #fff; font: bold 14px Arial, Helvetica, sans-serif; cursor: pointer;
+}
+.signin-submit:hover:not(:disabled) { background: #1c3f30; }
+.signin-forgot {
+  display: block; width: 100%; height: 44px; min-height: 44px; margin: 4px 0 0; padding: 0 8px; border: 0; border-radius: 9px; background: none;
+  color: #244f3c; font: 14px Arial, Helvetica, sans-serif; text-decoration: underline; cursor: pointer;
+}
+.signin-forgot:disabled { text-decoration: none; }
+.signin-panel button:disabled, .signin-submit:disabled { opacity: .65; cursor: wait; }
+.signin-forgot:disabled { cursor: default; }
+/* the focus ring of every control: two bands outside the box, white inside and navy outside, 5 px in all */
+.signin-panel button:focus-visible, .signin-panel input:focus-visible {
+  outline: 2px solid transparent; outline-offset: 0; box-shadow: 0 0 0 2px #fffdf8, 0 0 0 5px #12294d;
+}
+/* the control row of the guest and the header of the family site stay above the scrim, undimmed */
+body.signin-open:not(.guest-view) .page-header { position: relative; z-index: 21; }
+/* phones: 12 px from each edge (366 px at 390, 296 at 320); wider windows: 360 px */
+@media (max-width: 600px) { .signin-panel { width: calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); } }

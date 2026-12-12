@@ -12,6 +12,8 @@ ASSETS = (
     'web/vendor/pdf-lib.min.js', 'web/vendor/pdf-lib-LICENSE.md', 'web/vendor/firebase-auth.js', 'web/vendor/firebase-README.md',
     # Guest view (STORY-039): code, the painting and shield images, the self-hosted card font (no third-party host)
     'web/guest-early.js', 'web/guest-logic.js', 'web/guest-view.js', 'web/guest-view.css',
+    # E-mail/password sign-in panel and its switch (STORY-042)
+    'web/sign-in-flag.js', 'web/sign-in-panel.js', 'web/sign-in-panel.css',
     'web/guest/painting.jpg', 'web/guest/paper.jpg', 'web/guest/face-light.png', 'web/guest/face-dark.png',
     'web/guest/frame-raven.png', 'web/guest/frame-rose.png', 'web/guest/frame-ring.png', 'web/guest/frame-watch.png',
     'web/fonts/eb-garamond-latin-ext-cyrillic-500-600.woff2', 'web/fonts/eb-garamond-italic-latin-ext-cyrillic-500.woff2', 'web/fonts/OFL.txt',
