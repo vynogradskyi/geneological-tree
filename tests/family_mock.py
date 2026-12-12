@@ -65,6 +65,12 @@ ACCOUNTS = {
     'otherapp': {'uid': 'u-other', 'email': 'other@example.test', 'name': 'Other'},
     'admin': {'uid': 'u-admin', 'email': 'admin@example.test', 'name': 'Admin'},
 }
+# STORY-042: synthetic e-mail/password accounts of the SDK stub (address -> password, account key); generated passwords are never real ones.
+PASSWORD_ACCOUNTS = {
+    'member@example.test': {'password': 'synthetic-member-pw-1', 'account': 'member'},
+    'none@example.test': {'password': 'synthetic-none-pw-1', 'account': 'nomember'},
+    'off@example.test': {'password': 'synthetic-off-pw-1', 'account': 'disabled', 'disabled': True},
+}
 ACCESS = {'u-member': 'viewer', 'u-member2': 'viewer', 'u-none': None, 'u-disabled': None, 'u-other': None, 'u-admin': 'admin'}
 # Links of the accounts to cards (STORY-030, GET /me): member is the mother of the synthetic tree, member2 is not linked.
 LINKS = {'u-member': 'person_0003', 'u-admin': 'person_0001', 'u-gone': 'person_0099'}  # u-gone: an author whose card left the tree
@@ -116,6 +122,20 @@ SDK_STUB = """
         if (choice === 'cancel') throw Object.assign(new Error('closed'), {code: 'auth/popup-closed-by-user'});
         if (choice === 'blocked') throw Object.assign(new Error('blocked'), {code: 'auth/popup-blocked'});
         current = state.accounts[choice]; state.fresh = false; localStorage.setItem(KEY, JSON.stringify(current)); emit(); return current;
+      },
+      /* STORY-042: e-mail/password. state.passwordAccounts: address -> {password, account (a key of state.accounts), disabled}; state.passwordError (a code)
+         makes the next calls fail; state.passwordDelay holds the call; state.passwordCalls keeps only {email, passwordLength, event}. */
+      async signInWithPassword(email, password) {
+        state.passwordCalls = (state.passwordCalls || []).concat([{email, passwordLength: String(password).length, event: window.event && window.event.type || null}]);
+        if (state.passwordDelay) await new Promise(resolve => setTimeout(resolve, state.passwordDelay));
+        if (state.passwordError) { const code = state.passwordError; if (!state.passwordErrorSticky) state.passwordError = null; throw Object.assign(new Error(code), {code}); }
+        const rule = (state.passwordAccounts || {})[email];
+        if (!rule || rule.password !== password || rule.disabled) throw Object.assign(new Error('auth/invalid-credential'), {code: rule && rule.disabled ? 'auth/user-disabled' : 'auth/invalid-credential'});
+        current = state.accounts[rule.account]; state.fresh = false; localStorage.setItem(KEY, JSON.stringify(current)); emit(); return current;
+      },
+      async sendPasswordReset(email) {
+        state.resets = (state.resets || []).concat([email]);
+        if (state.resetError) { const code = state.resetError; if (!state.resetErrorSticky) state.resetError = null; throw Object.assign(new Error(code), {code}); }
       },
       async signOut() {  // like the SDK: the session ends a moment later, the token still works in that window
         state.signOuts = (state.signOuts || 0) + 1;
@@ -254,7 +274,7 @@ class FamilyMock:
 
     # -- installation ----------------------------------------------------------------------------------------
     def install(self, context):
-        context.add_init_script('window.__fakeAuth = Object.assign(window.__fakeAuth || {}, {accounts: %s});' % json.dumps(ACCOUNTS))
+        context.add_init_script('window.__fakeAuth = Object.assign(window.__fakeAuth || {}, {accounts: %s, passwordAccounts: %s});' % (json.dumps(ACCOUNTS), json.dumps(PASSWORD_ACCOUNTS)))
         # STORY-030: the page shows its in-memory account state to the tests only through this object (web/app.js).
         context.add_init_script('window.GENEALOGY_TEST_HOOKS = {};')
         context.route(re.compile(r'.*'), self.handle)
@@ -267,6 +287,8 @@ class FamilyMock:
     def handle(self, route):
         url = route.request.url
         if url.startswith(self.origin + '/'):
+            if url.endswith('/web/sign-in-flag.js') and getattr(self, 'password_flag', False):  # STORY-042: the switch of the e-mail/password sign-in, on for these tests
+                return route.fulfill(status=200, content_type='application/javascript', body='window.GenealogySignInFlag = {emailPassword: true};')
             if url.endswith('/web/vendor/firebase-auth.js') and getattr(self, 'stub_sdk', True):
                 self.log.append({'kind': 'sdk', 'method': 'GET', 'url': url, 'headers': {}})
                 return route.fulfill(status=200, content_type='application/javascript', body=SDK_STUB)
