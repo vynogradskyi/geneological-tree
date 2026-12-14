@@ -3,7 +3,9 @@ window.GenealogyI18n = (() => {
   const languages=['pl','ru','en','uk'];
   const fields=['firstName','lastName','maidenName','patronymic','formerLastNames','title','occupation','notes','deathCircumstances','birthDateNote','deathDateNote','birthPlace','deathPlace'];
   let language='pl', dictionaries=window.GENEALOGY_LOCALES||{};
-  try {const saved=localStorage.getItem('genealogy-language');if(languages.includes(saved))language=saved;} catch {}
+  const shared=window.GenealogyLanguage;  // the address, else the saved choice, else pl (web/language-url.js, STORY-043)
+  if(shared)language=shared.current;
+  else try {const saved=localStorage.getItem('genealogy-language');if(languages.includes(saved))language=saved;} catch {}  // this file alone (tests)
   const templates=new Map(), originals=new WeakMap();
   const escape=value=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
   function t(source, values={}) {
@@ -80,6 +82,7 @@ window.GenealogyI18n = (() => {
   function setLanguage(lang) {
     if(!languages.includes(lang))return;language=lang;document.documentElement.lang=lang;
     try{localStorage.setItem('genealogy-language',lang);}catch{}
+    shared?.set(lang);
   }
   return {ready,t,translate,dom,person,issue,hasStale,searchText,summary,fields,setLanguage,get language(){return language;}};
 })();

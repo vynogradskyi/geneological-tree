@@ -177,6 +177,23 @@ class Package(GuestCase):
         self.page = self.ui.page
         return self.ui
 
+    def test_TC_STORY_043_07_the_package_keeps_the_language_with_or_without_a_query(self):
+        base = f'file://{self.folder}/'
+        ui = self.package(base)
+        ui.open('index.html')
+        ui.page.select_option('#guest-language', 'ru')
+        ui.page.wait_for_function('window.GENEALOGY.cardsLanguage === "ru"')
+        ui.page.reload()
+        ui.page.wait_for_selector('.guest-card')
+        ui.page.wait_for_function('window.GENEALOGY?.cardsLanguage')
+        self.assertEqual(ui.page.evaluate('[document.documentElement.lang, GenealogyI18n.language]'), ['ru', 'ru'])  # the saved choice, no query needed
+        ui.open('index.html?lang=en')  # a query on file:// is handled the same way, if the browser accepts it
+        accepted = ui.page.evaluate('location.search') == '?lang=en'
+        expected = 'en' if accepted else 'ru'
+        self.assertEqual(ui.page.evaluate('[document.documentElement.lang, GenealogyI18n.language, GENEALOGY.cardsLanguage]'), [expected] * 3)
+        # Chrome keeps the query of a file:// address; another browser may drop it (then the saved choice is shown; not verified there)
+        self.assertTrue(all(url.startswith(('file://', 'data:', 'blob:')) for url in ui.requests), ui.requests)
+
     def test_TC_STORY_040_11_the_package_from_a_disk_shows_the_same_guest_view_as_the_site(self):
         base = f'file://{self.folder}/'
         self.assertFalse([n for n in self.names if n.lower().endswith('.pdf')], 'no PDF in the package')

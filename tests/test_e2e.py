@@ -676,6 +676,24 @@ class EditorLock(unittest.TestCase):
         cls.server.server_close()
         cls.temp.cleanup()
 
+    def test_TC_STORY_043_07_the_local_editor_opens_in_the_address_language_and_switches(self):
+        ui = Page()
+        try:
+            page = ui.page
+            page.goto(self.url + '?lang=en')
+            page.wait_for_selector('.person-node')
+            self.assertEqual(page.evaluate('[document.documentElement.lang, location.search, GenealogyI18n.language]'), ['en', '?lang=en', 'en'])
+            self.assertEqual(page.input_value('#language-select'), 'en')
+            page.select_option('#language-select', 'ru')
+            page.wait_for_function('document.documentElement.lang === "ru"')
+            self.assertEqual(page.evaluate('location.search'), '?lang=ru')
+            page.goto(self.url)  # no parameter: the saved choice, written into the address
+            page.wait_for_selector('.person-node')
+            self.assertEqual(page.evaluate('[document.documentElement.lang, location.search]'), ['ru', '?lang=ru'])
+            self.assertEqual(ui.errors, [], 'В консоли браузера есть ошибки JavaScript/HTTP')
+        finally:
+            ui.close()
+
     def test_TC_STORY_011_06_editor_is_locked_with_a_message(self):
         import family_store
         ui = Page()
@@ -4133,6 +4151,348 @@ class FamilyStories(FamilyCase):
         story = self.open_story(ui, MENTIONS)
         expect(story.locator('.story-byline .mini-member')).to_have_text('Członek rodziny')
         expect(story.locator('.story-text')).to_contain_text('nad jezioro')
+
+
+class LanguageInAddress(FamilyCase):
+    """STORY-043: ?lang= of the address (web/language-url.js). The guest view of the reduced snapshot (STORY-040) is the guest;
+    the older guest page (classic) has the header selects. Synthetic data only. Real devices and Safari: not performed."""
+    LANGS = ('pl', 'ru', 'en', 'uk')
+    ROOT_FIRST = {'pl': 'Zofia', 'ru': 'Софья', 'en': 'Sophie', 'uk': 'Софія'}
+    VIEWPORTS = ((DESKTOP, False), (PHONE, True))
+
+    def make(self, saved=None, classic=False, viewport=DESKTOP, mobile=False, base=None, init=None):
+        ui = self.family(classic=classic, viewport=viewport, mobile=mobile, **({'base': base} if base else {}))
+        if saved:  # a choice saved before: seeded once, so a reload keeps what the page saved meanwhile
+            ui.context.add_init_script(f'if (localStorage.getItem("genealogy-language") === null) localStorage.setItem("genealogy-language", "{saved}")')
+        if init:
+            ui.context.add_init_script(init)
+        return ui
+
+    def goto(self, ui, query='', classic=False):
+        """Open the page at `query` (a string appended to the site address) and wait until the cards are drawn."""
+        ui.page.goto(ui.base + query)
+        if classic:
+            ui.page.wait_for_selector('.person-node')
+        else:
+            ui.page.wait_for_selector('.guest-card')
+            ui.page.wait_for_function('document.querySelectorAll(".gc-skeleton").length === 0')
+        ui.page.wait_for_function('window.GENEALOGY?.cardsLanguage')
+        ui.page.wait_for_timeout(250)
+        return ui
+
+    def state(self, ui):
+        return ui.page.evaluate("""() => ({lang: document.documentElement.lang, title: document.title, cards: window.GENEALOGY.cardsLanguage,
+            i18n: window.GenealogyI18n.language, search: location.search, hash: location.hash, saved: localStorage.getItem('genealogy-language'),
+            keys: Object.keys(localStorage), selects: ['guest-language', 'language-select', 'person-language-select'].map(id => document.getElementById(id)?.value),
+            label: document.querySelector('.guest-card .gc-first, .person-node .node-name')?.textContent})""")
+
+    def cards_requests(self, ui):
+        return [re.search(r'people\.(\w+)\.json', url).group(1) for url in ui.requests if re.search(r'data/view/people\.\w+\.json', url)]
+
+    def shown(self, ui, lang, search=None):
+        s = self.state(ui)
+        self.assertEqual((s['lang'], s['cards'], s['i18n'], s['selects'][0], s['selects'][1], s['selects'][2]), (lang,) * 6, s)
+        self.assertTrue(s['title'].startswith(LOCALES[lang]['Moje drzewo genealogiczne']), s['title'])
+        self.assertEqual(s['search'], search or f'?lang={lang}')
+        return s
+
+    def mobile_select(self, ui, mobile, lang):
+        if mobile:
+            ui.page.click('#open-mobile-menu')
+        ui.page.select_option('#language-select', lang)
+        if mobile:
+            ui.page.click('#close-mobile-menu')
+        ui.page.wait_for_function(f'window.GENEALOGY.cardsLanguage === "{lang}"')
+
+    def test_TC_STORY_043_01_the_language_of_the_address_is_shown_and_the_first_cards_are_in_it(self):
+        for viewport, mobile in self.VIEWPORTS:
+            for lang in self.LANGS:
+                other = self.LANGS[(self.LANGS.index(lang) + 1) % 4]
+                for saved in (None, other):
+                    with self.subTest(width=viewport['width'], lang=lang, saved=saved):
+                        ui = self.goto(self.make(saved, viewport=viewport, mobile=mobile), f'?lang={lang}')
+                        s = self.shown(ui, lang)
+                        self.assertEqual(s['saved'], lang)  # a valid ?lang= is saved as the new choice
+                        self.assertEqual(self.cards_requests(ui)[:1], [lang])  # the first request is already the language of the address
+                        self.assertEqual(set(self.cards_requests(ui)), {lang})  # no Polish cards first
+                        self.goto(ui, '')  # step 5: reload without the parameter keeps it
+                        self.shown(ui, lang)
+                        ui.close()
+                        self.ui = None
+        for viewport, mobile in self.VIEWPORTS:
+            with self.subTest(width=viewport['width'], case='nothing saved'):
+                ui = self.goto(self.make(viewport=viewport, mobile=mobile), '')
+                s = self.shown(ui, 'pl')
+                self.assertEqual(s['keys'], [])  # the default is not saved
+                ui.close()
+                self.ui = None
+            with self.subTest(width=viewport['width'], case='saved ru'):
+                ui = self.goto(self.make('ru', viewport=viewport, mobile=mobile), '')
+                s = self.shown(ui, 'ru')
+                self.assertEqual(s['saved'], 'ru')
+                self.assertEqual(self.cards_requests(ui), ['ru'])
+                ui.close()
+                self.ui = None
+
+    def test_TC_STORY_043_01_the_names_follow_the_address(self):
+        for lang in self.LANGS:
+            ui = self.goto(self.make(), f'?lang={lang}')
+            self.assertEqual(ui.page.locator(f'.guest-card[data-person="{ROOT_ID}"] .gc-first').text_content(), self.ROOT_FIRST[lang])
+            ui.close()
+            self.ui = None
+            ui = self.goto(self.make(classic=True), f'?lang={lang}', classic=True)
+            self.assertEqual(ui.card(ROOT_ID).locator('.node-name').first.text_content(), self.ROOT_FIRST[lang])
+            ui.open_details(GRANDFATHER_NO_DATES)
+            self.assertEqual(ui.page.input_value('#person-language-select'), lang)
+            self.assertEqual(ui.page.input_value('#language-select'), lang)
+            self.assertEqual(ui.page.locator('#fit-tree').text_content(), LOCALES[lang]['Całe drzewo'])
+            ui.close()
+            self.ui = None
+
+    def test_TC_STORY_043_02_anything_but_the_four_values_falls_back_and_the_address_is_clean(self):
+        long_value = 'x' * 300
+        cases = [('EN', ''), ('en-GB', ''), ('en%20', ''), ('', ''), ('en&lang=ru', ''), ('en&lang=en', ''),
+                 ('%3Cscript%3Ealert(1)%3C%2Fscript%3E', ''), ('../x', ''), ('%00', ''), ('%22onerror%3D', ''), (long_value, ''), ('xx', '')]
+        markers = ['alert(1)', 'onerror', '../x', long_value, 'en-GB', '%00']
+        for viewport, mobile in self.VIEWPORTS:
+            for saved in ('ru', None):
+                for value, _ in cases:
+                    with self.subTest(width=viewport['width'], saved=saved, value=value[:20]):
+                        ui = self.goto(self.make(saved, viewport=viewport, mobile=mobile), f'?lang={value}')
+                        shown = saved or 'pl'
+                        s = self.shown(ui, shown)
+                        self.assertEqual(s['saved'], saved)  # a fallback is not saved
+                        html = ui.page.evaluate('document.documentElement.outerHTML')
+                        for marker in markers:
+                            self.assertNotIn(marker, html)
+                        self.assertEqual(ui.page.evaluate('window.__xss === undefined'), True)
+                        self.assertTrue(all(marker not in url for url in ui.requests[1:] for marker in markers), ui.requests)
+                        self.assertEqual(self.cards_requests(ui), [shown])
+                        ui.close()
+                        self.ui = None
+        # the other parameters and the hash are kept; lang[] is another name
+        for query, expected in (('?lang=xx&a=1#stories?people=ID1', ('?lang=pl&a=1', '#stories?people=ID1')),
+                                ('?lang[]=en', ('?lang[]=en&lang=pl', '')), ('?lang=en&lang=ru', ('?lang=pl', '')),
+                                ('?lang=en&lang=en', ('?lang=pl', '')), ('?a=b%20c&lang=pl&z=1', ('?a=b%20c&lang=pl&z=1', ''))):
+            with self.subTest(query=query):
+                ui = self.goto(self.make(), query)
+                s = self.state(ui)
+                self.assertEqual((s['search'], s['hash']), expected)
+                self.assertEqual(s['lang'], 'pl')
+                ui.close()
+                self.ui = None
+
+    def test_TC_STORY_043_03_a_change_rewrites_the_address_without_a_reload_a_new_entry_or_a_request(self):
+        start = '?lang=pl&x=1#stories?people=person_0001,person_0002'
+        for viewport, mobile in self.VIEWPORTS:
+            for how in ('guest-language', 'language-select', 'person-language-select'):
+                with self.subTest(width=viewport['width'], select=how):
+                    classic = how != 'guest-language'
+                    ui = self.make(classic=classic, viewport=viewport, mobile=mobile, base=URL_FAMILY_V3 if classic else None)
+                    self.goto(ui, start, classic=classic)
+                    if how == 'person-language-select':
+                        ui.open_details(GRANDFATHER_NO_DATES)
+                    ui.page.evaluate('window.__marker = 42')
+                    before = {'length': ui.page.evaluate('history.length'), 'head': ui.page.evaluate('[...document.head.children].map(e => e.outerHTML)'),
+                              'requests': len(ui.requests)}
+                    for lang in ('en', 'uk', 'pl'):
+                        if how == 'language-select' and mobile:
+                            ui.page.click('#open-mobile-menu')
+                        ui.page.select_option(f'#{how}', lang)
+                        if how == 'language-select' and mobile:
+                            ui.page.click('#close-mobile-menu')
+                        ui.page.wait_for_function(f'window.GenealogyI18n.language === "{lang}" && window.GENEALOGY.cardsLanguage === "{lang}"')
+                        s = self.state(ui)
+                        self.assertEqual((s['search'], s['hash']), (f'?lang={lang}&x=1', '#stories?people=person_0001,person_0002'))
+                        self.assertEqual((s['lang'], s['cards']), (lang, lang))
+                        self.assertEqual(s['saved'], lang)
+                        self.assertEqual(ui.page.evaluate('history.length'), before['length'])
+                        self.assertEqual(ui.page.evaluate('window.__marker'), 42)  # no reload
+                        self.assertEqual(ui.page.evaluate('[...document.head.children].map(e => e.outerHTML)').__len__(), len(before['head']))
+                        self.assertEqual(ui.page.locator('link[hreflang], link[rel=canonical], meta[name=description]').count(), 0)
+                        if how != 'person-language-select':
+                            self.assertTrue(s['title'].startswith(LOCALES[lang]['Moje drzewo genealogiczne']), s['title'])
+                    new = [url for url in ui.requests[before['requests']:]]
+                    self.assertTrue(all(re.search(r'data/view/(people\.\w+\.json|details/\w+/\w+\.json)$', url) for url in new), new)
+                    self.assertEqual(ui.foreign(), [])
+                    self.assertEqual(ui.mock.log, [])
+                    ui.close()
+                    self.ui = None
+
+    def test_TC_STORY_043_03_the_stories_tab_and_its_filter_work_after_a_change_and_a_reload(self):
+        ui = self.family()
+        ui.mock.stories_enabled = True
+        ui.seed()
+        ui.page.goto(ui.base + f'?lang=pl#stories?people={P5}')
+        ui.wait_family()
+        ui.page.wait_for_function('window.GENEALOGY_TEST_HOOKS.account?.()?.known === true')
+        tab = ui.page.locator('#stories-tab')
+        expect(tab).to_be_visible()
+        expect(tab.locator('.filter-chip')).to_have_count(1)
+        ui.page.evaluate('window.__marker = 7')
+        self.assertEqual(ui.page.evaluate('[location.search, location.hash]'), [f'?lang=pl', f'#stories?people={P5}'])
+        ui.page.select_option('#language-select', 'en')
+        ui.page.wait_for_function('window.GENEALOGY.cardsLanguage === "en"')
+        self.assertEqual(ui.page.evaluate('[location.search, location.hash, window.__marker]'), ['?lang=en', f'#stories?people={P5}', 7])
+        expect(tab).to_be_visible()
+        expect(tab.locator('.filter-chip')).to_have_count(1)
+        expect(tab.locator('.story-card')).to_have_count(5)
+        ui.page.reload()
+        ui.wait_family()
+        expect(ui.page.locator('#stories-tab')).to_be_visible()
+        expect(ui.page.locator('#stories-tab .filter-chip')).to_have_count(1)
+        self.assertEqual(ui.page.evaluate('[location.search, location.hash, GenealogyI18n.language]'), ['?lang=en', f'#stories?people={P5}', 'en'])
+
+    def test_TC_STORY_043_04_back_and_forward_after_a_language_change_keep_the_address_and_the_language_in_step(self):
+        for viewport, mobile in self.VIEWPORTS:
+            with self.subTest(width=viewport['width']):
+                ui = self.family(viewport=viewport, mobile=mobile)
+                ui.mock.stories_enabled = True
+                ui.seed()
+                ui.page.goto(ui.base + '?lang=pl')
+                ui.wait_family()
+                ui.page.wait_for_function('window.GENEALOGY_TEST_HOOKS.account?.()?.known === true')
+                entries = ui.page.evaluate('history.length')
+                if mobile:  # the tree, then the tab (the app pushes `?lang=pl#stories`), then the language is changed
+                    ui.page.click('#open-mobile-menu')
+                    ui.page.click('#menu-view-switch [data-view="stories"]')
+                else:
+                    ui.page.click('#view-switch [data-view="stories"]')
+                expect(ui.page.locator('#stories-tab')).to_be_visible()
+                self.assertEqual(ui.page.evaluate('[location.search, location.hash, history.length]'), ['?lang=pl', '#stories', entries + 1])
+                self.mobile_select(ui, mobile, 'en')
+                self.assertEqual(ui.page.evaluate('[location.search, location.hash, history.length]'), ['?lang=en', '#stories', entries + 1])
+                ui.page.go_back()
+                ui.page.wait_for_function('!document.body.classList.contains("view-stories")')
+                self.assertEqual(ui.page.evaluate('[location.search, location.hash, GenealogyI18n.language, document.documentElement.lang]'), ['?lang=en', '', 'en', 'en'])
+                ui.page.go_forward()
+                expect(ui.page.locator('#stories-tab')).to_be_visible()
+                self.assertEqual(ui.page.evaluate('[location.search, location.hash, GenealogyI18n.language, history.length]'), ['?lang=en', '#stories', 'en', entries + 1])
+                ui.page.reload()  # the copied address and the reload agree with the page
+                ui.wait_family()
+                self.assertEqual(ui.page.evaluate('[location.search, GenealogyI18n.language, localStorage.getItem("genealogy-language")]'), ['?lang=en', 'en', 'en'])
+                ui.close()
+                self.ui = None
+
+    def test_TC_STORY_043_04_a_copied_address_opens_in_the_same_language_in_a_clean_profile(self):
+        for viewport, mobile in self.VIEWPORTS:
+            with self.subTest(width=viewport['width']):
+                a = self.goto(self.make('ru', viewport=viewport, mobile=mobile), '?lang=pl')
+                a.page.select_option('#guest-language', 'en')
+                a.page.wait_for_function('window.GENEALOGY.cardsLanguage === "en"')
+                href = a.page.evaluate('location.href')
+                self.assertTrue(href.endswith('?lang=en'), href)
+                a.close()
+                self.ui = None
+                b = self.make(viewport=viewport, mobile=mobile)
+                b.page.goto(href)
+                b.page.wait_for_selector('.guest-card')
+                b.page.wait_for_function('window.GENEALOGY?.cardsLanguage')
+                s = self.shown(b, 'en')
+                self.assertEqual(s['saved'], 'en')
+                entries = b.page.evaluate('history.length')  # the language logic adds none
+                b.page.reload()
+                b.page.wait_for_selector('.guest-card')
+                b.page.wait_for_function('window.GENEALOGY?.cardsLanguage')
+                self.shown(b, 'en')
+                for step in ('location.hash = "#stories"', 'history.back()', 'history.forward()', 'history.back()'):
+                    b.page.evaluate(step)
+                    b.page.wait_for_timeout(250)
+                    s = self.state(b)
+                    self.assertEqual((s['search'], s['lang'], s['i18n']), ('?lang=en', 'en', 'en'), step)
+                self.assertEqual(b.page.evaluate('history.length'), entries + 1)  # only the one entry of the hash step
+                b.close()
+                self.ui = None
+
+    def test_TC_STORY_043_05_a_guest_makes_no_request_because_of_the_address_and_a_blocked_history_is_harmless(self):
+        for viewport, mobile in self.VIEWPORTS:
+            for blocked in (False, True):
+                with self.subTest(width=viewport['width'], blocked=blocked):
+                    init = 'history.replaceState = function () { throw new Error("blocked"); };' if blocked else None
+                    ui = self.make(viewport=viewport, mobile=mobile, init=init)
+                    for lang in ('en', 'ru'):
+                        ui.requests.clear()
+                        self.goto(ui, f'?lang={lang}')
+                        ui.page.wait_for_timeout(3000)
+                        self.assertEqual(ui.foreign(), [])
+                        self.assertEqual(ui.mock.log, [])
+                        self.assertFalse([url for url in ui.requests if PRELOAD.search(url)], ui.requests)
+                        self.assertEqual(set(self.cards_requests(ui)), {lang})
+                        self.shown(ui, lang)
+                    ui.page.select_option('#guest-language', 'uk')
+                    ui.page.wait_for_function('window.GenealogyI18n.language === "uk" && window.GENEALOGY.cardsLanguage === "uk"')
+                    self.assertEqual(ui.page.input_value('#guest-language'), 'uk')
+                    self.assertEqual(ui.page.evaluate('document.documentElement.lang'), 'uk')
+                    self.assertEqual(ui.foreign(), [])
+                    self.assertEqual(ui.mock.log, [])
+                    self.assertFalse([url for url in ui.requests if PRELOAD.search(url)], ui.requests)
+                    self.goto(ui, '?lang=uk')
+                    self.shown(ui, 'uk')
+                    ui.close()
+                    self.ui = None
+
+    def test_TC_STORY_043_05_blocked_history_without_a_query_still_keeps_the_choice(self):
+        ui = self.make(init='history.replaceState = function () { throw new Error("blocked"); };')
+        self.goto(ui, '')
+        self.assertEqual(self.state(ui)['search'], '')
+        ui.page.select_option('#guest-language', 'ru')
+        ui.page.wait_for_function('window.GENEALOGY.cardsLanguage === "ru"')
+        self.assertEqual(ui.page.evaluate('[document.documentElement.lang, localStorage.getItem("genealogy-language")]'), ['ru', 'ru'])
+
+    def test_TC_STORY_043_05_the_sign_in_starts_only_after_the_intent_and_the_click(self):
+        ui = self.goto(self.make(), '?lang=en')
+        ui.page.wait_for_timeout(1500)
+        self.assertFalse([url for url in ui.requests if PRELOAD.search(url)], ui.requests)
+        ui.sign_in('member', '#guest-sign-in')
+        ui.wait_family()
+        self.assertTrue([url for url in ui.requests if PRELOAD.search(url)])
+
+    def test_TC_STORY_043_06_the_family_mode_keeps_the_language_through_sign_in_change_reload_and_sign_out(self):
+        for viewport, mobile in self.VIEWPORTS:
+            with self.subTest(width=viewport['width']):
+                ui = self.make(viewport=viewport, mobile=mobile)
+                self.goto(ui, '?lang=ru')
+                ui.sign_in('member', '#guest-sign-in')
+                ui.wait_family()
+                s = self.shown(ui, 'ru')
+                self.assertEqual(ui.page.evaluate('GenealogyI18n.language'), 'ru')
+                self.mobile_select(ui, mobile, 'en')
+                self.assertEqual(ui.page.evaluate('location.search'), '?lang=en')
+                ui.page.reload()
+                ui.wait_family()
+                self.shown(ui, 'en')
+                if mobile:
+                    ui.page.click('#open-mobile-menu')
+                ui.page.click('#family-sign-out')
+                ui.page.wait_for_selector('.guest-card')
+                ui.page.wait_for_function('!document.body.classList.contains("family-mode") && window.GENEALOGY?.cardsLanguage === "en"')
+                self.shown(ui, 'en')
+                self.assertEqual(ui.page.evaluate('document.documentElement.lang'), 'en')
+                ui.close()
+                self.ui = None
+                # step 5: an invalid value falls back to the saved choice and the address stays so after the sign-in
+                ui = self.make('en', viewport=viewport, mobile=mobile)
+                self.goto(ui, '?lang=xx')
+                self.shown(ui, 'en')
+                ui.sign_in('member', '#guest-sign-in')
+                ui.wait_family()
+                self.shown(ui, 'en')
+                ui.close()
+                self.ui = None
+
+    def test_TC_STORY_043_06_the_address_causes_no_extra_api_call(self):
+        logs = []
+        for query, saved in (('?lang=ru', None), ('?x=1', 'ru')):
+            ui = self.make(saved)
+            self.goto(ui, query)
+            ui.sign_in('member', '#guest-sign-in')
+            ui.wait_family()
+            ui.page.wait_for_timeout(500)
+            logs.append([(item['method'], item['url']) for item in ui.mock.log if item['kind'] != 'sdk'])
+            ui.close()
+            self.ui = None
+        self.assertEqual(logs[0], logs[1])
+        self.assertTrue(logs[0])
 
 
 class OlderSnapshotFormat(unittest.TestCase):

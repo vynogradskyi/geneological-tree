@@ -15,10 +15,7 @@
    language are still on their way (`people` is a promise; the layout starts without waiting for it). */
 window.GENEALOGY_READY = (async () => {
   const languages = ['pl', 'ru', 'en', 'uk'];
-  const savedLanguage = () => {
-    try { const saved = localStorage.getItem('genealogy-language'); if (languages.includes(saved)) return saved; } catch {}
-    return 'pl';
-  };
+  const savedLanguage = () => window.GenealogyLanguage.current;  // the address, else the saved choice, else pl (web/language-url.js)
   async function snapshot(language = savedLanguage()) {
     const source = window.GenealogyDataSource.create('static');
     // The meta file, the tree and the cards of the language start together; the layout waits only for the first two.
