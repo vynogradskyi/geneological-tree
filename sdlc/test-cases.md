@@ -80,6 +80,7 @@ For STORY-019 the original failure on 133 nodes was reproduced locally before th
 | TC-I18N-02 | Language in the person card | The facts and questions are in the chosen language; the selector in the card and in the header are in sync; the card does not close | E2E |
 | TC-I18N-03 | No translation | Untranslated fields stay Polish; dates, IDs and relations do not change | E2E, U `test_i18n` |
 | TC-I18N-04 | Completeness of dictionaries | All page texts and all `t('…')` exist in RU and EN; the keys of the three dictionaries match; the `{value}` placeholders are kept; `locale-bundle.js` corresponds to the JSON | U `test_contracts` |
+| TC-I18N-05 | `?lang=` in the address (STORY-043) | Only exact lower-case `pl`/`ru`/`en`/`uk` is accepted; a valid value beats the saved choice, which beats `pl`, and is saved (a fallback or the default is not); the address always holds one `lang=<shown>` (other parameters and the hash kept), written with `replaceState` at start and after a change; a copied address opens in the same language; no request is added; `file://` and the local editor work | E2E `LanguageInAddress` (TC-STORY-043-01…07), U `test_language_url` |
 
 ## 6. Tree navigation
 
