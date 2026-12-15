@@ -6,6 +6,7 @@ Source materials for data tasks are kept locally in `Data/Sources/<date>_<ID or 
 
 | Date | Task | What was done |
 |---|---|---|
+| 2026-12-15 | STORY-042 | E-mail/password provider enabled, first account created, sign-in panel switched on in production |
 | 2026-12-14 | STORY-043 | Interface language in the site address: `?lang=` (pl, ru, en, uk), saved, shown at start and after a change |
 | 2026-12-12 | STORY-042 | E-mail/password sign-in: platform policy, account script, site panel behind a flag |
 | 2026-12-10 | BUG-009 | Sign-in SDK preloaded on intent, pop-up opened in the click, "Ready, tap again" message |

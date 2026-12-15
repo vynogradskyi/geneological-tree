@@ -287,8 +287,9 @@ class FamilyMock:
     def handle(self, route):
         url = route.request.url
         if url.startswith(self.origin + '/'):
-            if url.endswith('/web/sign-in-flag.js') and getattr(self, 'password_flag', False):  # STORY-042: the switch of the e-mail/password sign-in, on for these tests
-                return route.fulfill(status=200, content_type='application/javascript', body='window.GenealogySignInFlag = {emailPassword: true};')
+            if url.endswith('/web/sign-in-flag.js'):  # STORY-042: the switch of the e-mail/password sign-in; fixed per test so the tests do not depend on the production value of the file
+                flag = 'true' if getattr(self, 'password_flag', False) else 'false'
+                return route.fulfill(status=200, content_type='application/javascript', body='window.GenealogySignInFlag = {emailPassword: %s};' % flag)
             if url.endswith('/web/vendor/firebase-auth.js') and getattr(self, 'stub_sdk', True):
                 self.log.append({'kind': 'sdk', 'method': 'GET', 'url': url, 'headers': {}})
                 return route.fulfill(status=200, content_type='application/javascript', body=SDK_STUB)
