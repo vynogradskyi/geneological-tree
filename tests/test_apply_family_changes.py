@@ -291,6 +291,11 @@ class ChangesTest(unittest.TestCase):
         broken.unlink()
         self.assertEqual(self.files(), before)
 
+    def test_package_id_is_a_story_bug_or_data_task(self):
+        for bad in ('DATA-', 'DATA-Upper', 'DATA_x', 'TASK-001', 'data-x', 'DATA--x'):
+            self.refused({**self.package, 'id': bad}, 'task ID')
+        self.assertTrue(self.apply({**self.package, 'id': 'DATA-person-0005-birth-year'})['changed'])
+
     def test_failed_write_leaves_no_backup(self):
         original = family_store.atomic_write
         def fail(files):

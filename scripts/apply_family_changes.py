@@ -501,8 +501,8 @@ class Applier:
             raise ChangeError(f'Expected "format": "{FORMAT}".')
         if not isinstance(self.package.get('operations'), list) or not all(isinstance(o, dict) for o in self.package['operations']):
             raise ChangeError('The package needs "operations": a list of objects.')
-        if not re.fullmatch(r'(STORY|BUG)-[0-9]{3,}(-[a-z0-9]+)?', str(self.package.get('id'))):
-            raise ChangeError('The package "id" must be a task ID (STORY-NNN or BUG-NNN, optionally with a suffix such as -fix).')
+        if not re.fullmatch(r'((STORY|BUG)-[0-9]{3,}(-[a-z0-9]+)?|DATA-[a-z0-9]+(-[a-z0-9]+)*)', str(self.package.get('id'))):
+            raise ChangeError('The package "id" must be a task ID (STORY-NNN or BUG-NNN, optionally with a suffix such as -fix, or DATA-<short-name> for a data task).')
         for index, op in enumerate(self.package['operations']):
             check_shape(index, op)
         self.enabled_ops = [op for op in self.package['operations'] if op.get('enabled', True)]
