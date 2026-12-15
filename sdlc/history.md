@@ -6,7 +6,7 @@ Source materials for data tasks are kept locally in `Data/Sources/<date>_<ID or 
 
 | Date | Task | What was done |
 |---|---|---|
-| 2026-12-15 | DATA-person-0005 | Person data correction (one birth year), database and public snapshot updated; DATA- package IDs allowed |
+| 2026-12-15 | BUG-010 | Person data correction in the database and the public snapshot; DATA- package IDs allowed |
 | 2026-12-15 | STORY-042 | E-mail/password provider enabled, first account created, sign-in panel switched on in production |
 | 2026-12-14 | STORY-043 | Interface language in the site address: `?lang=` (pl, ru, en, uk), saved, shown at start and after a change |
 | 2026-12-12 | STORY-042 | E-mail/password sign-in: platform policy, account script, site panel behind a flag |
