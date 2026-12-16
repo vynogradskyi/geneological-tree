@@ -7,20 +7,28 @@
   src: url("fonts/eb-garamond-italic-latin-ext-cyrillic-500.woff2") format("woff2"); }
 
 body.guest-view {
-  /* the veil over the painting: start value 0.28 of the designer; tuned on the synthetic tree (see sdlc/design-rules.md) */
-  --guest-veil: .28;
+  /* the veil over the painting: option C of STORY-044 (the calmer background): the designer value .5 measured 1.79:1 of luminance spread, .65 measures 1.53:1; measured on the synthetic tree (see sdlc/design-rules.md) */
+  --guest-veil: .65;
   /* room for each text line of the card at 100 % zoom: measured from the frame images (web/guest-logic.js TEXT_WIDTH) */
   --gc-width-first: 74px; --gc-width-last: 69px; --gc-width-dates: 70px; --gc-width-city: 56px;
   --gc-serif: "EB Garamond", "Iowan Old Style", Georgia, serif;
   background: #dcd3bd; color-scheme: light;
 }
-/* the painting stays on the screen: one fixed layer, the tree moves over it */
+/* the painting stays on the screen: one fixed layer, the tree moves over it. STORY-044 (option C): lighter and less saturated, a little soft;
+   inset -16px keeps the blurred edges outside the screen; the filter works once on this static layer (it never changes while the tree moves) */
 body.guest-view::before {
-  content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  content: ""; position: fixed; inset: -16px; z-index: 0; pointer-events: none;
   background-color: #dcd3bd;
-  background-image: linear-gradient(rgba(224,215,193,var(--guest-veil)), rgba(224,215,193,var(--guest-veil))), url("guest/painting.jpg"), url("guest/paper.jpg");
+  background-image: linear-gradient(rgba(240,230,205,var(--guest-veil)), rgba(240,230,205,var(--guest-veil))), url("guest/painting.jpg"), url("guest/paper.jpg");
   background-size: 100% 100%, cover, 512px 512px; background-position: 0 0, center, 0 0; background-repeat: no-repeat, no-repeat, repeat;
   background-blend-mode: normal, multiply, normal;
+  filter: saturate(.7) blur(2px);
+}
+/* the feathered paper panel behind the tree (STORY-044): the first child of the zooming layer (web/guest-view.js sizes it in tree pixels),
+   so it moves and scales with the tree; under the vines and the cards; never takes a pointer; no backdrop-filter */
+body.guest-view .guest-panel {
+  position: absolute; z-index: 0; pointer-events: none; margin: 0; padding: 0; border: 0; box-shadow: none;
+  background-image: radial-gradient(closest-side, rgba(248,242,226,.9) 62%, rgba(248,242,226,0) 100%);
 }
 
 /* only the tree: nothing else is rendered, so nothing else is focusable or in the accessibility tree */

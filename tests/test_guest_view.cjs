@@ -246,6 +246,28 @@ const layout=W.GenealogyFamilyLayout.create(fixture,{},guest);
   assert(/\.gc-last[^}]*font-weight: 600/.test(css)&&/\.gc-first[^}]*font-weight: 500/.test(css)&&/\.gc-city[^}]*font-style: italic/.test(css));
   assert(/font-family: "EB Garamond"/.test(css)&&css.includes('"Iowan Old Style", Georgia, serif'));
   assert(!/https?:\/\//.test(css.replace(/\/\*[\s\S]*?\*\//g,'')),'the style sheet names no third-party host');
-  assert(/--guest-veil: \.\d+/.test(css));
+  assert(/--guest-veil: \.65;/.test(css),'the veil knob stays; STORY-044 tuned it from .5 to .65 to reach the 1.6:1 spread');
   console.log('Guest colours and text constants: contrasts of the design notes, widths, sizes, weights, font stack, no third-party host.');
+}
+
+/* ---- TC-STORY-044-09: the rules STORY-044 added or changed (body, body::before and .guest-panel) start with body.guest-view; the rest of the
+   style sheet was not touched by the story (the controls and the tooltip classes are the older ones and are not checked here) ---- */
+{
+  const bare=css.replace(/\/\*[\s\S]*?\*\//g,'');
+  const rules=[...bare.matchAll(/(^|\})\s*([^{}@][^{}]*)\{/g)].map(m=>m[2].trim()).filter(Boolean);
+  const changed=rules.filter(text=>/guest-panel|::before|--guest-veil/.test(text)||/^body\.guest-view\s*$/.test(text));
+  assert(changed.length>=3,'the background rules are found: '+changed.join(' | '));
+  for(const selector of changed.join(',').split(',').map(s=>s.trim()))assert(selector.startsWith('body.guest-view'),'the selector starts with body.guest-view: '+selector);
+  assert(/body\.guest-view \.guest-panel \{/.test(css)&&/body\.guest-view::before \{/.test(css));
+  assert(!/backdrop-filter/.test(bare),'no backdrop-filter in the guest style sheet');
+  assert(/inset: -16px/.test(bare)&&/filter: saturate\(\.7\) blur\(2px\)/.test(bare)&&bare.includes('rgba(240,230,205,var(--guest-veil))'));
+  assert(bare.includes('radial-gradient(closest-side, rgba(248,242,226,.9) 62%, rgba(248,242,226,0) 100%)'));
+  assert(!bare.includes('224,215,193'),'the old veil colour is gone');
+  // the pure panel box: all cards plus max(40 px, 12 % of the smaller screen side) on every side
+  const boxes=[{x:0,y:0,w:176,h:246},{x:400,y:330,w:176,h:246}];
+  assert.deepEqual(plain(L.panelBox(boxes,{width:1280,height:800})),{x:-96,y:-96,w:768,h:768,margin:96});
+  assert.deepEqual(plain(L.panelBox(boxes,{width:390,height:844})),{x:-46.8,y:-46.8,w:669.6,h:669.6,margin:46.8});
+  assert.equal(L.panelBox(boxes,{width:320,height:200}).margin,40,'the margin is at least 40 px');
+  assert.equal(L.panelBox([],{width:1280,height:800}),null);
+  console.log('Guest background (STORY-044): selectors under body.guest-view, option C values, no backdrop-filter, the panel box.');
 }
