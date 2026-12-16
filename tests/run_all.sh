@@ -27,7 +27,7 @@ echo "== Tab «Family stories» with the people filter: switch, cards, filter, a
 echo "== Comments on a family story: list, form, errors and retry, delete, text only, counters, no link, guest, sign-out, languages, widths, keyboard (STORY-037)"; "$PY" tests/test_story_comments_e2e.py
 echo "== Likes on a family story: heart, errors, quick presses, one like per person, line and list of the likers, counters, no link, guest, sign-out, languages, widths, keyboard (STORY-038)"; "$PY" tests/test_story_likes_e2e.py
 echo "== Reduced guest snapshot in the browser: same view as the full one, years rules, request log, family mode, file:// package (STORY-040)"; "$PY" tests/test_guest_reduced_e2e.py
-echo "== Guest view: shield cards, painted paper, vines, zoom, keyboard, tooltip, fonts, contrast (STORY-039)"; "$PY" tests/test_guest_view_e2e.py
+echo "== Guest view: shield cards, painted paper, vines, zoom, keyboard, tooltip, fonts, contrast (STORY-039), calmer background and paper panel (STORY-044)"; "$PY" tests/test_guest_view_e2e.py
 echo "== E-mail and password sign-in panel: flag, panel, history, focus, geometry, texts, language in place, submit, accounts, enumeration, reset, revoke, sign-out, entry points (STORY-042)"; "$PY" tests/test_password_signin_e2e.py
 git diff --check
 echo "Все проверки пройдены."

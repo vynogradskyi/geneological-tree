@@ -91,6 +91,16 @@ window.GenealogyGuestView = (() => {
     const size = () => ({width: viewport.clientWidth, height: viewport.clientHeight});
     const fitted = () => { const model = host.model(); return L.fitView({...size(), treeWidth: model.width, treeHeight: model.height, safe: safe(), topBand: topBand()}); };
     const boxes = () => Object.values(host.model().nodes);
+    /* ---- the feathered paper panel (STORY-044): the first child of the zooming layer, the box of all cards plus a margin, in tree pixels.
+       It exists only in the guest view (enter/draw create it, leave removes it); the margin follows the screen size (resize, rotation). ---- */
+    let panel = null;
+    function placePanel() {
+      const box = active() ? L.panelBox([...host.buttons.keys()].map(id => host.model().nodes[id]).filter(Boolean), size()) : null;
+      if (!box) { panel?.remove(); panel = null; return; }
+      if (!panel) { panel = document.createElement('div'); panel.className = 'guest-panel'; panel.setAttribute('aria-hidden', 'true'); }
+      if (world.firstChild !== panel) world.prepend(panel);
+      Object.assign(panel.style, {left: box.x + 'px', top: box.y + 'px', width: box.w + 'px', height: box.h + 'px'});
+    }
     const rectOf = id => host.buttons.get(id)?.getBoundingClientRect();
 
     function apply(next) {
@@ -115,6 +125,7 @@ window.GenealogyGuestView = (() => {
       if (!size().width) return;
       const f = fitted(), wasFit = Math.abs(state.scale - minScale) < 1e-6;
       minScale = f.scale;
+      placePanel();
       if (wasFit) { state.scale = f.scale; state.x = f.x; state.y = f.y; host.transform(); }
       else apply({scale: Math.max(state.scale, minScale), x: state.x, y: state.y});
     }
@@ -174,6 +185,7 @@ window.GenealogyGuestView = (() => {
         layer.append(button); host.buttons.set(id, button); cards.push(id);
       }
       document.title = host.t('Moje drzewo genealogiczne');
+      placePanel();
       paintSelection();
       if (focused) host.buttons.get(focused)?.focus({preventScroll: true});
       if (tooltipFor && host.buttons.has(tooltipFor)) tip().innerHTML = tooltipHtml(tooltipFor);  // a language switch: the same person, the new text
@@ -412,6 +424,7 @@ window.GenealogyGuestView = (() => {
       document.body.classList.remove('guest-view'); window.GenealogyGuestBooted = true;
       viewport.removeAttribute('tabindex'); viewport.removeAttribute('role');
       pointers.clear(); gesture = null; hideTooltip(); viewport.classList.remove('dragging');
+      panel?.remove(); panel = null;
     }
     return {draw, paintSelection, paintPortrait, fit, resize, sync, enter, leave, select, clear, hideTooltip, get minScale() { return minScale; }};
   }

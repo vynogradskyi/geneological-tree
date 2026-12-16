@@ -132,7 +132,18 @@ window.GenealogyGuestLogic = (() => {
   /* Cards in reading order: generation by generation (top to bottom), left to right. */
   const readingOrder = nodes => Object.entries(nodes).sort(([, a], [, b]) => a.y - b.y || a.x - b.x).map(([id]) => id);
 
-  return {FRAMES, MAX_ZOOM, TOP_BAND, TOP_BAND_WRAPPED, MARGIN, TAP_SNAP, DOUBLE_TAP, KEY_ZOOM, PAN_STEP, PAN_STEP_FAST, TEXT_WIDTH, FONT,
+  /* The feathered paper panel behind the tree (STORY-044): the box of all cards plus max(40 px, 12 % of the smaller screen side) on every
+     side, in tree pixels. Returns null for no card. */
+  const PANEL_MARGIN_MIN = 40, PANEL_MARGIN_SHARE = .12;
+  function panelBox(boxes, {width, height}) {
+    if (!boxes.length) return null;
+    const margin = Math.max(PANEL_MARGIN_MIN, PANEL_MARGIN_SHARE * Math.min(width, height));
+    const left = Math.min(...boxes.map(b => b.x)), top = Math.min(...boxes.map(b => b.y));
+    const right = Math.max(...boxes.map(b => b.x + b.w)), bottom = Math.max(...boxes.map(b => b.y + b.h));
+    return {x: left - margin, y: top - margin, w: right - left + 2 * margin, h: bottom - top + 2 * margin, margin};
+  }
+
+  return {panelBox, FRAMES, MAX_ZOOM, TOP_BAND, TOP_BAND_WRAPPED, MARGIN, TAP_SNAP, DOUBLE_TAP, KEY_ZOOM, PAN_STEP, PAN_STEP_FAST, TEXT_WIDTH, FONT,
     frameIndex, frameFor, cardOf, fitView, clampScale, zoomAround, zoomTo, screenRect, keepOneCard, shiftIntoView, distanceToRect,
     snapTap, isDoubleTap, placeTooltip, luminance, contrast, readingOrder};
 })();

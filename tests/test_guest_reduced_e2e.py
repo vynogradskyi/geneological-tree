@@ -235,5 +235,20 @@ class Package(GuestCase):
         self.assertEqual(ui.line_text(P[1])[0], f'KEEPFIRST_uk_{P[1]}')
 
 
+    def test_TC_STORY_044_05_the_package_is_the_guest_view_and_has_the_same_background_as_the_site(self):
+        """TC-STORY-044-05: the package from a disk IS the guest view (STORY-040: the same view as the site), so it shows the calmer background
+        and the paper panel exactly as the site does; the values are equal on both (this differs from the wording of criterion 6, see the card)."""
+        values = []
+        for where in (f'file://{self.folder}/', self.url):
+            ui = self.package(where)
+            ui.open('index.html')
+            values.append(ui.page.evaluate("""() => { const b = getComputedStyle(document.body, '::before'), p = document.querySelector('.guest-panel').getBoundingClientRect();
+                return [b.filter, b.backgroundImage.replace(/url\\([^)]*\\)/g, 'url'), b.top, getComputedStyle(document.querySelector('.guest-panel')).backgroundImage, p.width, p.height, document.getElementById('world').firstElementChild.className]; }"""))
+            ui.close()
+            self.ui = None
+        self.assertEqual(values[0], values[1])
+        self.assertEqual(values[0][0], 'saturate(0.7) blur(2px)')
+
+
 if __name__ == '__main__':
     unittest.main()

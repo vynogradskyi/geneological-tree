@@ -2,7 +2,8 @@
 
 Run: python3 tests/test_guest_view_e2e.py [-k name]. The sites, the browser, the mock of the family API and the page classes are
 those of tests/test_e2e.py (FamilyPage with classic=False: no flag of the older guest page). TC-STORY-039-01 .. -17 (pure rules are in
-tests/test_guest_view.cjs; the pixel measurements of TC-STORY-039-16 are here). Manual (not run here): M-STORY-039-01, the real
+tests/test_guest_view.cjs; the pixel measurements of TC-STORY-039-16 are here). TC-STORY-044-01 .. -09: the calmer background and the
+feathered paper panel (option C; the selector scope -09 is in tests/test_guest_view.cjs). Manual (not run here): M-STORY-039-01, the real
 phones (iOS Safari, Android Chrome); the translation owner checks the four labels of the skip link.
 """
 import collections
@@ -160,6 +161,87 @@ class GuestCase(unittest.TestCase):
         self.page.select_option('#guest-language', lang)
         self.page.wait_for_function(f'window.GENEALOGY.cardsLanguage === "{lang}" && document.querySelectorAll(".gc-skeleton").length === 0')
         self.page.wait_for_timeout(100)
+
+
+def lum(rgb):
+    """WCAG relative luminance of an (r, g, b) colour."""
+    def c(v):
+        v /= 255
+        return v / 12.92 if v <= .03928 else ((v + .055) / 1.055) ** 2.4
+    return .2126 * c(rgb[0]) + .7152 * c(rgb[1]) + .0722 * c(rgb[2])
+
+
+def ratio(a, b):
+    la, lb = sorted((lum(a), lum(b)), reverse=True)
+    return (la + .05) / (lb + .05)
+
+
+GRID = 20
+HIDE_PARTS = 'body.guest-view .guest-card, body.guest-view #connections, #guest-ui { visibility: hidden !important; }'
+HIDE_CORES = 'body.guest-view #connections .vine-cores { visibility: hidden !important; }'
+
+
+def screenshot(page):
+    from PIL import Image
+    return Image.open(io.BytesIO(page.screenshot())).convert('RGB')
+
+
+def card_box(page):
+    """The bounding box of all shield cards on the screen (CSS px)."""
+    return page.evaluate("""() => { const r = [...document.querySelectorAll('.guest-card')].map(c => c.getBoundingClientRect());
+        return {left: Math.min(...r.map(x => x.left)), top: Math.min(...r.map(x => x.top)), right: Math.max(...r.map(x => x.right)), bottom: Math.max(...r.map(x => x.bottom))}; }""")
+
+
+def background_patches(page):
+    """STORY-044 criterion 1: the means of the aligned 20 px grid patches inside the card bounding box that touch no card, vine or
+    control pixel. The page is shot twice, whole and with the cards, the vine layer and #guest-ui hidden (the panel and the painting stay);
+    a patch where the two shots differ is dropped. Returns (patch colours, number of grid patches in the band)."""
+    from PIL import Image, ImageChops
+    box = card_box(page)
+    full = screenshot(page)
+    handle = page.add_style_tag(content=HIDE_PARTS)
+    bare = screenshot(page)
+    handle.evaluate('element => element.remove()')
+    changed = ImageChops.difference(full, bare).convert('L').point(lambda v: 255 if v > 2 else 0)
+    patches, total = [], 0
+    for x in range(math.ceil(box['left'] / GRID) * GRID, int(box['right']) - GRID + 1, GRID):
+        for y in range(math.ceil(box['top'] / GRID) * GRID, int(box['bottom']) - GRID + 1, GRID):
+            total += 1
+            cell = (x, y, x + GRID, y + GRID)
+            if changed.crop(cell).getbbox() is None:
+                patches.append(bare.crop(cell).resize((1, 1), Image.BOX).getpixel((0, 0)))  # the mean
+    return patches, total
+
+
+def spread(patches):
+    ordered = sorted(patches, key=lum)
+    return ratio(ordered[-1], ordered[0])
+
+
+def vine_points(page, per_vine=2, fractions=(.35, .65)):
+    """Screen points on the strands of the vines, away from every card and the controls: [(x, y), ...]."""
+    return page.evaluate("""fractions => { const cards = [...document.querySelectorAll('.guest-card, #guest-controls')].map(c => c.getBoundingClientRect()), out = [];
+        for (const group of document.querySelectorAll('#connections .vine-cores .vine')) {
+            const path = group.querySelector('.vine-strand'), m = path.getScreenCTM(), length = path.getTotalLength();
+            for (const f of fractions) { const p = path.getPointAtLength(length * f), x = m.a * p.x + m.c * p.y + m.e, y = m.b * p.x + m.d * p.y + m.f;
+                if (!cards.some(r => x > r.left - 4 && x < r.right + 4 && y > r.top - 4 && y < r.bottom + 4) && x > 2 && y > 2 && x < innerWidth - 2 && y < innerHeight - 2) out.push([x, y]); } }
+        return out; }""", list(fractions))
+
+
+def vine_contrasts(page):
+    """Criterion 2: the vine core against its halo on the rendered pixels at the strand points: the core is the darkest pixel of the
+    3 x 3 neighbourhood of the point in the whole screenshot, the halo is the pixel at the same point with the cores hidden."""
+    points = vine_points(page)
+    full = screenshot(page)
+    handle = page.add_style_tag(content=HIDE_CORES)
+    halo = screenshot(page)
+    handle.evaluate('element => element.remove()')
+    out = []
+    for x, y in points:
+        x, y = round(x), round(y)
+        core = min((full.getpixel((x + dx, y + dy)) for dx in (-1, 0, 1) for dy in (-1, 0, 1)), key=lum)
+        out.append(ratio(core, halo.getpixel((x, y))))
+    return out
 
 
 def parse_px(value):
@@ -795,29 +877,27 @@ class TC15Fonts(GuestCase):
 
 
 class TC16Contrast(GuestCase):
-    @staticmethod
-    def lum(rgb):
-        def c(v):
-            v /= 255
-            return v / 12.92 if v <= .03928 else ((v + .055) / 1.055) ** 2.4
-        return .2126 * c(rgb[0]) + .7152 * c(rgb[1]) + .0722 * c(rgb[2])
-
-    @classmethod
-    def ratio(cls, a, b):
-        la, lb = sorted((cls.lum(a), cls.lum(b)), reverse=True)
-        return (la + .05) / (lb + .05)
+    lum = staticmethod(lum)
+    ratio = staticmethod(ratio)
 
     def test_16_text_and_edges_on_the_painting(self):
-        """TC-STORY-039-16: the painting alone (cards, vines and controls hidden) at 1280 x 800 with the veil at the implemented value, 40 px patches
-        (the mean of each patch), the darkest and the lightest of them against the colours of the card parts."""
-        from PIL import Image
+        """TC-STORY-039-16 / TC-STORY-044-02: the page as the guest sees it, 1280 x 800, the start view of the synthetic 12-card tree. The
+        background is measured with the cards, the vines and #guest-ui hidden but the painting AND the paper panel left (NOT #world), as
+        the means of the 20 px grid patches in the card bounding box that touch no card, vine or control; the darkest patch is the one the
+        parts of the card are measured against. Text 4.5:1 on the face (the face is opaque); the focus ring, the gold ring and its outer
+        line, the dark-face edge 3:1. The vine core against its halo is measured on rendered pixels (see vine_contrasts): at 5 or more points,
+        at least 5 of them 4:1 and the median of all points 4:1 (a strand is about 1.3 px wide at the start scale, so single pixels at the edge of a strand
+        are lighter). STORY-039 measured 3.40:1 (dark-face edge) and 3.96:1 (navy ring) on the old painting; the values on the new
+        background are printed."""
         self.guest({'width': 1280, 'height': 800})
         veil = float(self.page.evaluate('getComputedStyle(document.body).getPropertyValue("--guest-veil")'))
-        self.page.add_style_tag(content='#world, #guest-ui { visibility: hidden !important; }')
-        image = Image.open(io.BytesIO(self.page.screenshot())).convert('RGB')
-        patches = sorted(image.resize((image.width // 40, image.height // 40), Image.BOX).getdata(), key=self.lum)
+        patches, total = background_patches(self.page)
         self.assertGreaterEqual(len(patches), 20)
-        darkest, lightest = patches[0], patches[-1]
+        ordered = sorted(patches, key=lum)
+        darkest, lightest = ordered[0], ordered[-1]
+        vines = sorted(vine_contrasts(self.page))
+        self.assertGreaterEqual(len(vines), 5)
+        from PIL import Image
         faces = {}
         for name in ('light', 'dark'):
             face = Image.open(ROOT / 'web' / 'guest' / f'face-{name}.png').convert('RGBA')
@@ -825,21 +905,24 @@ class TC16Contrast(GuestCase):
             faces[name] = tuple(sum(p[i] for p in body) // len(body) for i in range(3))
         hexed = lambda h: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
         ratios = {
-            'ink on light face': self.ratio(hexed('#2f2a26'), faces['light']),
-            'secondary on light face': self.ratio(hexed('#5f564e'), faces['light']),
-            'light text on dark face': self.ratio(hexed('#f6efe0'), faces['dark']),
-            'secondary on dark face': self.ratio(hexed('#d9cfbb'), faces['dark']),
-            'navy ring on darkest patch': self.ratio(hexed('#12294d'), darkest),
-            'white band on dark face': self.ratio(hexed('#fffdf8'), faces['dark']),
-            'dark-face edge on darkest patch': self.ratio(faces['dark'], darkest),
-            'vine core on halo': self.ratio(hexed('#3a332d'), hexed('#ded5bf')),
-            'gold ring on dark face': self.ratio(hexed('#d4a62e'), faces['dark']),
-            'gold ring on outer line': self.ratio(hexed('#d4a62e'), hexed('#2f2a26')),
-            'outer line on darkest patch': self.ratio(hexed('#2f2a26'), darkest),
+            'ink on light face': ratio(hexed('#2f2a26'), faces['light']),
+            'secondary on light face': ratio(hexed('#5f564e'), faces['light']),
+            'light text on dark face': ratio(hexed('#f6efe0'), faces['dark']),
+            'secondary on dark face': ratio(hexed('#d9cfbb'), faces['dark']),
+            'navy ring on darkest patch': ratio(hexed('#12294d'), darkest),
+            'white band on dark face': ratio(hexed('#fffdf8'), faces['dark']),
+            'dark-face edge on darkest patch': ratio(faces['dark'], darkest),
+            'gold ring on dark face': ratio(hexed('#d4a62e'), faces['dark']),
+            'gold ring on outer line': ratio(hexed('#d4a62e'), hexed('#2f2a26')),
+            'outer line on darkest patch': ratio(hexed('#2f2a26'), darkest),
         }
-        print(f'veil {veil}, darkest patch {darkest}, lightest {lightest}, faces {faces}, ratios {ratios}', file=sys.stderr)
+        rounded = {k: round(v, 2) for k, v in ratios.items()}
+        print(f'veil {veil}, {len(patches)} of {total} patches, darkest {darkest}, lightest {lightest}, spread {spread(patches):.3f}, faces {faces}, '
+              f'ratios {rounded}, vine core/halo min {vines[0]:.2f} median {vines[len(vines) // 2]:.2f} ({sum(v >= 4 for v in vines)} of {len(vines)} at 4:1)', file=sys.stderr)
         for name, value in ratios.items():
             self.assertGreaterEqual(value, 4.5 if 'text' in name or 'ink' in name or 'secondary' in name else 3, name)
+        self.assertGreaterEqual(sum(v >= 4 for v in vines), 5, vines)
+        self.assertGreaterEqual(vines[len(vines) // 2], 4, vines)
 
 
 class TC17Layout(GuestCase):
@@ -856,6 +939,325 @@ class TC17Layout(GuestCase):
             self.assertAlmostEqual(r['height'] / v['scale'], 246, delta=1)
         rows = sorted({b['y'] for b in golden['cards'].values()})
         self.assertEqual([b - a for a, b in zip(rows, rows[1:])], [330] * (len(rows) - 1))
+
+
+PANEL_KEEP = ('person_0001', 'person_0002', 'person_0003', 'person_0004', 'person_0007')  # the 5-card tree: Zofia, Jan, Anna, Piotr, Ewa
+OLD_SPREAD = 2.41  # STORY-044 criterion 1: the luminance spread of the old background by this measurement (designer: 2.72 on a screenshot of the real page)
+# the files named by web/guest-view.css and their sizes in bytes before STORY-044 (`git show HEAD:web/<file> | wc -c`): the story adds and changes no file
+PAINTING_SIZES = {'guest/painting.jpg': 338591, 'guest/paper.jpg': 41200, 'guest/face-light.png': 420318, 'guest/face-dark.png': 9587, 'guest/frame-raven.png': 104127,
+                  'guest/frame-rose.png': 106527, 'guest/frame-ring.png': 104243, 'guest/frame-watch.png': 108911,
+                  'fonts/eb-garamond-latin-ext-cyrillic-500-600.woff2': 107576, 'fonts/eb-garamond-italic-latin-ext-cyrillic-500.woff2': 63536}
+PAINTING_FILES = set(PAINTING_SIZES)
+
+
+def five_cards_handler(route):
+    """STORY-044: the guest tree cut to five people (the same technique as approximate_handler): a small tree for the panel size checks."""
+    response = route.fetch()
+    try:
+        body = response.json()
+        keep = set(PANEL_KEEP)
+        body['personOrder'] = [p for p in body['personOrder'] if p in keep]
+        body['people'] = {p: {**v, 'Mommy': v['Mommy'] if v['Mommy'] in keep else None, 'Daddy': v['Daddy'] if v['Daddy'] in keep else None,
+                              'siblings': [x for x in v['siblings'] if x in keep]} for p, v in body['people'].items() if p in keep}
+        body['relationships'] = [r for r in body['relationships'] if all(p in keep for p in r['personIds'])]
+        route.fulfill(response=response, body=json.dumps(body, ensure_ascii=False))
+    except Exception:
+        route.fulfill(response=response)
+
+
+PANEL_JS = """() => { const p = document.querySelector('.guest-panel'); if (!p) return null; const r = p.getBoundingClientRect();
+    return {left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height}; }"""
+EXPECTED_PANEL_JS = r"""() => { const r = [...document.querySelectorAll('.guest-card')].map(c => c.getBoundingClientRect()), v = document.getElementById('viewport');
+    const m = /scale\(([-\d.e]+)\)/.exec(document.getElementById('world').style.transform), scale = +m[1], margin = Math.max(40, .12 * Math.min(v.clientWidth, v.clientHeight)) * scale;
+    const left = Math.min(...r.map(x => x.left)) - margin, top = Math.min(...r.map(x => x.top)) - margin, right = Math.max(...r.map(x => x.right)) + margin, bottom = Math.max(...r.map(x => x.bottom)) + margin;
+    return {left, top, right, bottom, width: right - left, height: bottom - top, margin, scale}; }"""
+LAYER_JS = """() => { const s = getComputedStyle(document.body, '::before'); return [s.position, s.top, s.left, s.width, s.height, s.backgroundPosition, s.backgroundSize, s.transform, s.backgroundImage, s.filter, s.opacity].join('|'); }"""
+FAMILY_BACKGROUND_JS = """() => { const b = getComputedStyle(document.body), p = getComputedStyle(document.body, '::before');
+    return [b.backgroundColor, b.backgroundImage, p.content, p.backgroundImage, p.filter, p.position, document.querySelectorAll('.guest-panel').length]; }"""
+FAMILY_BACKGROUND = ['rgba(0, 0, 0, 0)', 'none', 'none', 'none', 'none', 'static', 0]  # measured on the page of before STORY-044 (family mode, older mode, editor)
+NO_SCROLL_JS = 'document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight && document.body.scrollWidth <= innerWidth'
+
+
+class TC44Case(GuestCase):
+    def guest_with(self, viewport=DESKTOP, mobile=False, five=False, **kwargs):
+        ui = self.guest(viewport, mobile, open=False, **kwargs)
+        if five:
+            ui.page.route(re.compile(r'/data/view/tree\.json'), five_cards_handler)
+        ui.open()
+        return ui
+
+    def panel(self):
+        return self.page.evaluate(PANEL_JS)
+
+    def expected_panel(self):
+        """The card bounding box plus max(40 px, 12 % of the smaller side of the screen) in tree pixels, as it must look on the screen now."""
+        return self.page.evaluate(EXPECTED_PANEL_JS)
+
+    def assert_panel_matches(self, message='', delta=2):
+        panel, expected = self.panel(), self.expected_panel()
+        self.assertIsNotNone(panel, message)
+        for key in ('left', 'top', 'right', 'bottom'):
+            self.assertAlmostEqual(panel[key], expected[key], delta=delta, msg=f'{message} {key}: {panel} vs {expected}')
+
+    def painting_layer(self):
+        return self.page.evaluate(LAYER_JS)
+
+    def panel_spot(self):
+        """A point of the panel on the paper: inside the panel, 30 px from every card, below the controls."""
+        return self.page.evaluate("""() => { const p = document.querySelector('.guest-panel').getBoundingClientRect(), cards = [...document.querySelectorAll('.guest-card')].map(c => c.getBoundingClientRect()),
+            row = document.getElementById('guest-controls').getBoundingClientRect();
+            for (let x = Math.max(p.left, 6) + 4; x < Math.min(p.right, innerWidth - 6); x += 5) for (let y = Math.max(p.top, row.bottom + 14) + 4; y < Math.min(p.bottom, innerHeight - 6); y += 5)
+                if (cards.every(r => Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom)) > 30)) return [x, y];
+            return null; }""")
+
+
+class TC44Background(TC44Case):
+    def test_TC_STORY_044_01_the_background_behind_the_tree_is_calm(self):
+        """TC-STORY-044-01: the luminance spread (lightest : darkest, WCAG) of the 20 px grid patches inside the card bounding box that touch
+        no card, vine or control, start view of the synthetic 12-card tree: at most 1.6:1 at 1280 x 800 (the criterion) and at 2560 x 1080 (1.46
+        measured). 390 x 844 is not asserted: it measures 1.57 on 39 patches, too close to the limit. The old background measured OLD_SPREAD by this method (printed only)."""
+        for size in (DESKTOP, {'width': 2560, 'height': 1080}):
+            self.guest_with(size)
+            patches, total = background_patches(self.page)
+            value = spread(patches)
+            print(f'TC-STORY-044-01 {size}: {len(patches)} of {total} patches, spread {value:.3f}:1 (old background {OLD_SPREAD}:1 at 1280 x 800)', file=sys.stderr)
+            self.assertGreaterEqual(len(patches), 20)
+            self.assertLessEqual(value, 1.6, size)
+            self.ui.close()
+            self.ui = None
+
+    def test_TC_STORY_044_03_option_c_values_panel_box_and_edge(self):
+        """TC-STORY-044-03: the computed values of option C; the panel is the card bounding box plus max(40 px, 12 % of the smaller side), in tree
+        pixels, at 390 x 844 (touch), 1280 x 800 and 2560 x 1080 with 5 and 12 cards; its edge fades to transparent (no border, no shadow, the
+        pixel at the box boundary is the painting alone); it is under the vines and the cards and takes no pointer; a tap on it clears the selection."""
+        for five in (False, True):
+            for size, mobile in ((PHONE, True), (DESKTOP, False), ({'width': 2560, 'height': 1080}, False)):
+                ui = self.guest_with(size, mobile, five)
+                label = f'{size} five={five}'
+                css = self.page.evaluate("""() => { const b = getComputedStyle(document.body, '::before'), p = getComputedStyle(document.querySelector('.guest-panel'));
+                    return {inset: [b.top, b.right, b.bottom, b.left], filter: b.filter, image: b.backgroundImage, veil: getComputedStyle(document.body).getPropertyValue('--guest-veil').trim(),
+                        panel: p.backgroundImage, border: p.borderTopWidth, shadow: p.boxShadow, events: p.pointerEvents, z: p.zIndex, position: p.position, backdrop: p.backdropFilter}; }""")
+                self.assertEqual(css['inset'], ['-16px'] * 4, label)
+                self.assertEqual(css['filter'], 'saturate(0.7) blur(2px)', label)
+                self.assertIn('rgba(240, 230, 205, 0.65)', css['image'], label)  # the veil: .5 of the designer, tuned to .65 to reach the 1.6:1 spread (sdlc/design-rules.md)
+                self.assertIn('paper.jpg', css['image'])
+                self.assertIn('painting.jpg', css['image'])
+                self.assertEqual(css['veil'], '.65')
+                self.assertEqual(css['panel'], 'radial-gradient(closest-side, rgba(248, 242, 226, 0.9) 62%, rgba(248, 242, 226, 0) 100%)', label)
+                self.assertEqual((css['border'], css['shadow'], css['events'], css['z'], css['position']), ('0px', 'none', 'none', '0', 'absolute'), label)
+                self.assertIn(css['backdrop'], (None, 'none'))
+                self.assert_panel_matches(label)
+                # under the vines and the cards: the first child of the layer, z-index 0 against the layers 1 and 2
+                self.assertEqual(self.page.evaluate("[document.getElementById('world').firstElementChild.className, getComputedStyle(document.getElementById('connections')).zIndex, getComputedStyle(document.getElementById('people')).zIndex]"),
+                                 ['guest-panel', '1', '2'], label)
+                # the pixel at the boundary: the same with and without the panel (the alpha there is 0)
+                panel = self.panel()
+                with_panel = screenshot(self.page)
+                handle = self.page.add_style_tag(content='body.guest-view .guest-panel { display: none !important; }')
+                without = screenshot(self.page)
+                handle.evaluate('element => element.remove()')
+                middle_x, middle_y = (panel['left'] + panel['right']) / 2, (panel['top'] + panel['bottom']) / 2
+                edge = [(round(x), round(y)) for x, y in ((panel['left'] + 1, middle_y), (panel['right'] - 2, middle_y), (middle_x, panel['top'] + 1), (middle_x, panel['bottom'] - 2))
+                        if 0 <= x < size['width'] and 0 <= y < size['height']]
+                self.assertGreaterEqual(len(edge), 1, f'{label}: no boundary point of the panel is on the screen')
+                for x, y in edge:
+                    self.assertLessEqual(max(abs(a - b) for a, b in zip(with_panel.getpixel((x, y)), without.getpixel((x, y)))), 3, f'{label} edge pixel {(x, y)}')
+                # the pointer: a free point of the panel hits the viewport, never the panel; a tap on it clears the selection
+                spot = self.panel_spot()
+                self.assertIsNotNone(spot, label)
+                self.assertNotIn('guest-panel', self.page.evaluate('([x, y]) => document.elementFromPoint(x, y).className', spot), label)
+                ui.click_card(PANEL_KEEP[0] if five else P[1])
+                self.assertEqual(len(ui.selected()), 1, label)
+                if mobile:
+                    ui.touch('touchStart', [spot])
+                    ui.touch('touchEnd', [])
+                    self.page.wait_for_timeout(80)
+                else:
+                    self.page.mouse.click(*spot)
+                    self.page.wait_for_timeout(60)
+                self.assertEqual(ui.selected(), [], label)
+                ui.close()
+                self.ui = None
+
+    def test_TC_STORY_044_04_the_panel_follows_every_pan_and_zoom_and_the_painting_stays(self):
+        """TC-STORY-044-04: after wheel, drag, double click, +, -, arrows and 0 (1280 x 800) and after a pinch and a double tap (390 x 844 touch) the
+        box of the panel on the screen is the card bounding box plus the margin (2 px); the painting layer keeps its size and position."""
+        ui = self.guest_with()
+        painting = self.painting_layer()
+        self.assert_panel_matches('start')
+        x, y = ui.empty_spot() or (30, 300)
+        steps = (('wheel zoom in', lambda: (self.page.mouse.move(640, 450), self.page.mouse.wheel(0, -300))),
+                 ('wheel zoom out', lambda: (self.page.mouse.move(640, 450), self.page.mouse.wheel(0, 500))),
+                 ('drag', lambda: (self.page.mouse.move(x, y), self.page.mouse.down(), self.page.mouse.move(x + 90, y + 40, steps=6), self.page.mouse.up())),
+                 ('double click', lambda: self.page.mouse.dblclick(x + 90, y + 40)),
+                 ('+', lambda: self.page.keyboard.press('+')), ('-', lambda: self.page.keyboard.press('-')),
+                 ('ArrowLeft', lambda: self.page.keyboard.press('ArrowLeft')), ('ArrowDown', lambda: self.page.keyboard.press('ArrowDown')),
+                 ('0', lambda: self.page.keyboard.press('0')))
+        moved = []
+        for name, act in steps:
+            before = ui.view()
+            act()
+            self.page.wait_for_timeout(120)
+            if ui.view() != before:
+                moved.append(name)  # a step at the zoom limit may change nothing; the panel must still match
+            self.assert_panel_matches(name)
+            self.assertEqual(self.painting_layer(), painting, name)
+        self.assertGreaterEqual(len(moved), 6, moved)
+        ui.close()
+        self.ui = None
+        ui = self.guest_with(PHONE, True)
+        painting = self.painting_layer()
+        self.assert_panel_matches('phone start')
+        before = ui.view()
+        ui.pinch((195, 420), 30, 90)
+        self.assertNotEqual(ui.view(), before, 'pinch')
+        self.assert_panel_matches('pinch')
+        self.assertEqual(self.painting_layer(), painting)
+        before = ui.view()
+        for _ in range(2):
+            ui.touch('touchStart', [(40, 700)])
+            ui.touch('touchEnd', [])
+            self.page.wait_for_timeout(60)
+        self.page.wait_for_timeout(120)
+        self.assertNotEqual(ui.view(), before, 'double tap')
+        self.assert_panel_matches('double tap')
+        self.assertEqual(self.painting_layer(), painting)
+
+    def test_TC_STORY_044_05_no_panel_and_no_new_background_outside_the_guest_view(self):
+        """TC-STORY-044-05: in the family mode (mock sign-in) and on the page of the older mode (the flag of tests/test_e2e.py) there is no panel and
+        the background values are those of before the story (no ::before, no guest background on the body); after sign-out the guest view has the
+        new background again and no family data. The local editor is in EditorPanel; the package, which is the same guest view, is in tests/test_guest_reduced_e2e.py."""
+        ui = self.guest_with()
+        self.assertEqual(self.page.locator('.guest-panel').count(), 1)
+        ui.sign_in('member', '#guest-sign-in')
+        ui.wait_family()
+        self.assertEqual(self.page.locator('.guest-panel').count(), 0)
+        self.assertEqual(self.page.evaluate(FAMILY_BACKGROUND_JS), FAMILY_BACKGROUND)
+        self.page.click('#family-sign-out')
+        self.page.wait_for_selector('.guest-card')
+        self.page.wait_for_timeout(300)
+        self.assertEqual(self.page.locator('.guest-panel').count(), 1)
+        self.assertEqual(self.page.evaluate('getComputedStyle(document.body, "::before").filter'), 'saturate(0.7) blur(2px)')
+        self.assertEqual(self.page.evaluate('document.getElementById("world").firstElementChild.className'), 'guest-panel')
+        self.assertNotIn('member@example.test', self.page.evaluate('document.documentElement.outerHTML'))
+        self.assertEqual(self.page.locator('.person-node').count(), 0)
+        self.assert_panel_matches('after sign-out')
+        ui.close()
+        self.ui = test_e2e.Page(classic=True, base=test_e2e.URL)
+        self.ui.open()
+        self.assertEqual(self.ui.page.evaluate(FAMILY_BACKGROUND_JS), FAMILY_BACKGROUND)
+        self.ui.page.emulate_media(media='print')
+        self.assertEqual(self.ui.page.evaluate(FAMILY_BACKGROUND_JS), FAMILY_BACKGROUND)
+
+    def test_TC_STORY_044_06_no_new_request_and_no_new_file(self):
+        """TC-STORY-044-06: load, the four languages, a selection: the panel is a CSS gradient, no image, no request to a third party or Firebase;
+        the files the style sheet names are the same ten files, each byte-identical in size to the baseline (test_09 keeps 'exactly once')."""
+        ui = self.guest()
+        for lang in LANGS:
+            self.switch(lang)
+        ui.click_card(P[1])
+        css = (ROOT / 'web' / 'guest-view.css').read_text()
+        named = {m for m in re.findall(r'url\(["\']?([^)"\']+)', css) if not m.startswith('data:')}
+        self.assertEqual(named, PAINTING_FILES)
+        self.assertEqual({name: (ROOT / 'web' / name).stat().st_size for name in named}, PAINTING_SIZES, 'byte-identical to the baseline')
+        self.assertEqual(sum((ROOT / 'web' / name).stat().st_size for name in named), sum(PAINTING_SIZES.values()))
+        self.assertEqual([u for u in ui.requests if not u.startswith(ui.base) and not u.startswith(('data:', 'blob:'))], [])
+        self.assertEqual([u for u in ui.requests if re.search(r'firebase|googleapis|gstatic', u)], [])
+        images = [u for u in ui.requests if re.search(r'\.(png|jpe?g|webp|svg|gif)(\?|$)', u) and '/photos/' not in u]
+        self.assertEqual([u for u in images if not any(u.split('?')[0].endswith('/' + n) for n in named)], [])
+
+    def test_TC_STORY_044_07_widths_and_tree_sizes_no_page_scroll(self):
+        """TC-STORY-044-07: 390 x 844, 1280 x 800, 2560 x 1080 with 5 and 12 cards: the panel is present, sized by the formula and does not extend the
+        page; the controls are above it. Resizes and a rotation recompute the margin. Smoke: 320 x 568, 430 x 932, 844 x 390."""
+        for five in (True, False):
+            for size, mobile in ((PHONE, True), (DESKTOP, False), ({'width': 2560, 'height': 1080}, False)):
+                ui = self.guest_with(size, mobile, five)
+                label = f'{size} five={five}'
+                self.assert_panel_matches(label)
+                self.assertTrue(self.page.evaluate(NO_SCROLL_JS), label)
+                top = self.page.evaluate("""() => ['#guest-language', '#guest-sign-in'].map(id => { const r = document.querySelector(id).getBoundingClientRect();
+                    return document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2).id; })""")
+                self.assertEqual(top, ['guest-language', 'guest-sign-in'], label)
+                ui.close()
+                self.ui = None
+        ui = self.guest_with()
+        margins = []
+        for size in (PHONE, {'width': 844, 'height': 390}, DESKTOP):
+            self.page.set_viewport_size(size)
+            self.page.wait_for_timeout(250)
+            self.assert_panel_matches(f'resize {size}')
+            margins.append(round(self.expected_panel()['margin'] / self.expected_panel()['scale'], 1))
+            self.assertTrue(self.page.evaluate(NO_SCROLL_JS), size)
+        self.assertEqual(margins, [46.8, 46.8, 96.0], 'the margin follows the smaller side of the screen: 12 % of 390, 12 % of 390, 12 % of 800')
+        ui.close()
+        self.ui = None
+        for size in ({'width': 320, 'height': 568}, {'width': 430, 'height': 932}, {'width': 844, 'height': 390}):
+            ui = self.guest_with(size, True)
+            self.assertTrue(self.page.evaluate(NO_SCROLL_JS), size)
+            self.assert_panel_matches(str(size))
+            ui.close()
+            self.ui = None
+
+    def test_TC_STORY_044_08_no_backdrop_filter_the_panel_moves_with_the_layer_and_nothing_repaints_the_painting(self):
+        """TC-STORY-044-08: no backdrop-filter in the style sheet; the panel is a child of the transformed layer #world; during a drag nothing
+        changes on body or in ::before (attributes, children, computed style); under reduced motion the panel has no animation or transition."""
+        ui = self.guest_with(reduced=True)
+        css = re.sub(r'/\*.*?\*/', '', (ROOT / 'web' / 'guest-view.css').read_text(), flags=re.S)  # the comments say "no backdrop-filter"
+        self.assertNotIn('backdrop-filter', css)
+        self.assertEqual(self.page.evaluate('document.querySelector(".guest-panel").parentElement.id'), 'world')
+        self.assertIn('translate', self.page.evaluate('document.getElementById("world").style.transform'))
+        before = self.painting_layer()
+        self.page.evaluate("""() => { window.__mutations = []; new MutationObserver(list => list.forEach(m => window.__mutations.push(m.target.id || m.target.tagName + '.' + m.attributeName))).observe(document.body, {attributes: true, childList: true}); }""")
+        x, y = ui.empty_spot() or (30, 300)
+        world_before = ui.view()
+        self.page.mouse.move(x, y)
+        self.page.mouse.down()
+        self.page.mouse.move(x + 80, y + 30, steps=8)
+        self.page.mouse.move(x + 120, y + 60, steps=8)
+        during = self.painting_layer()
+        self.page.mouse.up()
+        self.assertNotEqual(ui.view(), world_before, 'the tree moved')
+        self.assertEqual(self.page.evaluate('window.__mutations'), [], 'nothing on body changes while the tree moves')
+        self.assertEqual((before, before), (during, self.painting_layer()))
+        motion = self.page.evaluate("""() => { const p = document.querySelector('.guest-panel'), s = getComputedStyle(p);
+            return [document.getAnimations().filter(a => a.effect && a.effect.target === p).length, s.transitionDuration, s.animationName, getComputedStyle(document.body, '::before').transitionDuration]; }""")
+        self.assertEqual(motion, [0, '0s', 'none', '0s'])
+
+    def test_TC_STORY_044_09_the_style_sheet_has_no_print_rules_and_the_guest_print_is_the_screen(self):
+        """TC-STORY-044-09 (the selector scope is checked in tests/test_guest_view.cjs): the style sheet has no @media print and names no PDF; under
+        print emulation the guest background and the panel are the same as on the screen. The PDF files are not touched by this story (nothing
+        here writes or regenerates a *.pdf); the family and older mode under print are in TC-STORY-044-05."""
+        self.guest_with()
+        css = (ROOT / 'web' / 'guest-view.css').read_text()
+        self.assertNotIn('@media print', css)
+        self.assertNotIn('.pdf', css)
+        read = "[getComputedStyle(document.body, '::before').backgroundImage, getComputedStyle(document.body, '::before').filter, getComputedStyle(document.querySelector('.guest-panel')).backgroundImage]"
+        screen = self.page.evaluate(read)
+        self.page.emulate_media(media='print')
+        self.assertEqual(self.page.evaluate(read), screen)
+
+
+class EditorPanel(unittest.TestCase):
+    """TC-STORY-044-05: the local editor (a real editor server on 127.0.0.1, read-only by the source-of-truth flag, as in tests/test_e2e.py) has no panel."""
+
+    @classmethod
+    def setUpClass(cls):
+        test_e2e.EditorLock.setUpClass.__func__(cls)
+
+    @classmethod
+    def tearDownClass(cls):
+        test_e2e.EditorLock.tearDownClass.__func__(cls)
+
+    def test_TC_STORY_044_05_the_local_editor_has_no_panel_and_the_old_background(self):
+        ui = test_e2e.Page(classic=False)
+        try:
+            ui.page.goto(self.url)
+            ui.page.wait_for_selector('.person-node')
+            ui.page.wait_for_timeout(300)
+            self.assertEqual(ui.page.evaluate(FAMILY_BACKGROUND_JS), FAMILY_BACKGROUND)
+            self.assertFalse(ui.page.evaluate('document.body.classList.contains("guest-view")'))
+        finally:
+            ui.close()
 
 
 def frame_free_widths(frame, lines, card_width=176.0):
