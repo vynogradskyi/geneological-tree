@@ -34,6 +34,15 @@ rules and the answers of platform-api (api/src/familyTree/stories/{model,store,r
 linked to a card (creating: everybody, admin too; changing and deleting: the author, an admin any story without a link),
 a client-made id (a repeat of the same story is 200, another content 409 story_exists), versions (409 version_conflict),
 limits (title 200, text 20 000, participants 50), a person in the tree (400 unknown_person), deleting leaves a tombstone.
+GET /people/{id}/details/edit?lang= and PUT /people/{id}/details (STORY-045) follow the shared contract familyTree/details-contract@1
+(tests/fixtures/details-edit/contract.json, a copy of platform's): editors and admins only (403 for a viewer), per-field `state`/`version` and one
+whole-person `version` (the Polish and the edited-language Details), the same limits and error codes (400 request_invalid, 404 person_not_found,
+409 version_conflict with the current state, 413, 422 text_too_long | text_invalid | cyrillic_in_polish | death_place_living | not_stale, 429
+rate_limited, 503 editing_off while `details_write_enabled` is False), `confirm` marks a stale translation current, an unchanged write is 200 with
+`unchanged` and no audit. A write changes the Details views the page reads next (a reload shows the new value); `details_audit` holds one record
+per successful write (names and counts only, never the text). `details_flag` (None: the real file of the site, off; True/False: forced, with the
+host of the test among `hosts`) replaces web/details-edit-flag.js. `seed_details()` and `set_polish()` build the cases (stale, empty, a change by
+another editor).
 `write_faults` (a FIFO list) makes the next writes fail: 'abort' (no network) or (status, body); `hold('api', '/stories',
 method='POST')` keeps a write until release(). Another FamilyMock can share the server state (share_state), so two
 contexts are two devices of one family.
@@ -64,6 +73,8 @@ ACCOUNTS = {
     'disabled': {'uid': 'u-disabled', 'email': 'off@example.test', 'name': 'Off'},
     'otherapp': {'uid': 'u-other', 'email': 'other@example.test', 'name': 'Other'},
     'admin': {'uid': 'u-admin', 'email': 'admin@example.test', 'name': 'Admin'},
+    'editor': {'uid': 'u-editor', 'email': 'editor@example.test', 'name': 'Editor'},      # STORY-045: editors of the tree
+    'editor2': {'uid': 'u-editor2', 'email': 'editor2@example.test', 'name': 'Editor Two'},
 }
 # STORY-042: synthetic e-mail/password accounts of the SDK stub (address -> password, account key); generated passwords are never real ones.
 PASSWORD_ACCOUNTS = {
@@ -71,13 +82,20 @@ PASSWORD_ACCOUNTS = {
     'none@example.test': {'password': 'synthetic-none-pw-1', 'account': 'nomember'},
     'off@example.test': {'password': 'synthetic-off-pw-1', 'account': 'disabled', 'disabled': True},
 }
-ACCESS = {'u-member': 'viewer', 'u-member2': 'viewer', 'u-none': None, 'u-disabled': None, 'u-other': None, 'u-admin': 'admin'}
+ACCESS = {'u-member': 'viewer', 'u-member2': 'viewer', 'u-none': None, 'u-disabled': None, 'u-other': None, 'u-admin': 'admin', 'u-editor': 'editor', 'u-editor2': 'editor'}
 # Links of the accounts to cards (STORY-030, GET /me): member is the mother of the synthetic tree, member2 is not linked.
 LINKS = {'u-member': 'person_0003', 'u-admin': 'person_0001', 'u-gone': 'person_0099'}  # u-gone: an author whose card left the tree
 STORIES = json.loads((Path(__file__).resolve().parent / 'fixtures/stories/e2e.json').read_text(encoding='utf-8'))['stories']
 TAB_STORIES = json.loads((Path(__file__).resolve().parent / 'fixtures/stories/tab.json').read_text(encoding='utf-8'))['stories']  # STORY-036: 32 stories, P1..P5 = person_0001..0005
 COMMENTS = json.loads((Path(__file__).resolve().parent / 'fixtures/stories/e2e.json').read_text(encoding='utf-8')).get('comments', [])  # STORY-037: stored form with authorUid
 STORY_ID = re.compile(r'[A-Za-z0-9]{20}')
+DETAILS_CONTRACT = json.loads((Path(__file__).resolve().parent / 'fixtures/details-edit/contract.json').read_text(encoding='utf-8'))
+DETAILS_LIMITS = DETAILS_CONTRACT['limits']  # STORY-045: patronymic 80, deathPlacePart 120, notes 5000, bodyBytes 32768, writesPerMinute 20
+DETAIL_FIELDS = ('patronymic', 'notes', 'deathPlace')
+PLACE_PARTS = ('city', 'region', 'country')
+DETAIL_CONTROL = re.compile('[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u2028\u2029]')
+DETAIL_SURROGATE = re.compile('[\ud800-\udfff]')
+CYRILLIC = re.compile('[\u0400-\u04ff]')
 COMMENT_LIMITS = {'text': 2000, 'per_story': 200}
 PERSON_ID = re.compile(r'person_[0-9]{4,}')
 LIMITS = {'title': 200, 'text': 20000, 'mention': 100, 'segments': 2000, 'mentions': 200, 'participants': 50}
@@ -200,6 +218,11 @@ class FamilyMock:
         self.incoming = {}           # STORY-034: (uid, fileId) -> (bytes, contentType) of the incoming prefix of Cloud Storage
         self.upload_faults = []      # the next uploads that fail: 'abort' | a status
         self.me_missing = False     # an API without GET /me (an older platform-api): 404
+        self.details = {}            # STORY-045: personId -> {'pl': {field: value}, lang: {'values': {...}, 'source': {...}}} (built from the views on first use)
+        self.details_audit = []      # one record per successful write: names and counts only
+        self.details_write_enabled = True   # False: PUT answers 503 editing_off (the platform flag), GET edit still works
+        self.details_flag = None     # the switch file of the site: None = the real file (off), True / False = forced
+        self.details_rate = {}       # uid -> PUTs that reached the write (the limit of the contract: writesPerMinute)
         self.log = []
         self.api_fault = None        # callable(path) -> (status, body) or None
         self.photo_fault = {}        # personId -> 404 | 403 | 'broken' | 'no-document'
@@ -247,10 +270,19 @@ class FamilyMock:
 
     def share_state(self, other):
         """This mock is another device of the same server: the accounts, the links and the stories are the same."""
-        for name in ('access', 'links', 'link_sources', 'stories', 'comments', 'likes', 'tombstones', 'clock', 'views', 'incoming', 'objects'):
+        for name in ('access', 'links', 'link_sources', 'stories', 'comments', 'likes', 'tombstones', 'clock', 'views', 'incoming', 'objects', 'details', 'details_audit', 'details_rate'):
             setattr(self, name, getattr(other, name))
         self.stories_enabled = other.stories_enabled
+        self.details_write_enabled, self.details_flag = other.details_write_enabled, other.details_flag
         return self
+
+    def details_writes(self):
+        """The writes of Details that reached the API: PUT of /people/{id}/details."""
+        return [item for item in self.log if item['kind'] == 'api' and item['method'] == 'PUT' and item['url'].split('?')[0].endswith('/details')]
+
+    def details_reads(self):
+        """The reads of the edit state that reached the API: GET of /people/{id}/details/edit."""
+        return [item for item in self.log if item['kind'] == 'api' and item['method'] == 'GET' and item['url'].split('?')[0].endswith('/details/edit')]
 
     def api_paths(self):
         return [item['url'][len(API):] for item in self.log if item['kind'] == 'api' and item['method'] == 'GET']
@@ -290,6 +322,9 @@ class FamilyMock:
             if url.endswith('/web/sign-in-flag.js'):  # STORY-042: the switch of the e-mail/password sign-in; fixed per test so the tests do not depend on the production value of the file
                 flag = 'true' if getattr(self, 'password_flag', False) else 'false'
                 return route.fulfill(status=200, content_type='application/javascript', body='window.GenealogySignInFlag = {emailPassword: %s};' % flag)
+            if url.endswith('/web/details-edit-flag.js') and self.details_flag is not None:  # STORY-045: fixed per test; the real file is off
+                hosts = json.dumps(['other.example'] if self.details_flag == 'other-host' else [urlsplit(url).hostname, 'family-tree.vynogradskyi.com', 'familytree-9505c.web.app'])
+                return route.fulfill(status=200, content_type='application/javascript', body='window.GenealogyDetailsEditFlag = {enabled: %s, hosts: %s};' % ('true' if self.details_flag else 'false', hosts))
             if url.endswith('/web/vendor/firebase-auth.js') and getattr(self, 'stub_sdk', True):
                 self.log.append({'kind': 'sdk', 'method': 'GET', 'url': url, 'headers': {}})
                 return route.fulfill(status=200, content_type='application/javascript', body=SDK_STUB)
@@ -305,6 +340,9 @@ class FamilyMock:
             path = urlsplit(url).path
             if path == PREFIX + '/me/link':  # STORY-031: a write of the page, as app.ts of platform-api
                 return route.fulfill(status=204, headers={**self.cors(), 'access-control-allow-methods': 'POST, OPTIONS',
+                                                          'access-control-allow-headers': 'Authorization, Content-Type'})
+            if re.fullmatch(re.escape(PREFIX) + r'/people/[^/]+/details(/edit)?', path):  # STORY-045: GET and PUT of the Details editing, only these two paths
+                return route.fulfill(status=204, headers={**self.cors(), 'access-control-allow-methods': 'GET, PUT, OPTIONS',
                                                           'access-control-allow-headers': 'Authorization, Content-Type'})
             if path == PREFIX + '/stories' or path.startswith(PREFIX + '/stories/'):  # STORY-033: the writes of the stories (STORY-037: PATCH only to show it is refused)
                 return route.fulfill(status=204, headers={**self.cors(), 'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
@@ -364,6 +402,8 @@ class FamilyMock:
             return self.self_link(route, request, uid)
         if relative == 'stories' or relative.startswith('stories/'):  # STORY-032
             return self.answer_stories(route, request, uid, relative, query)
+        if re.fullmatch(r'people/[^/]+/details(/edit)?', relative) and (relative.endswith('/edit') or request.method == 'PUT'):  # STORY-045
+            return self.answer_details(route, request, uid, relative, query)
         if request.method != 'GET':
             return self.reply(route, 405, {'error': 'method_not_allowed'})
         if relative == 'tree':
@@ -382,6 +422,224 @@ class FamilyMock:
         if request.headers.get('if-none-match', '').replace('W/', '') == etag.replace('W/', ''):
             return route.fulfill(status=304, headers={**self.cors(), **headers})
         self.reply(route, 200, raw, headers)
+
+    # -- editing the Details of a person (STORY-045) ---------------------------------------------------------------
+    @staticmethod
+    def blank_place():
+        return {part: None for part in PLACE_PARTS}
+
+    @staticmethod
+    def detail_value(name, raw):
+        """The value as the server keeps it: None for an empty text or a place with no part, a place always with its three parts."""
+        if name == 'deathPlace':
+            if not isinstance(raw, dict) or all(not (raw.get(part) or '').strip() for part in PLACE_PARTS):
+                return None
+            return {part: ((raw.get(part) or '').strip() or None) for part in PLACE_PARTS}
+        return raw if isinstance(raw, str) and raw.strip() else None
+
+    def detail_documents(self, person):
+        """The stored Details of a person, built from the views of the site the first time they are needed."""
+        if person not in self.details:
+            polish = json.loads(self.views[f'details/pl/{person}.json'])['fields']
+            store = {'pl': {name: self.detail_value(name, polish.get(name)) for name in DETAIL_FIELDS}}
+            for lang in ('ru', 'en', 'uk'):
+                view = json.loads(self.views[f'details/{lang}/{person}.json'])
+                values, source = {}, {}
+                for name, was in (view.get('translation') or {}).get('pl', {}).items():
+                    values[name], source[name] = self.detail_value(name, view['fields'][name]), self.detail_value(name, was)
+                store[lang] = {'values': values, 'source': source}
+            self.details[person] = store
+        return self.details[person]
+
+    @staticmethod
+    def canon(value):
+        return json.dumps(value, sort_keys=True, ensure_ascii=False)
+
+    def detail_state(self, person, lang, name):
+        store = self.detail_documents(person)
+        polish = store['pl'][name]
+        if lang == 'pl':
+            return {'state': 'empty' if polish is None else 'current', 'value': polish, 'polish': polish}
+        overlay = store[lang]
+        value = overlay['values'].get(name)
+        if value is None:
+            return {'state': 'empty', 'value': None, 'polish': polish}
+        same = name in overlay['source'] and self.canon(overlay['source'][name]) == self.canon(polish)
+        return {'state': 'current' if same else 'stale', 'value': value, 'polish': polish}
+
+    def details_edit_view(self, person, lang):
+        store = self.detail_documents(person)
+        fields = {}
+        for name in DETAIL_FIELDS:
+            state = self.detail_state(person, lang, name)
+            fields[name] = {**state, 'version': sha256(self.canon(state).encode())}
+        document = store['pl'] if lang == 'pl' else {'pl': store['pl'], lang: store[lang]}
+        living = json.loads(self.views['people.pl.json'])['people'][person].get('isLiving') is True
+        return {'schema': 'familyTree/details-edit@1', 'personId': person, 'language': lang, 'version': sha256(self.canon(document).encode()),
+                'isLiving': living, 'fields': fields}
+
+    def stale_languages(self, person):
+        store = self.detail_documents(person)
+        return [lang for lang in ('ru', 'en', 'uk') if any(self.detail_state(person, lang, name)['state'] == 'stale' for name in DETAIL_FIELDS)]
+
+    def rebuild_detail_views(self, person):
+        """The Details views the page reads next: a write shows after a reload (the views of the site are what the API serves)."""
+        store = self.detail_documents(person)
+        for lang in ('pl', 'ru', 'en', 'uk'):
+            name = f'details/{lang}/{person}.json'
+            view = json.loads(self.views[name])
+            shown, translation = {}, {'pl': {}, 'stale': [], 'missing': []}
+            for field in DETAIL_FIELDS:
+                state = self.detail_state(person, lang, field)
+                use = state['value'] if state['state'] == 'current' else state['polish']
+                shown[field] = use if use is not None or field != 'deathPlace' else self.blank_place()
+                if lang != 'pl':
+                    if state['state'] == 'current':
+                        translation['pl'][field] = state['polish'] if state['polish'] is not None or field != 'deathPlace' else self.blank_place()
+                    elif state['state'] == 'stale':
+                        translation['stale'].append(field)
+                    elif state['polish'] is not None:
+                        translation['missing'].append(field)
+            view['fields'] = {**view['fields'], **shown}
+            if lang != 'pl':
+                view['translation'] = translation
+            view['version'] = sha256(self.canon([store['pl'], store.get(lang)]).encode())
+            self.views[name] = json.dumps(view, ensure_ascii=False, separators=(',', ':')).encode()
+
+    def seed_details(self, person, lang, name, value, polish=None, stale=False):
+        """The server holds this value of a field in a language: current (the translation matches the Polish text) or stale. `polish` sets the Polish value too."""
+        store = self.detail_documents(person)
+        if polish is not None:
+            store['pl'][name] = self.detail_value(name, polish)
+        if lang == 'pl':
+            store['pl'][name] = self.detail_value(name, value)
+        else:
+            store[lang]['values'][name] = self.detail_value(name, value)
+            store[lang]['source'][name] = {'city': 'Old', 'region': None, 'country': 'Old'} if stale and name == 'deathPlace' else ('old synthetic source' if stale else store['pl'][name])
+        self.rebuild_detail_views(person)
+        return self
+
+    def set_polish(self, person, name, value):
+        """Another editor changed the Polish text (the versions move; a translation made from the old text is stale)."""
+        self.detail_documents(person)['pl'][name] = self.detail_value(name, value)
+        self.rebuild_detail_views(person)
+        return self
+
+    def details_text(self, raw, limit, multiline):
+        """One text of a write: ('ok', None | text) or ('error', status, code); the same checks as detailsWrite.ts of platform."""
+        if raw is None:
+            return 'ok', None
+        if not isinstance(raw, str):
+            return 'error', 400, 'request_invalid'
+        if DETAIL_SURROGATE.search(raw) or (not multiline and re.search(r'[\r\n\t]', raw)):
+            return 'error', 422, 'text_invalid'
+        text = raw.replace('\r\n', '\n').strip()
+        if text == '':
+            return 'ok', None
+        if DETAIL_CONTROL.search(text):
+            return 'error', 422, 'text_invalid'
+        if len(text) > limit:
+            return 'error', 422, 'text_too_long'
+        return 'ok', text
+
+    def answer_details(self, route, request, uid, relative, query):
+        no_store = {'cache-control': 'no-store', 'vary': 'Authorization'}
+        match = re.fullmatch(r'people/([^/]+)/details(/edit)?', relative)
+        person, reading = match.group(1), bool(match.group(2))
+        if self.access.get(uid) not in ('editor', 'admin'):
+            return self.reply(route, 403, {'error': 'forbidden'}, no_store)
+        if request.method != ('GET' if reading else 'PUT'):
+            return self.reply(route, 405, {'error': 'method_not_allowed'}, no_store)
+        tree = json.loads(self.views['tree.json'])
+        if reading:
+            lang = (query.get('lang') or [''])[0]
+            if lang not in STORY_LANGUAGES:
+                return self.reply(route, 400, {'error': 'request_invalid'}, no_store)
+            if person not in tree['personOrder']:
+                return self.reply(route, 404, {'error': 'person_not_found'}, no_store)
+            return self.reply(route, 200, self.details_edit_view(person, lang), no_store)
+        if self.write_faults:
+            fault = self.write_faults.pop(0)
+            if fault == 'abort':
+                return route.abort('internetdisconnected')
+            return self.reply(route, fault[0], fault[1], {**no_store, **({'retry-after': '1'} if fault[0] == 429 else {})})
+        if not self.details_write_enabled:
+            return self.reply(route, 503, {'error': 'editing_off'}, no_store)
+        self.details_rate[uid] = self.details_rate.get(uid, 0) + 1
+        if self.details_rate[uid] > DETAILS_LIMITS['writesPerMinute']:
+            return self.reply(route, 429, {'error': 'rate_limited'}, {**no_store, 'retry-after': '1'})
+        raw_body = request.post_data_buffer or b''
+        if len(raw_body) > DETAILS_LIMITS['bodyBytes']:
+            return self.reply(route, 413, {'error': 'request_too_large'}, no_store)
+        invalid = lambda: self.reply(route, 400, {'error': 'request_invalid'}, no_store)
+        try:
+            body = json.loads(raw_body.decode('utf-8') or 'null')
+        except ValueError:
+            return invalid()
+        if not isinstance(body, dict) or not set(body) <= {'schema', 'language', 'baseVersion', 'fields', 'confirm'} or body.get('schema') != 'familyTree/details-write@1':
+            return invalid()
+        lang, fields, confirm = body.get('language'), body.get('fields'), body.get('confirm', [])
+        if lang not in STORY_LANGUAGES or not re.fullmatch(r'[0-9a-f]{64}', str(body.get('baseVersion'))) or not isinstance(fields, dict) or not set(fields) <= set(DETAIL_FIELDS):
+            return invalid()
+        if not isinstance(confirm, list) or any(name not in DETAIL_FIELDS for name in confirm) or len(set(confirm)) != len(confirm) or (not fields and not confirm) or set(fields) & set(confirm):
+            return invalid()
+        if person not in tree['personOrder']:
+            return self.reply(route, 404, {'error': 'person_not_found'}, no_store)
+        clean = {}
+        for name in DETAIL_FIELDS:
+            if name not in fields:
+                continue
+            value = fields[name]
+            if name == 'deathPlace':
+                if value is None:
+                    clean[name] = None
+                elif not isinstance(value, dict) or set(value) != set(PLACE_PARTS):
+                    return invalid()
+                else:
+                    parts = {}
+                    for part in PLACE_PARTS:
+                        result = self.details_text(value[part], DETAILS_LIMITS['deathPlacePart'], False)
+                        if result[0] == 'error':
+                            return self.reply(route, result[1], {'error': result[2]}, no_store) if result[1] != 400 else invalid()
+                        parts[part] = result[1]
+                    clean[name] = None if all(v is None for v in parts.values()) else parts
+            else:
+                result = self.details_text(value, DETAILS_LIMITS['notes'] if name == 'notes' else DETAILS_LIMITS['patronymic'], name == 'notes')
+                if result[0] == 'error':
+                    return self.reply(route, result[1], {'error': result[2]}, no_store) if result[1] != 400 else invalid()
+                clean[name] = result[1]
+            if lang == 'pl' and CYRILLIC.search(json.dumps(clean[name], ensure_ascii=False)):
+                return self.reply(route, 422, {'error': 'cyrillic_in_polish'}, no_store)
+        current = self.details_edit_view(person, lang)
+        if body['baseVersion'] != current['version']:
+            return self.reply(route, 409, {'error': 'version_conflict', 'edit': current}, no_store)
+        if current['isLiving'] and clean.get('deathPlace') is not None:
+            return self.reply(route, 422, {'error': 'death_place_living'}, no_store)
+        if any(lang == 'pl' or current['fields'][name]['state'] != 'stale' for name in confirm):
+            return self.reply(route, 422, {'error': 'not_stale'}, no_store)
+        store = self.detail_documents(person)
+        changed, confirmed = [], []
+        for name, value in clean.items():
+            if value == current['fields'][name]['value']:
+                continue
+            if lang == 'pl':
+                store['pl'][name] = value
+            elif value is None:
+                store[lang]['values'].pop(name, None)
+                store[lang]['source'].pop(name, None)
+            else:
+                store[lang]['values'][name], store[lang]['source'][name] = value, store['pl'][name]
+            changed.append(name)
+        for name in confirm:
+            store[lang]['source'][name] = store['pl'][name]
+            confirmed.append(name)
+        if changed or confirmed:
+            self.rebuild_detail_views(person)
+            self.details_audit.append({'uid': uid, 'personId': person, 'language': lang, 'changedFields': changed, 'confirmedFields': confirmed,
+                                       'staleLanguages': self.stale_languages(person), 'via': 'site-details'})
+        return self.reply(route, 200, {'schema': 'familyTree/details-write-result@1', 'personId': person, 'language': lang, 'changedFields': changed,
+                                       'confirmedFields': confirmed, 'unchanged': not (changed or confirmed), 'staleLanguages': self.stale_languages(person),
+                                       'edit': self.details_edit_view(person, lang)}, no_store)
 
     def linked(self, uid):
         person, order = self.links.get(uid), json.loads(self.views['tree.json'])['personOrder']

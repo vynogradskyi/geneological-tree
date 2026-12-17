@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "familyTree/details-contract@1",
+  "title": "Site editing of person Details (STORY-045): request and answer bodies",
+  "$defs": {
+    "version": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "personId": { "type": "string", "pattern": "^person_[0-9]{4,}$" },
+    "language": { "enum": ["pl", "ru", "en", "uk"] },
+    "fieldName": { "enum": ["patronymic", "notes", "deathPlace"] },
+    "place": {
+      "type": "object", "additionalProperties": false, "required": ["city", "region", "country"],
+      "properties": { "city": { "type": ["string", "null"] }, "region": { "type": ["string", "null"] }, "country": { "type": ["string", "null"] } }
+    },
+    "value": { "anyOf": [{ "type": "string", "minLength": 1 }, { "$ref": "#/$defs/place" }, { "type": "null" }] },
+    "fieldState": {
+      "type": "object", "additionalProperties": false, "required": ["state", "value", "polish", "version"],
+      "properties": {
+        "state": { "enum": ["current", "stale", "empty"] },
+        "value": { "$ref": "#/$defs/value" },
+        "polish": { "$ref": "#/$defs/value" },
+        "version": { "$ref": "#/$defs/version" }
+      }
+    },
+    "editView": {
+      "type": "object", "additionalProperties": false, "required": ["schema", "personId", "language", "version", "isLiving", "fields"],
+      "properties": {
+        "schema": { "const": "familyTree/details-edit@1" },
+        "personId": { "$ref": "#/$defs/personId" },
+        "language": { "$ref": "#/$defs/language" },
+        "version": { "$ref": "#/$defs/version" },
+        "isLiving": { "type": "boolean" },
+        "fields": {
+          "type": "object", "additionalProperties": false, "required": ["patronymic", "notes", "deathPlace"],
+          "properties": {
+            "patronymic": { "$ref": "#/$defs/fieldState" },
+            "notes": { "$ref": "#/$defs/fieldState" },
+            "deathPlace": { "$ref": "#/$defs/fieldState" }
+          }
+        }
+      }
+    },
+    "writeRequest": {
+      "type": "object", "additionalProperties": false, "required": ["schema", "language", "baseVersion", "fields"],
+      "properties": {
+        "schema": { "const": "familyTree/details-write@1" },
+        "language": { "$ref": "#/$defs/language" },
+        "baseVersion": { "$ref": "#/$defs/version" },
+        "fields": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "patronymic": { "type": ["string", "null"] },
+            "notes": { "type": ["string", "null"] },
+            "deathPlace": { "anyOf": [{ "$ref": "#/$defs/place" }, { "type": "null" }] }
+          }
+        },
+        "confirm": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/fieldName" } }
+      }
+    },
+    "writeResult": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema", "personId", "language", "changedFields", "confirmedFields", "unchanged", "staleLanguages", "edit"],
+      "properties": {
+        "schema": { "const": "familyTree/details-write-result@1" },
+        "personId": { "$ref": "#/$defs/personId" },
+        "language": { "$ref": "#/$defs/language" },
+        "changedFields": { "type": "array", "items": { "$ref": "#/$defs/fieldName" } },
+        "confirmedFields": { "type": "array", "items": { "$ref": "#/$defs/fieldName" } },
+        "unchanged": { "type": "boolean" },
+        "staleLanguages": { "type": "array", "items": { "enum": ["ru", "en", "uk"] } },
+        "edit": { "$ref": "#/$defs/editView" }
+      }
+    },
+    "conflict": {
+      "type": "object", "additionalProperties": false, "required": ["error", "edit"],
+      "properties": { "error": { "const": "version_conflict" }, "edit": { "$ref": "#/$defs/editView" } }
+    },
+    "errorBody": {
+      "type": "object", "additionalProperties": false, "required": ["error"],
+      "properties": { "error": { "type": "string" } }
+    }
+  }
+}

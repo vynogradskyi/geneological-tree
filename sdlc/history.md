@@ -6,6 +6,7 @@ Source materials for data tasks are kept locally in `Data/Sources/<date>_<ID or 
 
 | Date | Task | What was done |
 |---|---|---|
+| 2026-12-17 | STORY-045 | Editors edit the Details fields of a person on the site; code ready, switch off |
 | 2026-12-16 | STORY-044 | Calmer guest background: softer painting and a feathered paper panel behind the tree |
 | 2026-12-15 | BUG-010 | Person data correction in the database and the public snapshot; DATA- package IDs allowed |
 | 2026-12-15 | STORY-042 | E-mail/password provider enabled, first account created, sign-in panel switched on in production |

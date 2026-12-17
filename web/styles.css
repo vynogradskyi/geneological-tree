@@ -371,3 +371,7 @@ body.view-stories #viewport,body.view-stories #desktop-search,body.view-stories 
 .story-count-likes .story-count-icon{color:var(--muted)}
 .story-likes+.story-comments{margin-top:0}
 @media(max-height:480px){.likers{max-height:60vh}}
+/* The entry of the Details editor (STORY-045) is in the bar before its own CSS is loaded: its size is fixed here. */
+#edit-details{min-height:44px;min-width:44px}
+.mobile-view .person-dialog:has(#edit-details) .dialog-bar{flex-wrap:wrap}  /* only when the entry exists: the bar without it is unchanged */
+.mobile-view .person-dialog:has(#edit-details) .dialog-actions{flex-wrap:wrap;justify-content:flex-end;min-width:0}

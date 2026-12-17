@@ -5,7 +5,7 @@
 ## Проект
 
 - «Генеалогическое дерево»: школьная работа «Moje drzewo genealogiczne» + публичный сайт.
-- Режимы: гость — статический снимок только для чтения; вошедший член семьи с правом `familyTree` viewer — режим «семья» (дерево, люди, Details из API, портреты из Cloud Storage); editor — дополнительно кнопка Edit для контактов (STORY-010). Остальное редактирование — локальным редактором.
+- Modes: guest — a read-only static snapshot; a signed-in family member with the `familyTree` viewer right — the "family" mode (tree, people, Details from the API, portraits from Cloud Storage); editor — additionally the Edit button for contacts (STORY-010) and the form for the Details fields of a card (patronymic, notes, death place; STORY-045, through the platform API, off until the owner turns the flag on). All other editing is in the local editor.
 - Адреса: production <https://family-tree.vynogradskyi.com>, контрольный <https://familytree-9505c.web.app>.
 - Репозиторий `vynogradskyi/geneological-tree` (публичный — никаких имён и семейных подробностей в Git); Firebase Hosting `familytree-9505c` (Spark); appId в platform — `familyTree`.
 - Языки: PL (канонический для фактов), RU, EN, UK.
