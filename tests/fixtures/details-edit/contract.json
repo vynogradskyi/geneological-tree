@@ -1,0 +1,278 @@
+{
+  "schema": "familyTree/details-contract@1",
+  "note": "Synthetic. Shared by the platform and the tree repositories; keep both copies identical (tests compare them).",
+  "limits": {
+    "patronymic": 80,
+    "deathPlacePart": 120,
+    "notes": 5000,
+    "bodyBytes": 32768,
+    "writesPerMinute": 20,
+    "counterFromPercent": 90,
+    "normalisation": "CRLF becomes LF, then trim; length counted in code points; patronymic and deathPlace parts refuse any newline; control characters refused, and so are zero-width and bidi marks U+200B-200F, U+202A-202E, U+2066-2069, U+FEFF, line and paragraph separators and lone surrogates (tab and newline stay allowed in notes); an empty, null or whitespace-only value (spaces, tabs, newlines) removes the field; Cyrillic is refused in Polish values (U+0400-052F, U+1C80-1C8F, U+2DE0-2DFF, U+A640-A69F)"
+  },
+  "get": {
+    "request": {
+      "method": "GET",
+      "path": "/v1/family-tree/people/person_0001/details/edit?lang=en"
+    },
+    "response": {
+      "schema": "familyTree/details-edit@1",
+      "personId": "person_0001",
+      "language": "en",
+      "version": "6287b9a128906a2d6cacc0cf77537e5ba61db879952ada59ec96a48952781ea1",
+      "isLiving": true,
+      "fields": {
+        "patronymic": {
+          "state": "empty",
+          "value": null,
+          "polish": null,
+          "version": "c8463e352fdb5eb9e0ef49bf03efd8348c669a1106d95049b9fbcd362362e3af"
+        },
+        "notes": {
+          "state": "stale",
+          "value": "Outdated synthetic test note.",
+          "polish": "Notatka testowa <img src=x onerror=\"window.__xss=1\"> pozostaje zwykłym tekstem.",
+          "version": "49d0ae53d613c99ebb468045328da17c451618c72823cc43029e67f026035610"
+        },
+        "deathPlace": {
+          "state": "empty",
+          "value": null,
+          "polish": null,
+          "version": "c8463e352fdb5eb9e0ef49bf03efd8348c669a1106d95049b9fbcd362362e3af"
+        }
+      }
+    }
+  },
+  "put": {
+    "request": {
+      "method": "PUT",
+      "path": "/v1/family-tree/people/person_0001/details",
+      "body": {
+        "schema": "familyTree/details-write@1",
+        "language": "en",
+        "baseVersion": "6287b9a128906a2d6cacc0cf77537e5ba61db879952ada59ec96a48952781ea1",
+        "fields": {
+          "notes": "Synthetic corrected note."
+        },
+        "confirm": []
+      }
+    },
+    "response200": {
+      "schema": "familyTree/details-write-result@1",
+      "personId": "person_0001",
+      "language": "en",
+      "changedFields": [
+        "notes"
+      ],
+      "confirmedFields": [],
+      "unchanged": false,
+      "staleLanguages": [],
+      "edit": {
+        "schema": "familyTree/details-edit@1",
+        "personId": "person_0001",
+        "language": "en",
+        "version": "eee07588894b18ef43de50519bc61e16349d4c2e274c1138418e666d3b396296",
+        "isLiving": true,
+        "fields": {
+          "patronymic": {
+            "state": "empty",
+            "value": null,
+            "polish": null,
+            "version": "c8463e352fdb5eb9e0ef49bf03efd8348c669a1106d95049b9fbcd362362e3af"
+          },
+          "notes": {
+            "state": "current",
+            "value": "Synthetic corrected note.",
+            "polish": "Notatka testowa <img src=x onerror=\"window.__xss=1\"> pozostaje zwykłym tekstem.",
+            "version": "bbe8dc30c2a77ef476406632d30185d51cf130c1e48c2c78fed1a0109be02774"
+          },
+          "deathPlace": {
+            "state": "empty",
+            "value": null,
+            "polish": null,
+            "version": "c8463e352fdb5eb9e0ef49bf03efd8348c669a1106d95049b9fbcd362362e3af"
+          }
+        }
+      }
+    },
+    "confirmRequestBody": {
+      "schema": "familyTree/details-write@1",
+      "language": "en",
+      "baseVersion": "6287b9a128906a2d6cacc0cf77537e5ba61db879952ada59ec96a48952781ea1",
+      "fields": {},
+      "confirm": [
+        "notes"
+      ]
+    },
+    "removeRequestBody": {
+      "schema": "familyTree/details-write@1",
+      "language": "en",
+      "baseVersion": "6287b9a128906a2d6cacc0cf77537e5ba61db879952ada59ec96a48952781ea1",
+      "fields": {
+        "notes": null
+      }
+    },
+    "response409": {
+      "status": 409,
+      "body": {
+        "error": "version_conflict",
+        "edit": {
+          "schema": "familyTree/details-edit@1",
+          "personId": "person_0005",
+          "language": "pl",
+          "version": "1fc35dfc5fada2ef24c1e8bf1c5362f00f372f656b758124e28bea5af9f6171a",
+          "isLiving": false,
+          "fields": {
+            "patronymic": {
+              "state": "current",
+              "value": "Syntetyczny",
+              "polish": "Syntetyczny",
+              "version": "519203e22823f6aa5d434cacc86495cdd6f92553a875639dde7a2f265d15bfec"
+            },
+            "notes": {
+              "state": "current",
+              "value": "Synthetic note from the other editor.",
+              "polish": "Synthetic note from the other editor.",
+              "version": "c43b5556ef526418340a3bc8be683e661135e86a38d1e49e1e4a9238c78d2c34"
+            },
+            "deathPlace": {
+              "state": "current",
+              "value": {
+                "city": "Kraków",
+                "region": null,
+                "country": "Polska"
+              },
+              "polish": {
+                "city": "Kraków",
+                "region": null,
+                "country": "Polska"
+              },
+              "version": "48d7248391b766e82db80eab17b37c8d03f7b4dc0e8236e490e967fa70a65ba8"
+            }
+          }
+        }
+      },
+      "yourEditBase": {
+        "schema": "familyTree/details-edit@1",
+        "personId": "person_0005",
+        "language": "pl",
+        "version": "340e803ec1296f50faad0c4f7310cabfb29f7df5daeee4d24377d02d7e21b96a",
+        "isLiving": false,
+        "fields": {
+          "patronymic": {
+            "state": "empty",
+            "value": null,
+            "polish": null,
+            "version": "c8463e352fdb5eb9e0ef49bf03efd8348c669a1106d95049b9fbcd362362e3af"
+          },
+          "notes": {
+            "state": "empty",
+            "value": null,
+            "polish": null,
+            "version": "c8463e352fdb5eb9e0ef49bf03efd8348c669a1106d95049b9fbcd362362e3af"
+          },
+          "deathPlace": {
+            "state": "current",
+            "value": {
+              "city": "Kraków",
+              "region": null,
+              "country": "Polska"
+            },
+            "polish": {
+              "city": "Kraków",
+              "region": null,
+              "country": "Polska"
+            },
+            "version": "48d7248391b766e82db80eab17b37c8d03f7b4dc0e8236e490e967fa70a65ba8"
+          }
+        }
+      },
+      "differingFields": [
+        "patronymic",
+        "notes"
+      ]
+    }
+  },
+  "errors": [
+    {
+      "status": 400,
+      "error": "request_invalid",
+      "when": "Bad JSON, wrong schema, unknown key (a forged author included), bad language or person-less body"
+    },
+    {
+      "status": 401,
+      "error": "unauthorized",
+      "when": "No token or a bad token"
+    },
+    {
+      "status": 403,
+      "error": "forbidden",
+      "when": "Not an editor or admin (viewer, disabled, no membership, todo-only)"
+    },
+    {
+      "status": 403,
+      "error": "origin_not_allowed",
+      "when": "Origin outside the tree hosts, or for PUT outside the two site hosts"
+    },
+    {
+      "status": 404,
+      "error": "person_not_found",
+      "when": "Unknown person"
+    },
+    {
+      "status": 404,
+      "error": "not_found",
+      "when": "Details API not mounted"
+    },
+    {
+      "status": 409,
+      "error": "version_conflict",
+      "when": "Stored Details changed since baseVersion; the body carries the current edit state"
+    },
+    {
+      "status": 413,
+      "error": "request_too_large",
+      "when": "Body above 32 KiB"
+    },
+    {
+      "status": 422,
+      "error": "text_too_long",
+      "when": "A value above its limit"
+    },
+    {
+      "status": 422,
+      "error": "text_invalid",
+      "when": "Control character, newline in a single-line field, lone surrogate"
+    },
+    {
+      "status": 422,
+      "error": "cyrillic_in_polish",
+      "when": "Cyrillic in a Polish value"
+    },
+    {
+      "status": 422,
+      "error": "death_place_living",
+      "when": "deathPlace sent for a living person"
+    },
+    {
+      "status": 422,
+      "error": "not_stale",
+      "when": "confirm for a field that is not stale, or for Polish"
+    },
+    {
+      "status": 429,
+      "error": "rate_limited",
+      "when": "More than 20 writes a minute per account, or the shared limits"
+    },
+    {
+      "status": 503,
+      "error": "editing_off",
+      "when": "The details write flag (or the tree write API) is off"
+    },
+    {
+      "status": 503,
+      "error": "unavailable",
+      "when": "Source documents unreadable or Firestore failed"
+    }
+  ]
+}

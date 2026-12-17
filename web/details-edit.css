@@ -1,0 +1,86 @@
+/* Editing the Details of a person on the site (STORY-045; design-rules.md, "Editing Details on the site (STORY-045)"). Requested only together with
+   web/details-edit.js: a guest, a viewer and a page with the switch off never load it. One form in the panel of Details: on a phone a full-screen
+   editor with its own bar (Anuluj / Edycja / Zapisz) at the top, on a desktop a sticky bar at the bottom of the panel. Targets are 44 px or more,
+   fields 48 px high with 16 px text (no zoom of the page on a phone), long text wraps and is never clipped. */
+.person-dialog.details-editing #person-details{display:none}
+.person-dialog.details-editing .person-status:not([hidden]){margin:0}
+#edit-details{min-height:44px;min-width:44px}
+.details-editor{display:flex;flex-direction:column;min-width:0;max-width:100%}
+.details-editor [hidden]{display:none!important}
+.details-editor *{overflow-wrap:anywhere}
+.de-body{padding:25px 26px 8px;min-width:0;display:flex;flex-direction:column}
+.de-heading{margin:0 0 4px;font-size:27px;line-height:1.25}
+.de-person{margin:0 0 12px;font-size:15px;color:var(--muted);line-height:1.4}
+.de-strip{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.de-lang{min-height:44px;min-width:48px;padding:6px 12px;font-weight:600}
+.de-lang[aria-pressed="true"]{background:#e3eedd;border-color:#56795d;color:#24422e}
+.de-line{margin:0 0 14px;font-size:14px;line-height:1.5;color:#355c3d}
+.de-wait{margin:8px 0;font-size:14px;color:var(--muted)}
+.de-banner{margin:0 0 14px;padding:12px 14px;border-left:3px solid #b14a33;background:#fff1e9;color:#863c2d;font-size:14px;line-height:1.5}
+.de-banner[role="status"]{border-left-color:#56795d;background:#edf3e8;color:#355c3d}
+.de-banner-text{margin:0 0 6px}
+.de-banner-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.de-banner-actions button,.de-clash button,.de-keep,.de-leave button,.de-cancel,.de-save{min-height:44px;min-width:44px}
+.de-summary{margin:0 0 12px;padding:10px 14px;border-left:3px solid #b14a33;background:#fff1e9;color:#863c2d;font-size:14px;font-weight:600}
+.de-group{margin:0 0 12px;padding:0;border:0;min-width:0}
+.de-group>legend{padding:0;margin:0 0 10px;font-size:13px;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted)}
+.de-field{margin:0 0 20px;min-width:0;max-width:36rem}
+.de-place{margin:0;padding:0;border:0;min-width:0}
+.de-field-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0 0 6px;padding:0}
+.de-label{font-size:14px;font-weight:700;color:#2a3d2e;padding:0}
+.de-sublabel{display:block;margin:0 0 4px;font-size:13px;color:#506652}
+.de-subfield{margin:0 0 10px}
+.de-mark{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 4px;border-radius:12px;border:1px solid currentColor;font-size:14px;font-weight:700;line-height:1}
+.de-mark[data-state="current"]{color:#3d6b46}
+.de-mark[data-state="stale"]{color:#8a5a12}
+.de-mark[data-state="empty"]{color:#3f4d42;border-width:2px}
+.de-chip{display:inline-block;padding:3px 9px;border-radius:12px;background:#fbf1da;color:#6b4e12;font-size:12.5px;line-height:1.4}
+.de-input{display:block;width:100%;min-height:48px;padding:10px 12px;font:inherit;font-size:16px;line-height:1.4;color:inherit;background:#fff;border:1px solid #8c9b8e;border-radius:9px;box-sizing:border-box}
+.de-input:focus-visible,.de-lang:focus-visible,.de-details-focus:focus-visible,.details-editor button:focus-visible{outline:3px solid #2f6b3f;outline-offset:2px}
+.de-textarea{min-height:176px;resize:vertical}
+.de-input[readonly]{background:#f2f4f0;color:#506652}
+.de-input.de-invalid{border:2px solid #b14a33}
+.de-help{margin:6px 0 0;font-size:13px;color:#6b4e12;line-height:1.45}
+.de-error{margin:6px 0 0;font-size:13.5px;color:#863c2d;font-weight:600;line-height:1.45}
+.de-bang{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:9px;background:#b14a33;color:#fff;font-size:12px;font-weight:800}
+.de-counter{order:3;margin:6px 0 0;font-size:13px;color:#506652;text-align:right}
+.de-counter.de-over{color:#863c2d;font-weight:700}
+.de-polish{margin:8px 0 0;padding:8px 12px;border-radius:8px;background:#f0f2ee;border:1px dashed #9aa79c}
+.de-polish-label{margin:0 0 3px;font-size:12px;color:#506652}
+.de-polish-text{margin:0;font-size:14px;line-height:1.5;white-space:pre-wrap;color:#2a3d2e}
+.de-keep{margin-top:8px}
+.de-clash{display:grid;gap:8px;margin:10px 0 0}
+.de-clash-box{padding:8px 12px;border-radius:8px;border:1px solid #d7c9a4;background:#fffaf0}
+.de-clash-label{margin:0 0 3px;font-size:12px;font-weight:700;color:#6b4e12}
+.de-clash-text{margin:0;font-size:14px;line-height:1.5;white-space:pre-wrap}
+.de-leave{margin:0 0 14px}
+/* the bar: sticky at the bottom of the panel on a desktop (first in the DOM for the focus order, last by `order`) */
+.de-bar{order:99;position:sticky;bottom:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:12px 26px 16px;margin-top:10px;background:#fffefcf5;backdrop-filter:blur(8px);border-top:1px solid var(--border)}
+.de-bar .de-cancel{order:2;margin-left:auto}
+.de-bar .de-save{order:3;padding:9px 20px}
+.de-bar .de-save:disabled{opacity:1;background:#3f6450;border-color:#3f6450;color:#fff;cursor:wait}
+.de-bar .de-dirty{order:1;font-size:13px;color:#6b4e12;font-weight:600;min-width:0}
+.de-bar .de-bar-title{display:none}
+/* a phone: the full-screen editor; the bar of the panel gives way to the bar of the editor (the keyboard covers the bottom) */
+.mobile-view .person-dialog.details-editing .dialog-bar{display:none}
+.mobile-view .person-dialog.details-editing .person-status{padding-left:16px;padding-right:16px}
+.mobile-view .de-body{padding:16px 16px 28px}
+.mobile-view .de-heading{font-size:23px}
+.mobile-view .de-bar{order:-1;top:0;bottom:auto;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 8px;margin-top:0;padding:calc(6px + env(safe-area-inset-top)) 12px 6px;background:#fffefc;border-top:0;border-bottom:1px solid var(--border)}
+.mobile-view .de-bar .de-cancel{order:0;margin-left:0;grid-column:1}
+.mobile-view .de-bar .de-save{order:0;grid-column:3}
+.mobile-view .de-bar .de-bar-title{display:block;grid-column:2;grid-row:1;text-align:center;font-weight:700;font-size:16px;white-space:nowrap;overflow:hidden;overflow-wrap:normal;word-break:normal;text-overflow:clip;min-width:0}
+/* the bar says «Edycja», so the heading is not said twice: visually hidden, still the heading of the form and its focus target; under 360 px the bar has no title and the heading shows it */
+.mobile-view .de-heading{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.mobile-view .de-bar .de-dirty{display:none}
+.mobile-view .de-bar .de-save,.mobile-view .de-bar .de-cancel{grid-row:1}
+@media(max-width:359px){
+  .mobile-view .de-bar .de-bar-title{display:none}
+  .mobile-view .de-heading{position:static;width:auto;height:auto;margin:0 0 4px;overflow:visible;clip:auto;white-space:normal}
+}
+@media(max-width:380px){
+  .mobile-view .de-bar{padding-left:8px;padding-right:8px}
+  .mobile-view .de-bar .de-save{padding-left:12px;padding-right:12px}
+}
+@media(prefers-reduced-motion:reduce){.details-editor *{transition:none!important;animation:none!important}}
+@media(forced-colors:active){.de-mark,.de-chip,.de-polish,.de-clash-box{border:1px solid CanvasText}}

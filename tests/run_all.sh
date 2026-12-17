@@ -29,5 +29,7 @@ echo "== Likes on a family story: heart, errors, quick presses, one like per per
 echo "== Reduced guest snapshot in the browser: same view as the full one, years rules, request log, family mode, file:// package (STORY-040)"; "$PY" tests/test_guest_reduced_e2e.py
 echo "== Guest view: shield cards, painted paper, vines, zoom, keyboard, tooltip, fonts, contrast (STORY-039), calmer background and paper panel (STORY-044)"; "$PY" tests/test_guest_view_e2e.py
 echo "== E-mail and password sign-in panel: flag, panel, history, focus, geometry, texts, language in place, submit, accounts, enumeration, reset, revoke, sign-out, entry points (STORY-042)"; "$PY" tests/test_password_signin_e2e.py
+echo "== Details editing on the site: entry, save, languages, marks, unsaved text, conflict, failures, keyboard, widths (STORY-045)"; "$PY" tests/test_details_edit_e2e.py
+echo "== Details editing: contract copy, privacy of the snapshot and the package, documents (STORY-045)"; "$PY" tests/test_details_edit_contract.py; "$PY" tests/test_details_edit_privacy.py; "$PY" tests/test_details_edit_docs.py
 git diff --check
 echo "Все проверки пройдены."

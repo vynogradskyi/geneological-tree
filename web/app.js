@@ -84,6 +84,7 @@
   const viewArea=()=>{const left=$('generation-scale').offsetWidth;return {left,width:Math.max(1,viewport.clientWidth-left),centerX:(viewport.clientWidth+left)/2};};
   function updateGenerations(){generations.update(state);}
   personDialog.addEventListener('close',()=>{
+    if(detailsEditor)closeDetailsEditor();else paintEditEntry();  // the panel closed with the form open (not by the form): the text is gone, nothing is kept
     GenealogyStoryComments.reset();GenealogyStoryLikes.reset();  // the comments and the likes of a story live while it is open (STORY-037/038)
     if(storyPanel?.editor){const editor=storyPanel.editor;storyPanel.editor=null;editor.flush();editor.dispose();storyPanel.level=storyPanel.editFrom||'details';}  // the panel closed with the editor open: the draft is on the device, the form is gone
     if(storyPanel&&storyPanel.personId===null){const back=storyPanel.back;storyPanel=null;if(back==='add')tab?.focusAdd();else tab?.focusCard(back);return;}  // a story opened from the tab (STORY-036): the focus goes back to its card, the tree is not touched
@@ -240,6 +241,9 @@
      storyState: the stories of that person, {personId, token, status: pending|off|loading|ready|error, list, error};
      only here, in the memory of this page (not in G, the DOM between screens, or any storage of the browser). */
   let storyPanel=null,storyState=null,storiesToken=0;
+  /* The editor of the Details of a person (STORY-045, web/details-edit.js): its controller, whether its one history entry is on the stack, the number of
+     popstates of its own Back that are to be ignored, whether the language is being switched by it. See «Editing the Details» below. */
+  let detailsEditor=null,detailsHistory=false,detailsPops=0,detailsSwitching=false,detailsCode=null,detailsRestore=null;
   /* A fifth level (STORY-033): 'edit' — the editor of a new story or of a story of the author (web/story-editor.js), in the
      same panel. storyPanel.editor is its controller, editFrom the level it was opened from, opener what had the focus;
      storyPanel.story is the story the 'story' level shows when it is not in the list of the person (a story that was
@@ -316,8 +320,9 @@
     return p;
   }
   /* A person named elsewhere (a relative, the mini card of an author): the tree moves to the card, Details opens. */
-  function goToPerson(id){if(!people.has(id))return;if(storyPanel?.personId===null){showPersonInTree(id);return;}focusPerson(id,state.scale<.65?.9:state.scale);if(responsive.mobile)sheetReturn={x:state.x,y:state.y,scale:state.scale};openPerson(id);}
+  function goToPerson(id){if(!people.has(id))return;if(detailsEditor&&id!==detailsEditor.personId){detailsEditor.requestLeave(()=>goToPerson(id),'person');return;}if(storyPanel?.personId===null){showPersonInTree(id);return;}focusPerson(id,state.scale<.65?.9:state.scale);if(responsive.mobile)sheetReturn={x:state.x,y:state.y,scale:state.scale};openPerson(id);}
   function openPerson(id,{preserveView=false}={}){
+    if(detailsEditor&&id!==detailsEditor.personId){detailsEditor.requestLeave(()=>openPerson(id,{preserveView}),'person');return;}
     const previousScroll=personDialog.scrollTop,previousView={...state};
     if(!(preserveView&&storyPanel?.personId===id)){storyPanel={personId:id,level:'details',storyId:null,storyFrom:null,scroll:{}};startStories(id);}  // another person: Details first, the stories asked again
     onPersonView();detailsToken++;selectPerson(id);
@@ -325,11 +330,12 @@
     if(detail.loading)loadDetails(id);
     if(!personDialog.open){if(responsive.mobile)sheetReturn={x:state.x,y:state.y,scale:state.scale};personDialog.classList.remove('sheet-expanded');$('toggle-person-size').setAttribute('aria-expanded','false');personDialog.showModal();}if(responsive.mobile&&!personDialog.classList.contains('sheet-expanded')){const node=G.nodes[id],free=Math.max(120,viewport.clientHeight-personDialog.offsetHeight);state.x=viewport.clientWidth/2-(node.x+node.w/2)*state.scale;state.y=free/2-(node.y+node.h/2)*state.scale;transform();}personDialog.scrollTop=0;
     if(preserveView){Object.assign(state,previousView);transform();personDialog.scrollTop=previousScroll;}
-    $('announcer').textContent=t('Otwarta karta: {value}',{value:fullName(p)});I.dom(personDialog);
+    $('announcer').textContent=t('Otwarta karta: {value}',{value:fullName(p)});I.dom(personDialog);paintEditEntry();
   }
   /* Closing the panel while a story is being written: a new story keeps its draft (the 'close' event flushes it); a change
      with unsaved edits asks «Odrzucić zmiany?» first; nothing closes while the server is answering. */
   function closePanel(){
+    if(detailsEditor){detailsEditor.requestLeave(()=>personDialog.close(),'close');return;}  // unsaved text asks first (STORY-045)
     const editing=storyPanel?.level==='edit'&&storyPanel.editor;
     if(editing){if(storyPanel.editor.busy)return;if(storyPanel.editor.mode==='edit'&&storyPanel.editor.dirty()){storyPanel.editor.requestClose();return;}}
     personDialog.close();
@@ -372,6 +378,7 @@
   for(const select of languageSelectors){
     select.value=I.language;
     select.onchange=async()=>{
+      if(detailsEditor&&!detailsSwitching){const wanted=select.value;languageSelectors.forEach(other=>other.value=I.language);detailsEditor.requestLanguage(wanted);return;}  // unsaved text asks first (STORY-045)
       if(editor?.isDirty()){select.value=I.language;message(t('Najpierw zapisz lub anuluj edycję, aby zmienić język.'));return;}
       const wanted=select.value,token=++languageToken;
       languageSelectors.forEach(other=>other.value=wanted);
@@ -392,6 +399,7 @@
       refreshPanel();tab?.paint();paintViewSwitch();
       closeSearch();I.dom();GenealogySelfLink.refresh();
       signInPanel?.relabel();  // the open sign-in panel is relabelled in place (STORY-042)
+      detailsEditor?.languageChanged();  // the editor of Details reads the state of the new language (STORY-045)
     };
   }
   const search=$('person-search'),results=$('search-results');
@@ -564,6 +572,7 @@
       else if(!want)slot.replaceChildren();
       slot.hidden=!want;
     }
+    paintEditEntry();
     if(slots.length&&familyMode&&!familyAccount&&source)accountReady();
   }
   /* The self-link: the server links the account of the token (POST /me/link); its answer is the account from now on,
@@ -734,14 +743,133 @@
   let escHandled=false;
   // Escape in a story or the list goes one level back (owner decision 08.12.2026); in Details it closes the panel.
   personDialog.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&detailsEditor&&!event.defaultPrevented&&event.target.closest?.('dialog')===personDialog){event.preventDefault();markEscape();detailsEditor.escape();return;}  // STORY-045: a clean form closes, text typed asks, the box means «keep editing»
     if(event.key==='Escape')escHandled=false;  // a new Escape: only its own «cancel» may be swallowed
     if(event.key!=='Escape'||event.defaultPrevented||!storyPanel||storyPanel.level==='details'||event.target.closest?.('dialog')!==personDialog)return;
     event.preventDefault();escHandled=true;setTimeout(()=>{escHandled=false;},100);goBack();
   });
   personDialog.addEventListener('cancel',event=>{
+    if(detailsEditor){event.preventDefault();return;}
     if(escHandled){event.preventDefault();return;}
     if(storyPanel&&storyPanel.level!=='details'){event.preventDefault();goBack();}
   });
+
+  /* ---- Editing the Details of a person (STORY-045) ----
+     «Edytuj» in the bar of the panel (#edit-details) exists only for an account of the family mode that the server says may edit the tree (GET /me
+     canEditTree), with the switch of web/details-edit-flag.js on and on one of its hosts; for anybody else it is not in the DOM at all. The code of the
+     editor (web/details-write.js, web/details-edit.js, web/details-edit.css) is requested when «Edytuj» is pressed, never before. The form is one
+     sibling of #person-details (#details-edit-host) in the same panel; it opens with ONE history entry, so Back asks before text typed is lost. The right
+     is checked by the server at every save: a 403 asks /me again, and the text typed stays in the form until the panel is closed. Nothing typed is kept
+     in this page, the address or any storage of the browser. */
+  const canEditDetails=()=>{
+    const flag=window.GenealogyDetailsEditFlag;
+    return !!(flag&&flag.enabled===true&&Array.isArray(flag.hosts)&&flag.hosts.includes(location.hostname)&&familyMode&&source&&familyAccount?.known&&familyAccount.canEditTree);
+  };
+  function paintEditEntry(){
+    const existing=$('edit-details');
+    const want=!detailsEditor&&personDialog.open&&canEditDetails()&&storyPanel?.level==='details'&&storyPanel.personId!==null&&shown?.id===storyPanel.personId&&people.has(shown.id);
+    if(!want){existing?.remove();return;}
+    let button=existing;
+    if(!button){
+      button=document.createElement('button');button.type='button';button.id='edit-details';button.setAttribute('data-i18n-ignore','');
+      button.addEventListener('click',openDetailsEditor);$('close-person').before(button);
+    }
+    button.textContent=t('Edytuj');button.setAttribute('aria-label',t('Edytuj szczegóły: {value}',{value:fullName(people.get(shown.id))}));
+  }
+  function loadDetailsCode(){
+    if(window.GenealogyDetailsEdit&&window.GenealogyDetailsEditWrite)return Promise.resolve();
+    const load=src=>new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=src;script.onload=resolve;script.onerror=()=>reject(new Error(src));document.head.append(script);});
+    return detailsCode||=Promise.all([
+      new Promise((resolve,reject)=>{const link=document.createElement('link');link.rel='stylesheet';link.href='web/details-edit.css';link.onload=resolve;link.onerror=()=>reject(new Error('css'));document.head.append(link);}),
+      load('web/details-write.js').then(()=>load('web/details-edit.js'))
+    ]).catch(error=>{detailsCode=null;throw error;});
+  }
+  const staleAnswer=()=>new GenealogyDataSource.SourceError('network','Stale answer',{stale:true});
+  /* A refused read or write of the editor: a 403 asks the server whether the right of the account is still there (a 401 or 403 of /me ends the family mode as
+     for every other answer); the answer of the operation itself never does, so the text typed stays. A 403 that is not the end of the right is a server error. */
+  async function detailsFailure(current,error){
+    if(error?.stale||current!==source||!familyMode)return error;
+    if(error.type==='forbidden'){
+      try{
+        const value=await current.recheckAccount();
+        if(current===source&&familyMode&&value?.known){
+          familyAccount=Object.freeze({...value});paintWriteSlots();
+          if(value.canEditTree)return new GenealogyDataSource.SourceError('server','The right is still there',{status:403,code:error.code});
+        }
+      }catch(check){
+        if(!check?.stale&&current===source&&familyMode&&(check.type==='auth'||check.type==='forbidden'))familyFailure(check);
+      }
+    }
+    return error;
+  }
+  const pushDetailsEntry=()=>{try{history.pushState({detailsEdit:true},'');  /* a flag only: the address bar and the history never carry a person id */detailsHistory=true;}catch{}};
+  async function openDetailsEditor(){
+    if(detailsEditor||!canEditDetails()||!storyPanel||storyPanel.level!=='details'||!shown||shown.id!==storyPanel.personId)return;
+    const id=shown.id,current=source;
+    try{await loadDetailsCode();}
+    catch{message(t('Nie udało się wczytać edytora. Spróbuj ponownie.'));return;}
+    if(detailsEditor||current!==source||!familyMode||!personDialog.open||shown?.id!==id||!canEditDetails())return;
+    detailsRestore={expanded:personDialog.classList.contains('sheet-expanded'),label:$('toggle-person-size').textContent};
+    detailsEditor=GenealogyDetailsEdit.open({page:detailsPage(current,id),personId:id,name:fullName(people.get(id)),language:I.language});
+    $('person-details').after(detailsEditor.element);
+    personDialog.classList.add('details-editing');
+    if(responsive.mobile){personDialog.classList.add('sheet-expanded');$('toggle-person-size').setAttribute('aria-expanded','true');$('toggle-person-size').textContent=t('Zwiń');}  // full screen on a phone
+    pushDetailsEntry();paintEditEntry();personDialog.scrollTop=0;
+  }
+  function closeDetailsEditor(){
+    const editor=detailsEditor;
+    if(!editor)return;
+    detailsEditor=null;editor.dispose();editor.element.remove();
+    personDialog.classList.remove('details-editing');
+    if(detailsRestore){
+      if(!detailsRestore.expanded){personDialog.classList.remove('sheet-expanded');$('toggle-person-size').setAttribute('aria-expanded','false');$('toggle-person-size').textContent=detailsRestore.label;}
+      detailsRestore=null;
+    }
+    if(detailsHistory){detailsHistory=false;detailsPops++;try{history.back();}catch{detailsPops--;}setTimeout(()=>{detailsPops=Math.max(0,detailsPops-1);},1000);}  // the entry of the form goes; its popstate is not a Back of the person
+    paintEditEntry();
+  }
+  window.addEventListener('popstate',()=>{
+    if(detailsPops>0){detailsPops--;return;}
+    if(detailsEditor&&detailsHistory){detailsHistory=false;detailsEditor.popped();}
+  });
+  async function switchLanguage(lang){
+    const select=$('person-language-select');detailsSwitching=true;
+    try{select.value=lang;await select.onchange();}finally{detailsSwitching=false;}
+  }
+  /* A sign-in again without a reload: the Google pop-up, as at the first sign-in (a result for the same account changes nothing else). With the
+     e-mail and password panel on there is no pop-up: the family mode ends with the usual message and the panel is there (the text is lost, nothing was kept). */
+  async function reauthenticate(){
+    if(!session||!familyMode)throw new GenealogyDataSource.SourceError('auth','Not in the family mode');
+    if(passwordSignIn){leaveFamily('auth');throw new GenealogyDataSource.SourceError('auth','Signed out');}
+    if(!session.ready)await session.prepare();
+    await session.signInNow();session.markSignedIn();
+  }
+  function detailsSaved(current,id,result,text,stay){
+    if(current!==source||!familyMode)return;
+    current.forgetDetails(id);  // the next reading of Details is the server's, not the kept answer
+    if(!stay)closeDetailsEditor();
+    if(storyPanel?.personId===id&&storyPanel.level==='details'){fillDetails(id,{loading:true});loadDetails(id);}
+    if(text){message(text);if(personDialog.open)$('export-message').hidden=true;}  // the panel says it in its own status line; the page toast under the modal would only repeat it
+    if(!stay){personDialog.scrollTop=0;$('person-status').scrollIntoView({block:'start'});$('edit-details')?.focus({preventScroll:true});}  // the answer is seen where the editor was
+  }
+  function detailsPage(current,id){
+    const run=async work=>{
+      if(current!==source||!familyMode)throw staleAnswer();
+      try{return await work();}
+      catch(error){throw await detailsFailure(current,error);}
+    };
+    return {
+      language:()=>I.language,
+      load:(personId,lang)=>run(()=>current.detailsEdit(personId,lang)),
+      save:(personId,body)=>run(()=>current.saveDetails(personId,body)),
+      saved:(result,{message:text,stay})=>detailsSaved(current,id,result,text,stay),
+      close:(reason,after)=>{closeDetailsEditor();$('edit-details')?.focus({preventScroll:true});after?.();},
+      switchLanguage,
+      restoreEntry:()=>pushDetailsEntry(),
+      signIn:reauthenticate,
+      escapeHandled:markEscape
+    };
+  }
 
   /* ---- Writing a story (STORY-033) ----
      «+ Dodaj historię» opens the editor (web/story-editor.js) in the same panel as a fifth level; «Edytuj» of a story
@@ -1045,6 +1173,12 @@
   function readHash(){
     if(!storiesOn()||!viewReady)return;
     const parsed=GenealogyStoriesTab.parseHash(location.hash);
+    if(parsed&&detailsEditor&&!detailsEditor.disposed&&detailsEditor.dirty()){  // a view switch by the address with text typed asks like every other exit (STORY-045)
+      const target=location.hash;
+      try{history.replaceState(history.state,'',hashPath());}catch{}
+      detailsEditor.requestLeave(()=>setTimeout(()=>{try{history.replaceState(null,'',hashPath()+target);}catch{}readHash();},350),'view');  // after the entry of the form has gone back
+      return;
+    }
     if(!parsed){if(view==='stories')showTree();return;}
     const ids=sanitizeFilter(parsed.people);
     const same=view==='stories'&&tab&&JSON.stringify(tab.filter())===JSON.stringify(ids);
@@ -1123,7 +1257,7 @@
   // Observation for the browser tests only: tests/family_mock.py defines the test hooks object before the page starts;
   // nothing of the site defines it (tests/test_hosted_build.py), so the published page exposes nothing.
   const hooks=window.GENEALOGY_TEST_HOOKS;  // a plain object only: an element with that id (DOM clobbering) is not it
-  if(hooks&&typeof hooks==='object'&&!(hooks instanceof Node)&&Object.getPrototypeOf(hooks)===Object.prototype)Object.assign(hooks,{account,accountReady,mePause:ME_PAUSE,requestTimeout:milliseconds=>{testTimeout=milliseconds;source?.transport?.limitTo?.(milliseconds);},signInReady:()=>!!session?.ready});
+  if(hooks&&typeof hooks==='object'&&!(hooks instanceof Node)&&Object.getPrototypeOf(hooks)===Object.prototype)Object.assign(hooks,{account,accountReady,openPerson:goToPerson,mePause:ME_PAUSE,requestTimeout:milliseconds=>{testTimeout=milliseconds;source?.transport?.limitTo?.(milliseconds);},signInReady:()=>!!session?.ready});
   const signInButton=$('family-sign-in'),guestSignIn=$('guest-sign-in');
   /* STORY-042: with the switch on, the sign-in buttons open the one sign-in panel (Google first, then e-mail and password); with it off they start the
      Google pop-up at once, as before, and no panel exists (web/sign-in-flag.js). */
@@ -1147,6 +1281,7 @@
   /* Forget what is shown: dialogs, Details, the search, the portraits (their object URLs go with the source). */
   function clearPage(){
     detailsToken++;enlargeToken++;languageToken++;
+    closeDetailsEditor();  // the form and its text go with the page of the family (STORY-045)
     personDialog.close();photoDialog.close();$('full-photo').removeAttribute('src');$('full-photo').alt='';
     $('person-details').replaceChildren();shown=null;clearSources();
     if(storyPanel?.editor){storyPanel.editor.flush();storyPanel.editor.dispose();}  // the draft of a new story stays on the device unless the account is leaving (drafts.unbind)
@@ -1157,7 +1292,7 @@
     if(leftTab&&GenealogyStoriesTab.parseHash(location.hash)){try{history.replaceState(null,'',hashPath());}catch{}}
     search.value='';closeSearch();results.replaceChildren();
     portraitState.clear();portraits.reset();hideLoadError();
-    familyAccount=null;GenealogySelfLink.unbind();GenealogyMiniCard.unbind();document.querySelectorAll('.mini-card,.mini-member').forEach(element=>element.remove());
+    familyAccount=null;$('edit-details')?.remove();GenealogySelfLink.unbind();GenealogyMiniCard.unbind();document.querySelectorAll('.mini-card,.mini-member').forEach(element=>element.remove());
   }
   /* Nothing of the tree stays in the page while only the message is shown. */
   function blank(){

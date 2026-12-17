@@ -17,6 +17,8 @@
                                (family mode only) one story and its writing, STORY-033
      uploadStoryPhoto(fileId, file, type, {onProgress, signal}), discardStoryPhoto(fileId), storyPhotoBlob(storyId, photo, kind)
                                (family mode only) the photos of a story in Cloud Storage, STORY-034
+     detailsEdit(id, lang), saveDetails(id, body)
+                               (family mode only) the state of the editable Details fields and their writing, STORY-045
      thumbBlob(portrait)       the thumbnail of a portrait, as a Blob
      originalUrl(portrait)     the address of the full-size portrait (or originalBlob(portrait): the portrait as a Blob)
    and throws SourceError (type: network | server | rate | auth | forbidden | notfound | corrupt | conflict | validation |
@@ -189,6 +191,13 @@ window.GenealogyDataSource = (() => {
       catch (error) { throw session.closed ? stale() : error; }
       if (session.closed) throw stale();
       return value;
+    }
+    /* Editing the Details of a person (STORY-045): the state of the three fields for the editor and the write, never cached or shared.
+       The Details view the page keeps is dropped after a write (forgetDetails), so the next opening reads the new text. */
+    detailsEdit(id, lang) { return this.guarded('detailsEdit', id, lang); }
+    saveDetails(id, body) { return this.guarded('saveDetails', id, body); }
+    forgetDetails(id) {
+      for (const key of [...this.session.promises.keys()]) if (key.startsWith('details:') && key.endsWith(`:${id}`)) { this.session.promises.delete(key); this.session.values.delete(key); }
     }
     story(id) { return this.guarded('story', id); }
     createStory(body) { return this.guarded('createStory', body); }

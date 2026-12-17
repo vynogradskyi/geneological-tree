@@ -236,6 +236,70 @@ window.GenealogyFamilySource = (() => {
     };
     const oneStory = async id => storyCall(storyPath(id), {}, 'story');
 
+    /* Editing the Details of a person (STORY-045, contract familyTree/details-contract@1): GET /people/<id>/details/edit?lang= gives the state of
+       the three fields (editors and admins only), PUT /people/<id>/details writes the changed ones. Never cached, no ETag. The failures are
+       SourceErrors: 409 conflict (`code` version_conflict, `edit`: the current state), 422 validation (`code` of the server), 503 server
+       with `code` editing_off, 413 toolarge, 429 rate, 403 forbidden, 401 auth, 404 notfound, no answer network. */
+    const detailsPath = (id, tail) => {
+      if (typeof id !== 'string' || !PERSON.test(id)) throw new SourceError('notfound', 'Not a person of the tree');
+      return `/people/${encodeURIComponent(id)}/details${tail}`;
+    };
+    const HASH = /^[0-9a-f]{64}$/, EDIT = 'familyTree/details-edit@1', EDIT_FIELDS = ['patronymic', 'notes', 'deathPlace'], PLACE_PARTS = ['city', 'region', 'country'];
+    const optionalText = value => value === null || (typeof value === 'string' && value.length > 0);
+    const placeValue = value => value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).sort().join() === [...PLACE_PARTS].sort().join() && PLACE_PARTS.every(part => optionalText(value[part]));
+    const fieldValue = (name, value) => (name === 'deathPlace' ? value === null || placeValue(value) : optionalText(value));
+    /* familyTree/details-edit@1 ($defs/editView), checked field by field and frozen: a page never edits a state it does not understand. */
+    function editView(value, personId, language) {
+      const fields = value?.fields;
+      const ok = value && typeof value === 'object' && value.schema === EDIT && value.personId === personId && (language === undefined || value.language === language)
+        && LANGUAGES.includes(value.language) && typeof value.version === 'string' && HASH.test(value.version) && typeof value.isLiving === 'boolean'
+        && fields && typeof fields === 'object' && Object.keys(fields).sort().join() === [...EDIT_FIELDS].sort().join()
+        && EDIT_FIELDS.every(name => {
+          const field = fields[name];
+          return field && typeof field === 'object' && ['current', 'stale', 'empty'].includes(field.state) && typeof field.version === 'string' && HASH.test(field.version)
+            && fieldValue(name, field.value) && fieldValue(name, field.polish);
+        });
+      if (!ok) throw new SourceError('corrupt', 'Not an edit state of Details');
+      const copy = item => (item && typeof item === 'object' ? Object.freeze({...item}) : item);
+      return Object.freeze({schema: EDIT, personId: value.personId, language: value.language, version: value.version, isLiving: value.isLiving,
+        fields: Object.freeze(Object.fromEntries(EDIT_FIELDS.map(name => [name, Object.freeze({state: fields[name].state, value: copy(fields[name].value), polish: copy(fields[name].polish), version: fields[name].version})])))});
+    }
+    async function detailsFailure(response, path) {
+      let body = null;
+      try { body = await response.json(); } catch {}
+      const status = response.status, code = typeof body?.error === 'string' ? body.error : null;
+      if (status === 409) {
+        let edit = null;
+        try { edit = editView(body?.edit, body?.edit?.personId); } catch {}
+        return new SourceError('conflict', `HTTP 409: ${path}`, {status, code: 'version_conflict', edit});
+      }
+      const type = status === 400 || status === 422 ? 'validation' : status === 413 ? 'toolarge' : typeOf(status);
+      return new SourceError(type, `HTTP ${status}: ${path}`, {status, code});
+    }
+    async function detailsCall(path, init) {
+      stats.api++;
+      const text = await send(api + PREFIX + path, {Accept: 'application/json', ...(init.body ? {'Content-Type': 'application/json'} : {})}, 'api', init, async response => {
+        if (!response.ok) throw await detailsFailure(response, path.split('?')[0].replace(/person_[0-9]{4,}/, '{id}'));
+        try { return await response.text(); } catch (error) { throw cut('The answer', error); }
+      });
+      try { return JSON.parse(text); } catch (error) { throw new SourceError('corrupt', 'Not JSON: details edit', {cause: error}); }
+    }
+    async function detailsEdit(id, lang) {
+      if (!LANGUAGES.includes(lang)) throw new SourceError('validation', 'Not a language', {code: 'request_invalid'});
+      return editView(await detailsCall(detailsPath(id, `/edit?lang=${lang}`), {}), id, lang);
+    }
+    const RESULT = 'familyTree/details-write-result@1';
+    async function saveDetails(id, body) {
+      const path = detailsPath(id, '');
+      if (!body || typeof body !== 'object') throw new SourceError('validation', 'Not a write', {code: 'request_invalid'});
+      const value = await detailsCall(path, {method: 'PUT', body: JSON.stringify(body)});
+      const names = list => Array.isArray(list) && list.every(name => EDIT_FIELDS.includes(name));
+      if (!value || value.schema !== RESULT || value.personId !== id || !names(value.changedFields) || !names(value.confirmedFields) || typeof value.unchanged !== 'boolean'
+        || !Array.isArray(value.staleLanguages) || !value.staleLanguages.every(lang => ['ru', 'en', 'uk'].includes(lang))) throw new SourceError('corrupt', 'Not a Details write result');
+      return Object.freeze({changedFields: [...value.changedFields], confirmedFields: [...value.confirmedFields], unchanged: value.unchanged,
+        staleLanguages: [...value.staleLanguages], edit: editView(value.edit, id, body.language)});
+    }
+
     /* The comments of a story (STORY-037): oldest first, at most COMMENT_LIMIT. Never cached, no ETag. The answer of a create is
        the comment and the number of comments now (201, or 200 for a repeat of the same one); of a delete the number now. */
     const commentsPath = id => `${storyPath(id)}/comments`;
@@ -388,6 +452,8 @@ window.GenealogyFamilySource = (() => {
       stories,
       allStories,
       story: oneStory,
+      detailsEdit,
+      saveDetails,
       createStory,
       updateStory,
       deleteStory,

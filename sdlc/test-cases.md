@@ -415,3 +415,32 @@ Synthetic data only: the 12-card tree of `tests/test_guest_view_e2e.py` and a 5-
 | TC-STORY-044-09 | Every added or changed selector starts with `body.guest-view`; no print rules; guest print equals screen | As written | Yes (`test_guest_view.cjs` and `test_TC_STORY_044_09_...`) |
 | TC-STORY-044-10 | Full `sh tests/run_all.sh` | Green | Yes |
 | TC-STORY-044-11 | Real 62-card tree: spread, vine/halo, performance trace, the designer's look | Per the card | NOT performed (manual) |
+
+## 29. Editing Details on the site (STORY-045)
+
+Synthetic data only: the 12-person mock of `tests/family_mock.py` with the accounts `editor`, `editor2` and a viewer. The platform side (cases 02, 04, 07, 08, 09, 12, 17, 18, 19, 25) is tested in the platform repository; the byte comparison of the contract copy is TC-STORY-045-31. Tests: `tests/test_details_edit_e2e.py`, `tests/test_details_write.cjs`, `tests/test_details_edit_contract.py`, `tests/test_details_edit_privacy.py`, `tests/test_details_edit_docs.py`.
+
+| ID | Check | Expected | Automatic |
+|---|---|---|---|
+| TC-STORY-045-01 | An editor saves a field; the request equals the contract; only changed fields; removal; no cache after a write | One PUT with `baseVersion`, the changed fields and `confirm`; Details show the new text | Yes (`test_TC_STORY_045_01_...` in e2e and cjs) |
+| TC-STORY-045-03 | Entry: the button, its accessible name, only family mode, editor and flag; guest and viewer | Button only for an editor in the family mode with the flag on | Yes |
+| TC-STORY-045-05 | The server says 403 (rights withdrawn) | The account is rechecked; no button after that; typed text stays on screen | Yes |
+| TC-STORY-045-06 | Sign-out or expired session during editing | The form closes without a request; "Sesja wygasła" with a sign-in button on 401; text stays | Yes |
+| TC-STORY-045-07, 08, 09 | Server refusals 404, 413, 422 with codes | Matching text per code and field; no loss of text | Yes (UI part; the server part is platform's) |
+| TC-STORY-045-10 | Limits at the boundary, normalisation, no Cyrillic in Polish, control characters | Refused before the request where the site can know; the server answer is shown otherwise | Yes |
+| TC-STORY-045-11 | Payloads: no markup interpreted, no field outside the contract, no forged author | Plain text only; the request has no author | Yes |
+| TC-STORY-045-13 | Privacy: guest snapshot, manifest, ZIP, package and PDF input have no Details; `Data/` unchanged; Git has only code, tests and synthetic fixtures | As written | Yes (`test_details_edit_privacy.py`) |
+| TC-STORY-045-15 | The site flag: default off, hosts, off means no button and no editor request | As written | Yes |
+| TC-STORY-045-16 | A guest makes no request and loads no editor module before "Войти" | Empty request log | Yes |
+| TC-STORY-045-20 | Each failure kind has its own text and retry: offline, rate, too large, off, server error | Typed text is kept | Yes |
+| TC-STORY-045-21 | Geometry at 320x700, 390x844, 430x900, 844x390, 1280x800 in PL/RU/EN/UK, long text, every state | No horizontal scroll, targets 44 px, fields 48 px with 16 px text, Save reachable | Yes (a look on real phones: manual, NOT performed) |
+| TC-STORY-045-22 | Keyboard: order of focus, Esc, Enter in a field, focus return, labels | As written | Yes (a screen reader: manual, NOT performed) |
+| TC-STORY-045-23 | Structure: group, labels, marks, counter, death place hidden for the living | As written | Yes |
+| TC-STORY-045-25 | Site step: an edit is in the export of the database and the import helpers read it back | `test_details_edit_privacy.py` (the real Firestore write and export are the platform emulator's test) | Yes (site step only) |
+| TC-STORY-045-27 | Unsaved text: language, person, close, Esc, Back, reload prompt | The inline box with three answers; Back keeps one history entry | Yes |
+| TC-STORY-045-28 | Conflict 409: untouched fields follow the server, typed stay, a clash shows both | As written | Yes |
+| TC-STORY-045-29, 31 | Four languages, marks as characters, stale confirmation; the contract mirror | As written | Yes |
+| TC-STORY-045-30 | Whole-person token, lost-update and repeated save | Second save uses the new `baseVersion` | Yes |
+| TC-STORY-045-32 | Documents: rules, AGENTS.md, project profile, design rules, deploy, cases, status, history | As written; no limit numbers in `rules.md` | Yes (`test_details_edit_docs.py`) |
+| TC-STORY-045-14 | Dropped by the owner | - | - |
+| TC-STORY-045-26 | Real phones, Safari and a screen reader | NOT performed (the owner's manual check) | No |
