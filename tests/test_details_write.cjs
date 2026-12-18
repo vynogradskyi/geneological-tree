@@ -209,10 +209,10 @@ test('test_TC_STORY_045_01_adapter_never_caches_and_drops_the_details_view_after
   const late=held.detailsEdit('person_0001','pl');held.reset();release(contract.get.response);const error=await rejects(late,'network');assert.equal(error.stale,true);
 });
 
-test('test_TC_STORY_045_15_the_flag_file_is_off_and_names_only_the_two_site_hosts',()=>{
+test('test_TC_STORY_045_15_the_flag_file_is_on_and_names_only_the_two_site_hosts',()=>{
   const sandbox={window:{}};vm.createContext(sandbox);vm.runInContext(read('web/details-edit-flag.js'),sandbox);
   const flag=sandbox.window.GenealogyDetailsEditFlag;
-  assert.equal(flag.enabled,false);  // the production value of this story: the owner turns it on last
+  assert.equal(flag.enabled,true);  // on since 18.12.2026: the owner's last step of STORY-045
   same(flag.hosts,['family-tree.vynogradskyi.com','familytree-9505c.web.app']);
 });
 

@@ -853,7 +853,7 @@ class States(Edit):
 
     # TC-STORY-045-15: the switches
     def test_TC_STORY_045_15_site_flag_off_has_no_entry_no_module_no_write(self):
-        ui = self.editor_page('editor', flag=None)  # the real file of the site: off
+        ui = self.editor_page('editor', flag=False)  # the switch off (fixed by the mock, not the production file)
         self.open_person(ui)
         self.assertEqual(ui.page.locator('#edit-details').count(), 0)
         self.assertEqual(ui.page.get_by_role('button', name=re.compile('Edytuj')).count(), 0)
