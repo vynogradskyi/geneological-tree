@@ -147,7 +147,7 @@ class DetailsEditPrivacyTest(unittest.TestCase):
                     self.assert_clean('zip:' + name, package.read(name).decode('utf-8'))
         self.assert_clean('payload', json.dumps(payload, ensure_ascii=False))  # the PDF input
         flag = (site / 'web/details-edit-flag.js').read_text(encoding='utf-8')
-        self.assertIn('enabled:false', flag.replace(' ', ''))  # the shipped switch is off
+        self.assertIn('enabled:true', flag.replace(' ', ''))  # the shipped switch is on since 18.12.2026 (owner step of STORY-045)
 
     def test_TC_STORY_045_25_an_edit_of_the_site_in_the_export_is_read_by_the_import_helpers(self):
         """The site step of TC-25: what an editor saved is in the export of the database (the bundle) and the helpers of the tree repository read it

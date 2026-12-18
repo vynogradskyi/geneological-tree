@@ -40,7 +40,7 @@ whole-person `version` (the Polish and the edited-language Details), the same li
 409 version_conflict with the current state, 413, 422 text_too_long | text_invalid | cyrillic_in_polish | death_place_living | not_stale, 429
 rate_limited, 503 editing_off while `details_write_enabled` is False), `confirm` marks a stale translation current, an unchanged write is 200 with
 `unchanged` and no audit. A write changes the Details views the page reads next (a reload shows the new value); `details_audit` holds one record
-per successful write (names and counts only, never the text). `details_flag` (None: the real file of the site, off; True/False: forced, with the
+per successful write (names and counts only, never the text). `details_flag` (None or False: off, True: on, fixed by the mock whatever the production file says; with the
 host of the test among `hosts`) replaces web/details-edit-flag.js. `seed_details()` and `set_polish()` build the cases (stale, empty, a change by
 another editor).
 `write_faults` (a FIFO list) makes the next writes fail: 'abort' (no network) or (status, body); `hold('api', '/stories',
@@ -221,7 +221,7 @@ class FamilyMock:
         self.details = {}            # STORY-045: personId -> {'pl': {field: value}, lang: {'values': {...}, 'source': {...}}} (built from the views on first use)
         self.details_audit = []      # one record per successful write: names and counts only
         self.details_write_enabled = True   # False: PUT answers 503 editing_off (the platform flag), GET edit still works
-        self.details_flag = None     # the switch file of the site: None = the real file (off), True / False = forced
+        self.details_flag = None     # the switch file of the site as the test sees it: None / False = off, True = on, 'other-host' = on for another host
         self.details_rate = {}       # uid -> PUTs that reached the write (the limit of the contract: writesPerMinute)
         self.log = []
         self.api_fault = None        # callable(path) -> (status, body) or None
@@ -322,7 +322,7 @@ class FamilyMock:
             if url.endswith('/web/sign-in-flag.js'):  # STORY-042: the switch of the e-mail/password sign-in; fixed per test so the tests do not depend on the production value of the file
                 flag = 'true' if getattr(self, 'password_flag', False) else 'false'
                 return route.fulfill(status=200, content_type='application/javascript', body='window.GenealogySignInFlag = {emailPassword: %s};' % flag)
-            if url.endswith('/web/details-edit-flag.js') and self.details_flag is not None:  # STORY-045: fixed per test; the real file is off
+            if url.endswith('/web/details-edit-flag.js'):  # STORY-045: fixed per test (None = off), so the tests do not depend on the production value of the file
                 hosts = json.dumps(['other.example'] if self.details_flag == 'other-host' else [urlsplit(url).hostname, 'family-tree.vynogradskyi.com', 'familytree-9505c.web.app'])
                 return route.fulfill(status=200, content_type='application/javascript', body='window.GenealogyDetailsEditFlag = {enabled: %s, hosts: %s};' % ('true' if self.details_flag else 'false', hosts))
             if url.endswith('/web/vendor/firebase-auth.js') and getattr(self, 'stub_sdk', True):
