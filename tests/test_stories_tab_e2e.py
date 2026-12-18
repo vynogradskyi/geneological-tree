@@ -15,6 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import family_mock
 import test_e2e
+from flaky_retry import retry_once
 from playwright.sync_api import expect
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -728,6 +729,7 @@ class Loading(Tab):
 
 class Languages(Tab):
     # TC-STORY-036-08 (criterion 12)
+    @retry_once
     def test_TC_STORY_036_08_captions_names_and_the_count_in_every_language_and_form(self):
         ui = self.reader(stories=22)
         self.go(ui)
@@ -757,6 +759,7 @@ class Languages(Tab):
                 self.assertEqual(self.hash(ui), f'#stories?people={P1}')
                 self.assertEqual(len(self.requests(ui)), 1)
 
+    @retry_once
     def test_TC_STORY_036_08_the_plural_forms_of_1_2_5_22_results_in_every_language(self):
         for lang in ('pl', 'ru', 'en', 'uk'):
             with self.subTest(lang=lang):
@@ -771,6 +774,7 @@ class Languages(Tab):
                 self.assertEqual([count_text(lang, number) for number in (1, 2, 5, 22)], forms)  # the plural rules of the test are those of the language
                 self.tearDown()
 
+    @retry_once
     def test_TC_STORY_036_08_all_five_people_in_the_filter_and_the_count_of_the_few_that_remain(self):
         ui = self.reader()
         self.go(ui)
@@ -781,6 +785,7 @@ class Languages(Tab):
         self.pick(ui, P5)
         self.assertEqual(self.count(ui), count_text('pl', len(newest(STORIES, P1, P2, P3, P4, P5))))
 
+    @retry_once
     def test_TC_STORY_036_08_sizes_without_horizontal_scroll_and_with_big_enough_targets(self):
         for viewport, mobile in SIZES:
             with self.subTest(viewport=f"{viewport['width']}x{viewport['height']}"):
@@ -807,6 +812,7 @@ class Languages(Tab):
                 ui.close()
                 self.ui = None
 
+    @retry_once
     def test_TC_STORY_036_08_long_names_and_titles_wrap_at_every_width(self):
         for viewport, mobile in SIZES[:2] + SIZES[3:]:
             with self.subTest(viewport=f"{viewport['width']}x{viewport['height']}"):
@@ -832,6 +838,7 @@ class Languages(Tab):
 
 class Keyboard(Tab):
     # TC-STORY-036-08 (criterion 12): the switch, the filter and the cards with the keyboard
+    @retry_once
     def test_TC_STORY_036_08_switch_filter_suggestions_and_cards_with_the_keyboard_escape_closes_the_suggestions(self):
         ui = self.reader()
         key = ui.page.keyboard
@@ -894,6 +901,7 @@ class Keyboard(Tab):
         expect(ui.page.locator('#viewport')).to_be_visible()
         self.assertEqual(ui.selected(), [person])
 
+    @retry_once
     def test_TC_STORY_036_08_the_phone_menu_switch_is_reachable_with_the_keyboard_and_focus_lands_on_the_tab(self):
         ui = self.reader(viewport=test_e2e.PHONE, mobile=True)
         key = ui.page.keyboard

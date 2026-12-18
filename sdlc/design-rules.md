@@ -234,7 +234,7 @@ Owner's requirement of 26.11.2026, STORY-009 in [backlog.md](backlog.md); target
 
 ## Contact details
 
-Owner's decision of 26.11.2026, STORY-010 in [backlog.md](backlog.md): a section in Details and the editor, available only to the family with protected access. It depends on the backend per [firebase-backend-plan.md](firebase-backend-plan.md) and is not considered a feature of the client prototype.
+**Deferred by the owner on 18.12.2026 (STORY-046): no contacts section and no Edit button exist; the rules below apply when STORY-010 is resumed.** Owner's decision of 26.11.2026, STORY-010 in [backlog.md](backlog.md): a section in Details and the editor, available only to the family with protected access. It depends on the backend per [firebase-backend-plan.md](firebase-backend-plan.md) and is not considered a feature of the client prototype.
 
 - Optional fields: Facebook, Instagram, phone, WhatsApp, Telegram. In view mode show only filled-in contacts; hide an empty section. In the permitted editor the ability to add fields is kept. Do not overload the main tree cards with contacts.
 - Clear labels and accessible names accompany links/actions. Do not place calls, navigate or send messages automatically on filling in/saving. Phone and WhatsApp may have different numbers; do not fill in values silently.

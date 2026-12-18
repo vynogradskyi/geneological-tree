@@ -35,6 +35,9 @@ body.guest-view .guest-panel {
 body.guest-view .page-header, body.guest-view .toolbar, body.guest-view #generation-scale, body.guest-view .map-hint,
 body.guest-view #lineage-controls, body.guest-view #mobile-quick-actions, body.guest-view #family-fields, body.guest-view .page-footer { display: none !important; }
 body.guest-view main { display: contents; }
+/* STORY-046: the generation-scale gutter is not rendered for the guest, so the clip-path that reserves it (web/generation-scale.css) must not cut the
+   leftmost 48 px of the tree; family mode and the local viewer remove the guest class and keep the clip */
+body.guest-view .tree-canvas { clip-path: none; }
 body.guest-view #viewport {
   position: fixed; inset: 0; z-index: 1; width: auto; height: auto; min-height: 0; margin: 0; border: 0; border-radius: 0;
   background: none; touch-action: none; cursor: grab; overflow: clip; isolation: isolate;
