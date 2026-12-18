@@ -21,6 +21,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import family_mock
 import test_e2e
+from flaky_retry import retry_once
 import test_story_editor_e2e as editor_tests
 from test_story_editor_e2e import ADD, BODY, ME, TITLE, Editor
 from playwright.sync_api import expect
@@ -372,6 +373,7 @@ class Upload(Photos):
 
 class Pixels(Photos):
     # TC-STORY-034-03: on the screen the orientation of the source (the GPS and the pixels of the file: platform tests)
+    @retry_once
     def test_TC_STORY_034_03_a_photo_rotated_by_exif_is_shown_as_the_source_is_and_the_file_keeps_its_orientation(self):
         ui = self.reader()
         self.story_with(ui, 'gps-rotated.jpg')

@@ -444,3 +444,24 @@ Synthetic data only: the 12-person mock of `tests/family_mock.py` with the accou
 | TC-STORY-045-32 | Documents: rules, AGENTS.md, project profile, design rules, deploy, cases, status, history | As written; no limit numbers in `rules.md` | Yes (`test_details_edit_docs.py`) |
 | TC-STORY-045-14 | Dropped by the owner | - | - |
 | TC-STORY-045-26 | Real phones, Safari and a screen reader | NOT performed (the owner's manual check) | No |
+
+## 30. Phase-1 closure (STORY-046)
+
+Synthetic data only. Tests: `tests/test_closure_046_geometry_e2e.py` (01-03), `tests/test_closure_046_site.py` (04-06), `tests/test_flaky_retry.py` (09-10), `tests/test_closure_046_docs.py` (11-16). 07 and 08 are the existing PDF, guest-network and snapshot tests. 17-19 and 20 are manual; 21-27 (backups, alerts) need the platform console and the owner; 28-33 are the owner's own checks (NOT performed). The card: `sdlc/backlog.md`.
+
+| ID | Check | Expected | Automatic |
+|---|---|---|---|
+| TC-STORY-046-01 | Guest: `.tree-canvas` has no clip-path; the pixel at the first card's left edge is the card, also after the tree is dragged into the old 48 px strip; 1280x800 and 390x844 | `none`; card visible | Yes |
+| TC-STORY-046-02 | Family mode: the gutter clip (48 px, 40 px on the phone) and the first card position equal the values recorded before the change | Equal within 0.5 px | Yes |
+| TC-STORY-046-03 | The viewer with the scale (local viewer/editor page): the same values | Equal | Yes |
+| TC-STORY-046-04 | The hosted build: every HTML page has exactly one `<meta name="robots" content="noindex, nofollow">` | One per page | Yes |
+| TC-STORY-046-05 | The hosted build: `robots.txt` is `User-agent: *` / `Disallow: /`; no `X-Robots-Tag` header | Exact bytes | Yes |
+| TC-STORY-046-06 | The ZIP / `file://` package: the same files as before, `index.html` with the meta tag, no `robots.txt` | As written | Yes (the `file://` behaviour: `test_guest_reduced_e2e.py`) |
+| TC-STORY-046-07, 08 | The PDF tests, the guest-network and snapshot tests | Pass unchanged | Yes |
+| TC-STORY-046-09 | A test with the retry marker that always fails still fails the run (one retry, no more) | Run fails | Yes |
+| TC-STORY-046-10 | A flake is retried once and reported as `FLAKY-RETRY`; exactly the known flaky tests carry the marker; no assertion changed | As written | Yes (+ diff review) |
+| TC-STORY-046-11 .. 16 | `support.md` sections, size, no secrets, commands exist, owner-only marks; history labels in `deploy.md`; no contacts-button promise; minors rule and support mode; exposure fact | As written | Yes |
+| TC-STORY-046-17 | After the deploy: `robots.txt` (200, `text/plain`) and the meta tag on both hosts | As written | No (manual curl) |
+| TC-STORY-046-18 | Before/after screenshots of guest, family and viewer at both widths | Family and viewer unchanged, guest edge visible | No (manual, designer) |
+| TC-STORY-046-19, 20 | A fresh reader follows `support.md`; new rule texts do not contradict old ones | Gaps listed | No (manual) |
+| TC-STORY-046-21 .. 33 | Backups, alerts, owner checks | NOT performed (devops/owner), see the card | No |

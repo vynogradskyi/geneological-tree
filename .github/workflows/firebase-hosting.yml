@@ -41,6 +41,10 @@ jobs:
           .venv/bin/python tests/test_e2e.py
           .venv/bin/python tests/test_guest_view_e2e.py
           .venv/bin/python tests/test_guest_reduced_e2e.py
+          .venv/bin/python tests/test_closure_046_site.py
+          .venv/bin/python tests/test_closure_046_geometry_e2e.py
+          python3 tests/test_closure_046_docs.py
+          python3 tests/test_flaky_retry.py
       - name: Build code with existing Firebase data and photos
         run: python3 scripts/build_hosted.py --source https://familytree-9505c.web.app
       - name: Deploy to Firebase Hosting

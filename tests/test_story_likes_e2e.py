@@ -16,6 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import family_mock
 import test_e2e
+from flaky_retry import retry_once
 from playwright.sync_api import expect
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -516,6 +517,7 @@ class Likes(test_e2e.FamilyCase):
         self.assertEqual(self.api(ui, 'GET', f'/stories/{VACATION_ID}/likes')['status'], 404)
 
     # ---- TC-STORY-038-07 (criterion 11) ------------------------------------------------------------------------------------
+    @retry_once
     def test_TC_STORY_038_07_four_languages_names_the_line_the_list_and_the_messages(self):
         for lang in ('ru', 'en', 'uk', 'pl'):
             with self.subTest(lang=lang):
@@ -547,6 +549,7 @@ class Likes(test_e2e.FamilyCase):
                 ui.close()
                 self.ui = None
 
+    @retry_once
     def test_TC_STORY_038_07_widths_the_touch_targets_and_no_horizontal_scroll(self):
         for size, mobile in SIZES:
             with self.subTest(size=size):
@@ -567,6 +570,7 @@ class Likes(test_e2e.FamilyCase):
                 ui.close()
                 self.ui = None
 
+    @retry_once
     def test_TC_STORY_038_07_the_keyboard_path_tab_space_and_enter_with_a_visible_focus(self):
         ui = self.reader(prepare=lambda mock: self.put_likes(mock, VACATION_ID, FANS[:3]))
         self.open_story(ui)

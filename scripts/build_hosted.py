@@ -32,6 +32,7 @@ MAX_FILES = {2: 2000, 3: static_snapshot.MAX_FILES, 4: static_snapshot.MAX_FILES
 # had before STORY-040: the new code must build with it, so code can ship before the data); 4: the reduced guest snapshot
 # (contract familyTree/guest-snapshot@2): web/family-data.js, data/view/{meta,tree,people.*,config}.json, photos/thumb/*.
 SUPPORTED = (2, 3, 4)
+ROBOTS_TXT = 'User-agent: *\nDisallow: /\n'  # STORY-046: honest crawlers only; this is not a privacy lock
 
 
 def download(url):
@@ -74,6 +75,7 @@ def build_hosted(source, output, root=ROOT, fetch=download):
     with tempfile.TemporaryDirectory(prefix='.viewer-', dir=output.parent) as temp:
         site = Path(temp) / 'site'
         prepare_viewer(root, site)
+        (site / 'robots.txt').write_text(ROBOTS_TXT)  # STORY-046: the hosted site only; the ZIP / file:// package gets just the meta tag of index.html
         def get(item):
             name, digest = item
             content = fetch(source + '/' + quote(name) + '?sha256=' + digest)

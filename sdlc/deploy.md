@@ -1,13 +1,15 @@
 # Deploy
 
-Updated: 01.12.2026. The tree site is a public read-only view; the shared platform backend exists separately.
+Updated: 18.12.2026 (STORY-046: stale parts below are labelled as history, nothing was deleted). Current state: [sdlc.md](sdlc.md); support routine: [support.md](support.md).
+
+**History — not current (18.12.2026).** Header of 01.12.2026, kept as it was written: "The tree site is a public read-only view; the shared platform backend exists separately." Since then the platform transfer and the write release were performed (source of truth: Firestore since 02.12.2026), and the site has the family mode, stories, comments, likes and Details editing for editors.
 The client sign-in «Jestem z rodziny», the browser editor, drafts in IndexedDB, ZIP export and manual card placement were removed on 27.11.2026 by the owner's decision. Edits are made only with the local editor (`Uruchom edytor.command`), which writes to `Data/`. The new mobile version, the family branch layout and PL/RU/EN are available on both site addresses.
 
 A short status is in [sdlc.md](sdlc.md), permanent restrictions are in [rules.md](rules.md).
 
 The current [platform integration guide](firebase-backend-plan.md) accounts for the shared Google sign-in, the ACL, the already released Firestore Rules and the first admin. This is not a report on the tree integration: its data, the current Spark Hosting and CI keep the existing process until a separate switch.
 
-Moving the tree data to Firestore (STORY-011) and writing through the API (STORY-024) belong to EPIC-004; photos are moved to STORY-023. The code of both stories is committed, but neither the transfer nor the backend release has been performed yet. The owner does everything below manually, in order. Until step 5 the source of truth is `Data/`, and publishing and the editor work as before.
+**History — not current (18.12.2026).** Text of 01.12.2026: moving the tree data to Firestore (STORY-011) and writing through the API (STORY-024) belong to EPIC-004; photos are moved to STORY-023. The code of both stories is committed, but neither the transfer nor the backend release has been performed yet. The owner does everything below manually, in order. Until step 5 the source of truth is `Data/`, and publishing and the editor work as before.
 
 ## Write release and source-of-truth switch (EPIC-004, performed by the owner)
 
@@ -296,7 +298,7 @@ Only the 87 assigned portraits (access class `public-portrait`) are moved; group
 
 ## Site sign-in and "family" mode (STORY-027, stage B; performed by the owner or devops)
 
-The stage B code (sign-in, API source, portraits from Storage) has not been released to production. The guest does not change: the «Zaloguj się» button and two small scripts (`web/family-session.js`, `web/family-source.js`, about 14 KB, 5.4 KB gzip); the Firebase SDK (`web/vendor/firebase-auth.js`, 112.7 KB, firebase 12.19.0, SHA-256 in `web/vendor/firebase-README.md`) and `data/view/config.json` are requested only after «Войти» or in a browser with the `familyTree.signedIn` flag. Rebuilding the SDK copy: `sh scripts/build_vendor_firebase.sh` (needs the npm packages of `../platform`); `sh scripts/build_vendor_firebase.sh --check` checks that the copy is reproducible from firebase 12.19.0 and that the SHA-256 in the README is correct. The SHA-256 of the copy is recorded only in the README (not in the Hosting manifest, which describes data); an automated test checks consistency of the file and the README, and the authenticity and integrity of the copy is checked by review at every SDK update.
+**History — not current (18.12.2026).** The section below was written when the stage B code was not yet released; it has been released since (STORY-027, 06.12.2026), the steps are kept as a record of the setup. Text of that time: the stage B code (sign-in, API source, portraits from Storage) has not been released to production. The guest does not change: the «Zaloguj się» button and two small scripts (`web/family-session.js`, `web/family-source.js`, about 14 KB, 5.4 KB gzip); the Firebase SDK (`web/vendor/firebase-auth.js`, 112.7 KB, firebase 12.19.0, SHA-256 in `web/vendor/firebase-README.md`) and `data/view/config.json` are requested only after «Войти» or in a browser with the `familyTree.signedIn` flag. Rebuilding the SDK copy: `sh scripts/build_vendor_firebase.sh` (needs the npm packages of `../platform`); `sh scripts/build_vendor_firebase.sh --check` checks that the copy is reproducible from firebase 12.19.0 and that the SHA-256 in the README is correct. The SHA-256 of the copy is recorded only in the README (not in the Hosting manifest, which describes data); an automated test checks consistency of the file and the README, and the authenticity and integrity of the copy is checked by review at every SDK update.
 
 **What must be done before the first publication with this code (order matters).**
 1. Authorized domains (Firebase Console → Authentication → Settings, project `vynogradskyi-platform`): add `family-tree.vynogradskyi.com`, `familytree-9505c.web.app`, `familytree-9505c.firebaseapp.com` (`localhost` and the project's own domain are already there). Without this the Google window on the site answers `auth/unauthorized-domain`.
@@ -471,7 +473,7 @@ The shared backend gives no guaranteed Blaze spending limit. A public attack on 
 | Parameter | Value |
 |---|---|
 | Repository | [vynogradskyi/geneological-tree](https://github.com/vynogradskyi/geneological-tree) |
-| Git remote | `git@github.com:vynogradskyi/geneological-tree.git` |
+| Git remote | `https://github.com/vynogradskyi/geneological-tree.git` (History — not current, 18.12.2026: the row said `git@github.com:vynogradskyi/geneological-tree.git`; Current rule: HTTPS remotes only, see [rules.md](rules.md#essentials-github-account-ssh-and-worktree-owner-decision-08122026) (Essentials, "Git transport").) |
 | Publishing branch | `main` |
 | Firebase project ID | `familytree-9505c` |
 | Firebase Hosting site ID | `familytree-9505c` |
@@ -530,7 +532,7 @@ The workflow does not run a deploy for pull requests. It uses Node.js 22, Fireba
 
 The user separately approved creating this account, granting the listed roles and passing its JSON key directly into an encrypted secret of this repository. The key was not saved to local files, Git or command output. Do not extend these rights and do not create new keys without need and appropriate authorization.
 
-`firebase login` authorizes local publishing. This sign-in does not authorize GitHub Actions. The GitHub SSH key provided by the 1Password agent allows Git operations but does not replace `gh` API authorization for managing secrets and Actions. The `gh` CLI needs an account with the appropriate rights to the repository. Use only the personal account `vynogradskyi` (`GH_TOKEN="$(gh auth token -u vynogradskyi)" gh …`), even if another one is active in `gh`; see [rules.md](rules.md).
+`firebase login` authorizes local publishing. This sign-in does not authorize GitHub Actions. (History — not current, 18.12.2026, SSH wording; Current rule: HTTPS remotes only, see [rules.md](rules.md#essentials-github-account-ssh-and-worktree-owner-decision-08122026) (Essentials, "Git transport"). Auth is already configured by the git credential helpers: just `git push` / `git pull`.) The GitHub SSH key provided by the 1Password agent allows Git operations but does not replace `gh` API authorization for managing secrets and Actions. The `gh` CLI needs an account with the appropriate rights to the repository. Use only the personal account `vynogradskyi` (`GH_TOKEN="$(gh auth token -u vynogradskyi)" gh …`), even if another one is active in `gh`; see [rules.md](rules.md).
 
 To replace the CI key, update the named GitHub secret and, after verifying a new deploy, revoke the previous key in Google Cloud IAM. Do not include key values in documentation or logs.
 
@@ -614,7 +616,7 @@ The build and the browser use `web/family-layout.js`; the old hosted snapshot ge
 
 On mobile width the header is 56 px with the safe area, a menu and a bottom bar; on desktop the control panels are kept. The new styles are moved to `web/responsive.css`. The server editor is not included in Hosting.
 
-If the 1Password SSH agent temporarily does not sign requests, the permitted push can be done through the owner's existing `gh` authorization (only the `vynogradskyi` account): first check the account and `permissions.push`, then use the direct HTTPS URL of the repository and the credential helper `gh auth git-credential` only in the parameters of this Git command. Do not change the remote, do not print the token and do not export the SSH key.
+**History — not current (18.12.2026): this paragraph describes the SSH/1Password agent workaround; Current rule: HTTPS remotes only, see [rules.md](rules.md#essentials-github-account-ssh-and-worktree-owner-decision-08122026) (Essentials, "Git transport"). If a push or pull fails on authentication, stop and report the exact error; do not try other transports or credentials.** If the 1Password SSH agent temporarily does not sign requests, the permitted push can be done through the owner's existing `gh` authorization (only the `vynogradskyi` account): first check the account and `permissions.push`, then use the direct HTTPS URL of the repository and the credential helper `gh auth git-credential` only in the parameters of this Git command. Do not change the remote, do not print the token and do not export the SSH key.
 
 ### Publishing translations only
 

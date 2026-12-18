@@ -1,6 +1,10 @@
 # Development and project status
 
-Updated: 27.11.2026. Rules — [rules.md](rules.md); operations and publication — [deploy.md](deploy.md).
+Updated: 18.12.2026. Rules — [rules.md](rules.md); operations and publication — [deploy.md](deploy.md).
+
+## STORY-046 - Phase-1 closure - 18.12.2026
+
+Released: the first card column of the guest tree is no longer cut at 48 px (`web/guest-view.css`); every page has `noindex, nofollow` and the hosted site serves `robots.txt` (`Disallow: /`; not a privacy lock); `sdlc/support.md` is the support runbook; stale parts of `deploy.md` and the SSH wording of `rules.md` are labelled history; the minors rule and the support-mode definition are in `rules.md` and `project.md`; the known flaky browser tests are retried once (`tests/flaky_retry.py`). Not performed: backups (PITR is off, no export schedule, no off-laptop copy, no restore drill), alerts (no uptime check, policy or channel), and the owner's checks (reset e-mail, iPhone, the 1963 line, domain, second admin). Read-only check 18.12.2026. Decisions recorded: the audit metadata of a deleted story or comment is kept (decision 6; no purge code); the cause of the flaky tests `test_TC_STORY_036_08`, `test_TC_STORY_034_03` (this is also the EXIF-orientation test) and `test_TC_STORY_038_07` is unknown (they pass alone). Details: `backlog.md`, [support.md](support.md).
 
 ## STORY-045 - editing Details on the site - 17.12.2026
 
@@ -82,7 +86,7 @@ At the user's direct request two contexts were fixed: the public Hosting of the 
 
 Platform supports `familyTree` and `todo`, the roles `viewer/editor`, and the global `admin`; unknown tools/collections are closed. The site has its own Google sign-in session. The CV, the PDF and the public tree need no account. Other real family assignments were not made; the examples of wife/mother/child roles are not granted access. The owner's email and UID are not included in documents/Git.
 
-**State of the tree:** current production still uses the client prototype and a static family snapshot. A shared Google sign-in is not built into the tree, private contacts/stories/photos were not moved. The existence of the platform does not close STORY-010, STORY-011 or EPIC-001/EPIC-002. The last platform check found no Storage bucket; verify the current state before the next task, do not create it again from an old report.
+**State of the tree:** (History — not current, 18.12.2026: the shared sign-in, the family mode and the Firestore source of truth exist now; see the sections above.) Current production still uses the client prototype and a static family snapshot. A shared Google sign-in is not built into the tree, private contacts/stories/photos were not moved. The existence of the platform does not close STORY-010, STORY-011 or EPIC-001/EPIC-002. The last platform check found no Storage bucket; verify the current state before the next task, do not create it again from an old report.
 
 **Next possible stage:** a separate integration of the tree with the shared Google client and the `familyTree` permission, keeping the IndexedDB/ZIP drafts and a clear separation of local/shared saving. Before the task, check the status and get a matching assignment: STORY-011 with the catalog/photos was deferred by the user on 27.11 and is not resumed by this entry. Domain collections, conflicts, migration and publication are performed under their own definition.
 
@@ -215,7 +219,7 @@ This is a status snapshot at the given date. Re-check the completeness of HTTPS 
 6. Before a commit check that only permitted files are included. A push to `main` starts the production deploy even for documentation commits: account for this effect when pushing.
 7. After publication wait for a successful result, check the site and the integrity of the data. Update the status if it changed significantly.
 
-New branches are named `codex/<description>` by default. Git uses the 1Password SSH agent; do not export the private SSH key. Project identifiers and the secret name are configuration; the secret value is only in protected storage.
+New branches are named `codex/<description>` by default. (History — not current, 18.12.2026: this said "Git uses the 1Password SSH agent"; Git transport is HTTPS now, see [rules.md](rules.md) Essentials.) Do not export any private key. Project identifiers and the secret name are configuration; the secret value is only in protected storage.
 
 ## Checks by area of change
 
@@ -382,7 +386,7 @@ Sources for choosing the architecture: [Firebase Hosting](https://firebase.googl
 - Verified: PL/RU/EN, 57 cards without text cropping, sizes 320×844, 390×844, 430×932, 844×390 and desktop 1440×1000. On mobile sizes the header height is 56 px, there is no outer or horizontal scroll. This is emulation in the built-in browser; physical Safari/Chrome and the on-screen keyboard on a device were not checked separately.
 - Passed: the checks of PBKDF2, localization, family layout, the personal layout archive, 468 movement checks, card geometry; 6 hosted-build preservation tests and 5 tests of the editor, rollback and translation publication. No PDF was created. The canonical `family-tree.json`, local translations and source photos match the checksums at the start of the check. A parallel change to the local question file `family-tree-review.json` was kept; it is not added to Git.
 - For a separate publication of translations `publish_family.py --translations-only` was added: the base is the verified live facts and photos, only translations with a matching source are applied. Stale texts are skipped, the canonical data is not replaced by the local copy.
-- The 1Password SSH signature turned out to be unavailable. The owner's existing GitHub CLI authorization with push rights was verified; for sending, a direct HTTPS Git with the `gh` credential helper is used, without printing/saving the token and without changing the remote or exporting the SSH key.
+- History — not current (18.12.2026; Git transport is HTTPS, see [rules.md](rules.md) Essentials): the 1Password SSH signature turned out to be unavailable. The owner's existing GitHub CLI authorization with push rights was verified; for sending, a direct HTTPS Git with the `gh` credential helper is used, without printing/saving the token and without changing the remote or exporting the SSH key.
 
 ## Branch color scheme — proposal of 25.11.2026
 
