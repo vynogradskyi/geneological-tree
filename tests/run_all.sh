@@ -32,5 +32,6 @@ echo "== E-mail and password sign-in panel: flag, panel, history, focus, geometr
 echo "== Details editing on the site: entry, save, languages, marks, unsaved text, conflict, failures, keyboard, widths (STORY-045)"; "$PY" tests/test_details_edit_e2e.py
 echo "== Details editing: contract copy, privacy of the snapshot and the package, documents (STORY-045)"; "$PY" tests/test_details_edit_contract.py; "$PY" tests/test_details_edit_privacy.py; "$PY" tests/test_details_edit_docs.py
 echo "== Phase-1 closure: retry marker of the flaky tests, site hygiene (noindex, robots.txt), documents, guest left edge (STORY-046)"; "$PY" tests/test_flaky_retry.py; "$PY" tests/test_closure_046_site.py; "$PY" tests/test_closure_046_docs.py; "$PY" tests/test_closure_046_geometry_e2e.py
+echo "== Research worklist generator: eligibility, order, shortage, read-only, counts-only console (STORY-047)"; "$PY" tests/test_research_worklist.py
 git diff --check
 echo "Все проверки пройдены."
